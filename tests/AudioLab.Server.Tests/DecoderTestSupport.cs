@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using AudioLab.Core.Api.Decoder;
 using AudioLab.Server.Decoding;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -15,7 +16,7 @@ internal static class DecoderTestSupport
 {
     public const string Version = "9.9.9";
     public const string EntryName = "fake-build/bin/ffmpeg.exe";
-    private const string Secret = "0123456789abcdef0123456789abcdef";
+    internal const string Secret = "0123456789abcdef0123456789abcdef";
     private const string SourceUrl = "https://fake.example.invalid/decoder.zip";
 
     public static readonly byte[] Binary = Encoding.UTF8.GetBytes("fake decoder binary, never run");
@@ -75,7 +76,11 @@ internal static class DecoderTestSupport
             services.AddSingleton<IDecoderLauncher>(launcher);
             services.AddSingleton<IDecoderDownloader>(downloader);
             services.AddSingleton<DecoderInstaller>(provider => new DecoderInstaller(
-                provider.GetRequiredService<DecoderOptions>(),
+                // The harness reads the setting as the test wrote it, so a test can turn the install on for any door.
+                provider.GetRequiredService<DecoderOptions>() with
+                {
+                    InstallEnabled = provider.GetRequiredService<IConfiguration>()["AudioLab:Decoder:InstallEnabled"] == "true",
+                },
                 provider.GetRequiredService<DecoderLocation>(),
                 downloader,
                 build,

@@ -51,6 +51,19 @@ public sealed class HttpDecoderDownloaderTests
         Assert.Equal(2, handler.Requests.Count);
     }
 
+    /// <summary>A redirect to the pinned host on another port is refused at that hop: only the default HTTPS port is pinned.</summary>
+    [Fact]
+    public async Task ARedirectToAnotherPortIsRefusedAtThatHop()
+    {
+        ScriptedHandler handler = new();
+        handler.Answer($"https://{Pinned}/first", HttpStatusCode.Redirect, location: "https://gyan.dev:8443/payload");
+        HttpDecoderDownloader downloader = new(new HttpClient(handler));
+
+        await Assert.ThrowsAsync<DecoderInstallFailedException>(() => Run(downloader, new Uri($"https://{Pinned}/first"), 100));
+
+        Assert.Single(handler.Requests);
+    }
+
     /// <summary>A redirect to a host outside the pin is refused at that hop, and nothing is sent to it.</summary>
     [Fact]
     public async Task ARedirectToAHostOutsideThePinIsRefusedAtThatHop()

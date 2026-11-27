@@ -49,7 +49,8 @@ public sealed class HttpDecoderDownloader : IDecoderDownloader
         for (int hop = 0; ; hop++)
         {
             // Every hop, the first included, is checked before it is sent: the scheme, and the host against the pinned list.
-            if (current.Scheme != Uri.UriSchemeHttps || !hosts.Contains(current.Host, StringComparer.OrdinalIgnoreCase))
+            if (current.Scheme != Uri.UriSchemeHttps || !current.IsDefaultPort || current.UserInfo.Length > 0
+                || !hosts.Contains(current.Host, StringComparer.OrdinalIgnoreCase))
             {
                 throw new DecoderInstallFailedException("The download would leave the pinned source, so it was not started.");
             }

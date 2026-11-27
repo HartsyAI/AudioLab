@@ -75,7 +75,7 @@ public sealed class DecodedUploadTests
     }
 
     [Fact]
-    public async Task AFileThatIsNotTheTypeItClaimsIsRefusedByItsDemuxer()
+    public async Task AFileTheDecoderRefusesIsRefusedAndLeavesNoTempFiles()
     {
         // A concat list sent as audio/mpeg: the decoder is given the mp3 demuxer only, and reads nothing from it. The fake stands in
         // for that refusal with a failed exit; the argument check above shows the demuxer the real run is given.
@@ -268,6 +268,47 @@ public sealed class DecodedUploadTests
         Assert.Equal(0, launcher.Starts);
     }
 
+    [Fact]
+    public async Task TheDecoderIsGivenTheFixedArgumentsAndOnlyTheDemuxerOfTheUpload()
+    {
+        FakeDecoderLauncher launcher = new();
+        await using RunningServer server = await StartInstalledAsync(launcher);
+
+        using HttpResponseMessage response = await DecoderTestSupport.UploadAsync(server, _compressedFile, "song.mp3", Mp3);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        List<string> arguments = launcher.LastArguments.ToList();
+        string input = InputOf(arguments);
+        string output = arguments[^1];
+        Assert.EndsWith(".src", input);
+        Assert.EndsWith(".wav", output);
+        string[] expected =
+        [
+            "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-format_whitelist", "mp3", "-y",
+            "-i", input, "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le",
+            "-f", "wav", output,
+        ];
+        Assert.Equal(expected, arguments);
+    }
+
+    [Theory]
+    [InlineData("audio/mpeg", "mp3")]
+    [InlineData("audio/mp4", "mov")]
+    [InlineData("audio/x-m4a", "mov")]
+    [InlineData("audio/flac", "flac")]
+    [InlineData("audio/ogg", "ogg")]
+    public async Task EachCompressedTypeReachesTheDecoderWithItsOwnDemuxerThroughTheRoute(string type, string demuxer)
+    {
+        FakeDecoderLauncher launcher = new();
+        await using RunningServer server = await StartInstalledAsync(launcher);
+
+        using HttpResponseMessage response = await DecoderTestSupport.UploadAsync(server, _compressedFile, "clip", type);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        List<string> arguments = launcher.LastArguments.ToList();
+        Assert.Equal(demuxer, arguments[arguments.IndexOf("-format_whitelist") + 1]);
+    }
+
     private static string InputOf(IReadOnlyList<string> arguments) => arguments[arguments.ToList().IndexOf("-i") + 1];
 
     [Fact]
@@ -377,7 +418,8 @@ public sealed class DecodedUploadTests
         using HttpResponseMessage response = await DecoderTestSupport.UploadAsync(server, _compressedFile, "song.mp3", Mp3);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("Install audio decoder", await response.Content.ReadAsStringAsync());
+        // This is the shared door: the install is refused here, so the answer says to upload WAV instead.
+        Assert.Contains("cannot be installed here", await response.Content.ReadAsStringAsync());
         Assert.Equal(0, launcher.Starts);
     }
 

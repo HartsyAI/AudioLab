@@ -243,9 +243,10 @@ public sealed class DecoderInstaller
             Fail(reason);
             reported = true;
         }
-        catch (Exception exception) when (LogUnexpected(exception))
+        catch (Exception exception)
         {
-            // Never reached: the filter above logs the exception once and lets it pass, so it still ends the run as a failure below.
+            // Logged once with the type only, then rethrown so the finally block below ends the run as a failure.
+            LogUnexpected(exception);
             throw;
         }
         finally
@@ -293,11 +294,10 @@ public sealed class DecoderInstaller
         }
     }
 
-    // The filter logs the exception's type once, with a fixed message, and returns false so the exception keeps going.
-    private bool LogUnexpected(Exception exception)
+    // Logs the exception's type only, with a fixed message, so no path or content reaches the log.
+    private void LogUnexpected(Exception exception)
     {
         DecoderLog.InstallStopped(_logger, exception.GetType().Name);
-        return false;
     }
 
     private string HashFile(string path)

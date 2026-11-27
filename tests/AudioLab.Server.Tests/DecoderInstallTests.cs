@@ -116,6 +116,25 @@ public sealed class DecoderInstallTests
     }
 
     [Fact]
+    public async Task AnExplicitInstallSettingDoesNotOpenTheInstallOnASharedDoor()
+    {
+        Dictionary<string, string?> settings = new()
+        {
+            ["AudioLab:Door:Kind"] = "Swarm",
+            ["AudioLab:Door:ProxySecret"] = DecoderTestSupport.Secret,
+            ["AudioLab:Decoder:InstallEnabled"] = "true",
+        };
+        await using RunningServer server = await RunningServer.StartAsync(settings);
+
+        using HttpResponseMessage response = await DecoderTestSupport.PostInstallAsync(server, DecoderTestSupport.Version, "00");
+        using HttpResponseMessage answer = await server.Client.SendAsync(DecoderTestSupport.Request(HttpMethod.Get, "/api/decoder"));
+        using JsonDocument document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False(document.RootElement.GetProperty("installEnabled").GetBoolean());
+    }
+
+    [Fact]
     public async Task ADisabledInstallIsRefusedWith403AndDownloadsNothing()
     {
         byte[] archive = DecoderTestSupport.Archive(DecoderTestSupport.Binary);

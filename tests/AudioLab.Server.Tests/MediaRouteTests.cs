@@ -360,9 +360,16 @@ public sealed class MediaRouteTests
             (HttpMethod.Get, "/api/media/med_1/content"),
             (HttpMethod.Get, "/api/media/med_1/peaks"),
             (HttpMethod.Delete, "/api/media/med_1"),
+            (HttpMethod.Get, "/api/decoder"),
+            (HttpMethod.Post, "/api/decoder/install"),
         })
         {
-            HttpContent? body = method == HttpMethod.Post ? WavBody(Wav(100)) : null;
+            // The install route takes a JSON body; every other POST here takes a WAV file.
+            HttpContent? body = method != HttpMethod.Post
+                ? null
+                : path.StartsWith("/api/decoder", StringComparison.Ordinal)
+                    ? new StringContent("{}", System.Text.Encoding.UTF8, "application/json")
+                    : WavBody(Wav(100));
             using HttpResponseMessage noSecret = await server.Client.SendAsync(new HttpRequestMessage(method, path) { Content = body });
             Assert.Equal(HttpStatusCode.Forbidden, noSecret.StatusCode);
             using HttpRequestMessage secretOnly = new(method, path);

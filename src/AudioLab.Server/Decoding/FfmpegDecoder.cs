@@ -52,6 +52,7 @@ public sealed class FfmpegDecoder(DecoderOptions options, IDecoderLauncher launc
         bool tooLarge = false;
         Task<StderrCapture> stderr = CaptureAsync(process.StandardError, options.StderrCapBytes);
         Task drain = process.StandardOutput.CopyToAsync(Stream.Null, CancellationToken.None);
+        StderrCapture captured = new(string.Empty, 0, 0);
         try
         {
             while (!process.HasExited)
@@ -78,10 +79,11 @@ public sealed class FfmpegDecoder(DecoderOptions options, IDecoderLauncher launc
             {
                 await StopAsync(process);
             }
+            // After the kill, a pipe that a surviving grandchild holds must not keep the decode waiting, so both reads are bounded.
+            // They run on a cancelled request too, so no read task is left unobserved.
+            captured = await WithinAsync(stderr, captured);
+            await WithinAsync(drain);
         }
-        // After the kill, a pipe that a surviving grandchild holds must not keep the decode waiting, so both reads are bounded.
-        StderrCapture captured = await WithinAsync(stderr, new StderrCapture(string.Empty, 0, 0));
-        await WithinAsync(drain);
         // The output is measured after the exit too: a process that finished quickly can still have written past the limit.
         tooLarge |= FileLength(output) > maxOutputBytes;
         DecodeOutcome(process.HasExited ? process.ExitCode : -1, output, captured, timedOut, tooLarge, maxOutputBytes);
