@@ -258,9 +258,9 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
         }
         if (generation != _engineGeneration)
         {
-            // The engine was let go while it started (the project was left): what the start made belongs to no project. A newer start
-            // that is already under way shares the host, so it is left alone (D60).
-            if (Phase != PlaybackPhase.Starting)
+            // The engine was let go while it started (the project was left): what the start made belongs to no project. A newer start,
+            // under way or done, shares the host, so it is left alone (D60).
+            if (Phase is PlaybackPhase.Idle or PlaybackPhase.Failed)
             {
                 _host.Dispose();
             }

@@ -74,13 +74,6 @@ public sealed partial class PlaybackStatus : IDisposable
         {
             return ($"Playback is dropping out: the audio engine could not keep up{Interpreted()}", StatusDot.Caution, true);
         }
-        if (Playback.Overflows > 0)
-        {
-            // A dropped chunk is audio skipped, whatever the health says: the worker sent more than the ring had room for (D60).
-            string chunks = Playback.Overflows == 1 ? "chunk" : "chunks";
-            string text = $"Playback skipped audio: the audio ring was sent {Playback.Overflows} {chunks} it had no room for";
-            return (text, StatusDot.Caution, true);
-        }
         if (Playback.Health == PlaybackHealth.Strained)
         {
             return ($"Playback is close to dropping out{Interpreted()}", StatusDot.Caution, true);
@@ -88,6 +81,13 @@ public sealed partial class PlaybackStatus : IDisposable
         if (Playback.Health == PlaybackHealth.Drifting)
         {
             return (Playback.HealthMessage ?? "Playback is at the wrong speed", StatusDot.Caution, true);
+        }
+        if (Playback.Overflows > 0)
+        {
+            // A dropped chunk is audio skipped (D60); it comes after the health, since its count stays until the engine starts again.
+            string chunks = Playback.Overflows == 1 ? "chunk" : "chunks";
+            string text = $"Playback skipped audio: the audio ring was sent {Playback.Overflows} {chunks} it had no room for";
+            return (text, StatusDot.Caution, true);
         }
         if (Playback.LoadWarning is { } warning)
         {
