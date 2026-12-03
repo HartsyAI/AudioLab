@@ -29,6 +29,8 @@ public sealed partial class SessionPage
 
     private GroupEditor? _groups;
 
+    private SectionEditor? _sections;
+
     private MasterEditor? _master;
 
     private SessionActions _actions = SessionActions.ReadOnly("Opening the project.");
@@ -92,6 +94,9 @@ public sealed partial class SessionPage
     private DrumKeys DrumKeys { get; set; } = default!;
 
     [Inject]
+    private ArrangementKeys ArrangementKeys { get; set; } = default!;
+
+    [Inject]
     private PlaybackService Playback { get; set; } = default!;
 
     [Inject]
@@ -102,6 +107,9 @@ public sealed partial class SessionPage
 
     [Inject]
     private EffectsNavigator Effects { get; set; } = default!;
+
+    [Inject]
+    private ILogger<SessionPage> Log { get; set; } = default!;
 
     // Red means recording alone, so a connection that is lost or a project that cannot be followed is a caution, never an alarm.
     private StatusDot Dot => _live is { Ready: true } ? StatusDot.Go : StatusDot.Caution;
@@ -118,9 +126,36 @@ public sealed partial class SessionPage
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        Keys.Stop();
-        await CloseAsync();
-        _page.Dispose();
+        // Leaving the page must not throw at the user: each step runs even when one before it failed, and the first failure is logged.
+        Exception? failure = null;
+        try
+        {
+            Keys.Stop();
+        }
+        catch (Exception exception)
+        {
+            failure ??= exception;
+        }
+        try
+        {
+            await CloseAsync();
+        }
+        catch (Exception exception)
+        {
+            failure ??= exception;
+        }
+        try
+        {
+            _page.Dispose();
+        }
+        catch (Exception exception)
+        {
+            failure ??= exception;
+        }
+        if (failure is not null)
+        {
+            SessionLog.CloseFailed(Log, failure);
+        }
     }
 
     /// <inheritdoc />
@@ -156,6 +191,7 @@ public sealed partial class SessionPage
         _effects = new EffectEditor(live, _midi.SendAsync);
         _sends = new SendEditor(live);
         _groups = new GroupEditor(live);
+        _sections = new SectionEditor(live);
         _master = new MasterEditor(live);
         _lyrics = new LyricsEditor(live);
         _beats = new BeatEditor(live);
@@ -205,6 +241,7 @@ public sealed partial class SessionPage
             _effects = null;
             _sends = null;
             _groups = null;
+            _sections = null;
             _master = null;
             _lyrics = null;
             _beats = null;
@@ -293,14 +330,17 @@ public sealed partial class SessionPage
                 Effects = EffectActions.For(_effects!, ShowAsync),
                 Sends = SendActions.For(_sends!, ShowAsync),
                 Groups = GroupActions.For(_groups!, ShowAsync),
+                Sections = SectionActions.For(_sections!, ShowAsync),
                 Master = MasterActions.For(_master!, ShowAsync),
                 Lyrics = LyricsActions.For(_lyrics!, ShowAsync),
                 Beats = BeatActions.For(_beats!, ShowAsync),
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
+                Timeline = TimelineActions.For(_editor!, ShowAsync),
                 RenameTrack = BeginRename,
                 ToggleMute = id => ToggleAsync(id, track => _editor!.SetMutedAsync(id, !track.Muted)),
                 ToggleSolo = id => ToggleAsync(id, track => _editor!.SetSoloedAsync(id, !track.Soloed)),
                 SetVolume = (track, gain) => ShowAsync(_editor!.SetVolumeAsync(track, gain)),
+                SetPan = (track, pan) => ShowAsync(_editor!.SetPanAsync(track, pan)),
                 AddClip = AddClipAsync,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
                 SetMetronome = on => ShowAsync(_editor!.SetMetronomeAsync(on)),
@@ -505,6 +545,10 @@ public sealed partial class SessionPage
         {
             return true;
         }
+        if (ArrangementKeys.Handle(chord))
+        {
+            return true;
+        }
         if (Shortcuts.Undo.Matches(chord))
         {
             _ = InvokeAsync(() => _actions.Undo());
@@ -512,6 +556,15 @@ public sealed partial class SessionPage
         else if (Shortcuts.Redo.Matches(chord) || Shortcuts.RedoAlternate.Matches(chord))
         {
             _ = InvokeAsync(() => _actions.Redo());
+        }
+        else if (Shortcuts.AddMarker.Matches(chord))
+        {
+            // A held key is one press: the repeats would only be refused, as a marker already stands at the playhead.
+            if (!chord.Repeat)
+            {
+                double playhead = Playback.Position;
+                _ = InvokeAsync(() => _actions.Timeline.AddMarker(playhead));
+            }
         }
         else if (Shortcuts.AddMidiClip.Matches(chord) && Drags.Current is null && !RollDrags.Busy
             && Selection.Track is { } target

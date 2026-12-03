@@ -101,6 +101,8 @@ Blazor
 - A `.razor` file holds markup only; logic goes in its `.razor.cs` partial class `[test]`.
 - No inline `<script>` `[test]`; no script file off the allowlist `[test]`; JavaScript interop only in
   `src/AudioLab.Web/Interop/` `[test]`.
+- Interop borrows the page's root element from `DocumentElement.Current()` at each use; it never queries, keeps or
+  disposes it itself, because the runtime shares one proxy per JS object `[test]`.
 - Shared state and behaviour live in a C# service or in `AudioLab.Core`, not copied between components.
 
 Interface design

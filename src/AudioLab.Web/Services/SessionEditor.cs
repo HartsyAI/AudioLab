@@ -34,6 +34,14 @@ public sealed class SessionEditor(LiveProject live)
             (project, gesture) => live.SendAsync(new SetTrackVolume { Project = project, Track = track, Volume = gain }, gesture));
     }
 
+    /// <summary>Sets a track's pan from -1 to 1, as one gesture: a drag is one undo step.</summary>
+    public Task<EditResult> SetPanAsync(TrackId track, double pan)
+    {
+        return EditRunner.RunInGestureAsync(
+            live,
+            (project, gesture) => live.SendAsync(new SetTrackPan { Project = project, Track = track, Pan = pan }, gesture));
+    }
+
     /// <summary>Solos or unsolos a track.</summary>
     public Task<EditResult> SetSoloedAsync(TrackId track, bool soloed)
     {
@@ -89,6 +97,41 @@ public sealed class SessionEditor(LiveProject live)
                 await live.EndGestureAsync(gesture);
             }
         });
+    }
+
+    /// <summary>Sets the project tempo, as one gesture of one command: a drag or a typed value is one undo step.</summary>
+    public Task<EditResult> SetTempoAsync(double bpm)
+    {
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(new SetTempoBpm { Project = project, Bpm = bpm }, gesture));
+    }
+
+    /// <summary>Sets the project's time signature, as one gesture of one command.</summary>
+    public Task<EditResult> SetTimeSignatureAsync(int numerator, int denominator)
+    {
+        return EditRunner.RunInGestureAsync(
+            live,
+            (project, gesture) => live.SendAsync(
+                new SetTimeSignature { Project = project, Numerator = numerator, Denominator = denominator },
+                gesture));
+    }
+
+    /// <summary>Adds a marker at a time with the server's default name, as one gesture of one command; its id is in
+    /// <see cref="EditResult.Created"/>.</summary>
+    public Task<EditResult> AddMarkerAsync(double time)
+    {
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(new AddMarker { Project = project, Time = time }, gesture));
+    }
+
+    /// <summary>Renames a marker.</summary>
+    public Task<EditResult> RenameMarkerAsync(MarkerId marker, string name)
+    {
+        return RunAsync(project => live.SendAsync(new RenameMarker { Project = project, Marker = marker, Name = name }));
+    }
+
+    /// <summary>Removes a marker.</summary>
+    public Task<EditResult> RemoveMarkerAsync(MarkerId marker)
+    {
+        return RunAsync(project => live.SendAsync(new RemoveMarker { Project = project, Marker = marker }));
     }
 
     /// <summary>Goes back one undo step for everyone in the project.</summary>

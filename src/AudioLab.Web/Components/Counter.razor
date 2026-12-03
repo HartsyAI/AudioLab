@@ -1,9 +1,33 @@
 <div class="counter" role="group" aria-label="@Label">
     @foreach (CounterCell cell in Cells)
     {
-        <div class="cell" data-large="@(cell.Large ? "true" : "false")">
-            <span class="caption">@cell.Caption</span>
-            <span class="value">@cell.Value</span>
-        </div>
+        @if (cell.Edit is not { } edit)
+        {
+            <div class="cell" data-large="@(cell.Large ? "true" : "false")">
+                <span class="caption">@cell.Caption</span>
+                <span class="value">@cell.Value</span>
+            </div>
+        }
+        else if (IsEditing(edit))
+        {
+            <div class="cell" data-large="@(cell.Large ? "true" : "false")">
+                <label class="caption" for="@InputId(edit)">@cell.Caption</label>
+                <input id="@InputId(edit)" class="cell-input" type="text" value="@_draft" maxlength="16" autocomplete="off" spellcheck="false"
+                       aria-label="@edit.Name" aria-invalid="@(_problem is null ? null : "true")" title="@(_problem ?? TypeHint)"
+                       @oninput="Typed" @onkeydown="TypingKeyAsync" @onblur="BlurredAsync" />
+            </div>
+        }
+        else
+        {
+            <button type="button" id="@CellId(edit)" class="cell cell-button" data-large="@(cell.Large ? "true" : "false")"
+                    data-number="@(edit.Range is null ? "false" : "true")" role="@(edit.Range is null ? null : "spinbutton")"
+                    aria-label="@AccessibleName(edit, cell)" aria-valuenow="@ValueNow(edit)" aria-valuemin="@ValueMin(edit)"
+                    aria-valuemax="@ValueMax(edit)" aria-valuetext="@(edit.Range is null ? null : Shown(edit, cell))"
+                    aria-disabled="@(edit.Disabled ? "true" : null)" title="@Hint(edit, cell)" @onclick="() => ClickedAsync(edit, cell)"
+                    @onpointerdown="press => Press(edit, press)" @onkeydown="key => KeyAsync(edit, key)">
+                <span class="caption">@cell.Caption</span>
+                <span class="value">@Shown(edit, cell)</span>
+            </button>
+        }
     }
 </div>

@@ -10,13 +10,14 @@
                 <Button Name="Add instrument track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddInstrument">
                     <span>Instrument</span>
                 </Button>
+                <ArrangementMenu Document="Document" Actions="Actions" />
             </span>
         </div>
-        <div class="ruler">
+        <div id="@RulerId" class="ruler">
             @foreach (RulerRowKind kind in Kinds)
             {
                 <RulerRow @key="kind" Kind="kind" Document="Document" Geometry="Geometry" Bars="Bars" Length="Length" Colors="Colors"
-                          OnSeek="RulerSeek" />
+                          OnSeek="RulerSeek" OnContext="RulerContextAsync" OnMarkerKey="MarkerKeyAsync" />
             }
         </div>
         <div class="headers" role="list" aria-label="Tracks">
@@ -56,4 +57,13 @@
             }
         </div>
     </div>
+    @if (InBrowser)
+    {
+        <Menu @ref="_rulerMenu" Context="true" Label="Ruler" Items="_rulerItems" OnSelect="RulerChosenAsync" />
+    }
+    <Dialog Title="Rename marker" ConfirmText="Rename marker" Open="_renamingMarker is not null" OpenChanged="EndMarkerRename"
+            OnClosed="RestoreMarkerFocus" OnConfirm="RenameMarkerAsync" ConfirmDisabled="@(MarkerRenameBlock is not null || _markerBusy)"
+            ConfirmDisabledReason="@MarkerRenameBlock" Error="@_markerRenameError">
+        <Field Label="Name" Value="@_markerName" ValueChanged="MarkerNameChanged" MaxLength="200" />
+    </Dialog>
 </div>

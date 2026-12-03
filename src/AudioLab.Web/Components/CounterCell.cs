@@ -4,4 +4,5 @@ namespace AudioLab.Web.Components;
 /// <param name="Caption">The caption, in capitals: TIME, BARS, TEMPO, METER.</param>
 /// <param name="Value">The value, written as the interface writes numbers: fixed width, tabular figures.</param>
 /// <param name="Large">True for the time and bars cells, which are written at readout size.</param>
-public readonly record struct CounterCell(string Caption, string Value, bool Large = false);
+/// <param name="Edit">How the cell is edited, or null for a cell that only shows its value.</param>
+public readonly record struct CounterCell(string Caption, string Value, bool Large = false, CounterEdit? Edit = null);

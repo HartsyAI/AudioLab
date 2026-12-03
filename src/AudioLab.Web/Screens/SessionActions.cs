@@ -48,8 +48,14 @@ public sealed class SessionActions
     /// <summary>What can be done to a track group.</summary>
     public GroupActions Groups { get; init; } = new();
 
+    /// <summary>What can be done to the sections of the arrangement.</summary>
+    public SectionActions Sections { get; init; } = new();
+
     /// <summary>What can be done to the master: its fader and its limiter.</summary>
     public MasterActions Master { get; init; } = new();
+
+    /// <summary>What can be done to the tempo, the time signature and the markers.</summary>
+    public TimelineActions Timeline { get; init; } = new();
 
     /// <summary>Asks for the new name of a track.</summary>
     public Func<TrackId, Task> RenameTrack { get; init; } = _ => Task.CompletedTask;
@@ -62,6 +68,9 @@ public sealed class SessionActions
 
     /// <summary>Sets the fader of a track to a gain, from 0 up.</summary>
     public Func<TrackId, double, Task<EditResult>> SetVolume { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Sets the pan of a track, from -1 (left) to 1 (right).</summary>
+    public Func<TrackId, double, Task<EditResult>> SetPan { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 
     /// <summary>Moves a clip.</summary>
     public Func<ClipMove, Task> MoveClip { get; init; } = _ => Task.CompletedTask;
