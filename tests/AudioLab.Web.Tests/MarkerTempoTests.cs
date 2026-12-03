@@ -200,7 +200,7 @@ public sealed class MarkerTempoTests
                 SessionServices.Add(services, http);
             });
         SessionPage session = page.Component<SessionPage>();
-        KeyChord m = new("m", false, false, false);
+        KeyChord m = new("m", false, true, false);
 
         // The page edits once it has joined the project; until then the key is not its to take.
         bool taken = false;

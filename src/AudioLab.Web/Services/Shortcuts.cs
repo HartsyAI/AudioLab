@@ -124,7 +124,7 @@ public static class Shortcuts
     public const string Markers = "markers";
 
     /// <summary>Add a marker at the playhead.</summary>
-    public static readonly Shortcut AddMarker = new("marker.add", "Add marker", "m", Session);
+    public static readonly Shortcut AddMarker = new("marker.add", "Add marker", "m", Session, Shift: true);
 
     /// <summary>Rename the focused marker. F2 is the track rename, so the marker takes R.</summary>
     public static readonly Shortcut MarkerRename = new("marker.rename", "Rename marker", "r", Markers);
