@@ -48,6 +48,9 @@ public sealed class SessionActions
     /// <summary>What can be done to a track group.</summary>
     public GroupActions Groups { get; init; } = new();
 
+    /// <summary>What can be done to the sections of the arrangement.</summary>
+    public SectionActions Sections { get; init; } = new();
+
     /// <summary>What can be done to the master: its fader and its limiter.</summary>
     public MasterActions Master { get; init; } = new();
 
