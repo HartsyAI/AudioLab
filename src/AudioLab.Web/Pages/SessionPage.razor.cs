@@ -103,6 +103,9 @@ public sealed partial class SessionPage
     [Inject]
     private EffectsNavigator Effects { get; set; } = default!;
 
+    [Inject]
+    private ILogger<SessionPage> Log { get; set; } = default!;
+
     // Red means recording alone, so a connection that is lost or a project that cannot be followed is a caution, never an alarm.
     private StatusDot Dot => _live is { Ready: true } ? StatusDot.Go : StatusDot.Caution;
 
@@ -118,9 +121,36 @@ public sealed partial class SessionPage
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        Keys.Stop();
-        await CloseAsync();
-        _page.Dispose();
+        // Leaving the page must not throw at the user: each step runs even when one before it failed, and the first failure is logged.
+        Exception? failure = null;
+        try
+        {
+            Keys.Stop();
+        }
+        catch (Exception exception)
+        {
+            failure ??= exception;
+        }
+        try
+        {
+            await CloseAsync();
+        }
+        catch (Exception exception)
+        {
+            failure ??= exception;
+        }
+        try
+        {
+            _page.Dispose();
+        }
+        catch (Exception exception)
+        {
+            failure ??= exception;
+        }
+        if (failure is not null)
+        {
+            SessionLog.CloseFailed(Log, failure);
+        }
     }
 
     /// <inheritdoc />
