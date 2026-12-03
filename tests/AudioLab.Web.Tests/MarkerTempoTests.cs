@@ -1,8 +1,10 @@
+using System.Reflection;
 using AudioLab.Core.Commands;
 using AudioLab.Core.Model;
 using AudioLab.Core.Realtime;
 using AudioLab.Web.Components;
 using AudioLab.Web.Interop;
+using AudioLab.Web.Pages;
 using AudioLab.Web.Screens;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
@@ -12,8 +14,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AudioLab.Web.Tests;
 
-/// <summary>The tempo and meter cells of the counter and the ruler's marker menu: each change is exactly one command, in one gesture where
-/// it is a value, and what the screen shows afterwards is the document the server sent back.</summary>
+/// <summary>The tempo and meter cells of the counter, the ruler's marker menu and the page's M: each change is exactly one command, in one
+/// gesture where it is a value or an add, and what the screen shows afterwards is the document the server sent back.</summary>
 public sealed class MarkerTempoTests
 {
     private const string TempoCell = "counter-tempo";
@@ -35,7 +37,8 @@ public sealed class MarkerTempoTests
         (LiveProject live, SessionActions actions) = await OpenAsync();
         await using (live)
         {
-            AnswerWith(Song.Empty(bpm: 128));
+            // The server's document differs from what was typed, so what is shown afterwards can only have come from the model.
+            AnswerWith(Song.Empty(bpm: 129));
             RenderedMarkup counter = await CounterAsync(live, actions);
 
             await counter.RaiseOnAsync(TempoCell, "onclick", new MouseEventArgs());
@@ -44,10 +47,11 @@ public sealed class MarkerTempoTests
 
             SetTempoBpm sent = AssertOneCommandInOneGesture<SetTempoBpm>("tempo_set_bpm");
             Assert.Equal(128, sent.Bpm);
+            Assert.DoesNotContain("129.00", counter.Texts);
             await counter.RenderAgainAsync(Parameters(live, actions));
-            Assert.Contains("128.00", counter.Texts);
+            Assert.Contains("129.00", counter.Texts);
             Assert.Contains("Tempo", counter.Values("aria-label"));
-            Assert.Contains("128", counter.Values("aria-valuenow"));
+            Assert.Contains("129", counter.Values("aria-valuenow"));
             await counter.DisposeServicesAsync();
         }
     }
@@ -59,7 +63,8 @@ public sealed class MarkerTempoTests
         (LiveProject live, SessionActions actions) = await OpenAsync();
         await using (live)
         {
-            AnswerWith(Song.Empty(bpm: 130));
+            // The drag's own preview writes 130.00, so the server answers with another tempo to show that the model is what is drawn after.
+            AnswerWith(Song.Empty(bpm: 131));
             RenderedMarkup counter = await CounterAsync(live, actions);
 
             await counter.RaiseOnAsync(TempoCell, "onpointerdown", new PointerEventArgs { Button = 0, ClientY = 300 });
@@ -71,8 +76,9 @@ public sealed class MarkerTempoTests
 
             SetTempoBpm sent = AssertOneCommandInOneGesture<SetTempoBpm>("tempo_set_bpm");
             Assert.Equal(130, sent.Bpm);
+            Assert.DoesNotContain("131.00", counter.Texts);
             await counter.RenderAgainAsync(Parameters(live, actions));
-            Assert.Contains("130.00", counter.Texts);
+            Assert.Contains("131.00", counter.Texts);
             await counter.DisposeServicesAsync();
         }
     }
@@ -106,7 +112,7 @@ public sealed class MarkerTempoTests
         (LiveProject live, SessionActions actions) = await OpenAsync();
         await using (live)
         {
-            AnswerWith(Song.Empty() with { TimeSignature = new TimeSignature(6, 8) });
+            AnswerWith(Song.Empty() with { TimeSignature = new TimeSignature(7, 8) });
             RenderedMarkup counter = await CounterAsync(live, actions);
 
             await counter.RaiseOnAsync(MeterCell, "onclick", new MouseEventArgs());
@@ -115,8 +121,9 @@ public sealed class MarkerTempoTests
 
             SetTimeSignature sent = AssertOneCommandInOneGesture<SetTimeSignature>("time_signature_set");
             Assert.Equal((6, 8), (sent.Numerator, sent.Denominator));
+            Assert.DoesNotContain("7/8", counter.Texts);
             await counter.RenderAgainAsync(Parameters(live, actions));
-            Assert.Contains("6/8", counter.Texts);
+            Assert.Contains("7/8", counter.Texts);
             await counter.DisposeServicesAsync();
         }
     }
@@ -173,6 +180,50 @@ public sealed class MarkerTempoTests
             Assert.All(RulerMenu.Items(marker, canEdit: false), item => Assert.True(item.Disabled));
         }
     }
+
+    /// <summary>M on the session page adds one marker at the playhead, in one gesture, and a held M adds no more.</summary>
+    [Fact]
+    public async Task MAddsOneMarkerAtThePlayheadInOneGesture()
+    {
+        _hub.Reply = new CommandReply(true, false, 1, [], []);
+        FakeAudioHost host = new();
+        HttpClient http = new() { BaseAddress = new Uri("http://example.test/") };
+        PlaybackService playback = new(host, http, TimeProvider.System);
+        RenderedMarkup page = await RenderedMarkup.StartAsync<SessionPage>(
+            new Dictionary<string, object?> { ["Id"] = "song" },
+            services =>
+            {
+                services.AddSingleton<IAudioHost>(host);
+                services.AddSingleton<IProjectHubFactory>(new FakeHubFactory(_hub));
+                services.AddSingleton(playback);
+                services.AddSingleton<IAutomationModeRules, ScreenAutomationModes>();
+                SessionServices.Add(services, http);
+            });
+        SessionPage session = page.Component<SessionPage>();
+        KeyChord m = new("m", false, false, false);
+
+        // The page edits once it has joined the project; until then the key is not its to take.
+        bool taken = false;
+        for (int tries = 0; tries < 200 && !taken; tries++)
+        {
+            playback.Seek(4.25);
+            taken = await page.Dispatcher.InvokeAsync(() => Press(session, m));
+            if (!taken)
+            {
+                await Task.Delay(10);
+            }
+        }
+        Assert.True(taken);
+        await WaitForAsync(() => _hub.Calls.Count > 0 && _hub.Calls[^1].StartsWith("end ", StringComparison.Ordinal));
+        await page.Dispatcher.InvokeAsync(() => Press(session, m with { Repeat = true }));
+
+        AddMarker sent = AssertOneCommandInOneGesture<AddMarker>("marker_add");
+        Assert.Equal(4.25, sent.Time);
+        await page.DisposeServicesAsync();
+    }
+
+    private static bool Press(SessionPage page, KeyChord chord) =>
+        (bool)typeof(SessionPage).GetMethod("Press", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, [chord])!;
 
     private async Task<(LiveProject Live, SessionActions Actions)> OpenAsync()
     {
