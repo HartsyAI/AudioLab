@@ -70,7 +70,16 @@ public sealed class TakeRecorder : IDisposable
 
         _started = true;
         _recording = true;
-        _stream.Start();
+        try
+        {
+            _stream.Start();
+        }
+        catch
+        {
+            _recording = false;
+            _stopped = true;
+            throw;
+        }
     }
 
     /// <summary>Stops the device and returns what was recorded. Call it once, after <see cref="Start"/>.</summary>
@@ -114,18 +123,8 @@ public sealed class TakeRecorder : IDisposable
         }
 
         _disposed = true;
-        try
-        {
-            if (_recording)
-            {
-                _recording = false;
-                _stream.Stop();
-            }
-        }
-        finally
-        {
-            _stream.Dispose();
-        }
+        _recording = false;
+        _stream.Dispose();
     }
 
     private void OnBuffer(ReadOnlySpan<float> input, Span<float> output, int frames, long firstFrame)
@@ -136,10 +135,11 @@ public sealed class TakeRecorder : IDisposable
             return;
         }
 
-        if (input.Length < frames * _channels)
+        // A short buffer is kept as silence for its frames, so the frames after it stay at their place in the take.
+        bool lost = input.Length < frames * _channels;
+        if (lost)
         {
             _lostBuffers++;
-            return;
         }
 
         int skip = Math.Min(_latencyFrames - _skipped, frames);
@@ -152,7 +152,16 @@ public sealed class TakeRecorder : IDisposable
                 _startFrame = firstFrame + skip;
             }
 
-            input.Slice(skip * _channels, keep * _channels).CopyTo(_samples.AsSpan(_frames * _channels));
+            Span<float> target = _samples.AsSpan(_frames * _channels, keep * _channels);
+            if (lost)
+            {
+                target.Clear();
+            }
+            else
+            {
+                input.Slice(skip * _channels, keep * _channels).CopyTo(target);
+            }
+
             _frames += keep;
         }
 
