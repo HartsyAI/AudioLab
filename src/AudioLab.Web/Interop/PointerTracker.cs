@@ -6,7 +6,8 @@ namespace AudioLab.Web.Interop;
 /// <summary>Listens on the document through <c>addEventListener</c>, a browser built-in, for the length of one drag and no longer.</summary>
 /// <remarks>
 /// The listeners are added when a drag begins and removed when it ends, so a page that is not dragging runs no code for a pointer move. Every
-/// event handed to the page is released as soon as it is read, and so are the functions that were added.
+/// event handed to the page is released as soon as it is read, and so are the functions that were added; the root element is
+/// <see cref="DocumentElement"/>'s, which is never disposed here.
 /// </remarks>
 [SupportedOSPlatform("browser")]
 public sealed partial class PointerTracker : IPointerTracker
@@ -14,8 +15,6 @@ public sealed partial class PointerTracker : IPointerTracker
     private readonly List<(string Type, JSObject Handler)> _installed = [];
 
     private readonly PointerDrag _drag = new();
-
-    private JSObject? _document;
 
     /// <inheritdoc />
     public bool Shift { get; private set; }
@@ -28,7 +27,6 @@ public sealed partial class PointerTracker : IPointerTracker
         ArgumentNullException.ThrowIfNull(cancel);
         Action? displaced = _drag.Begin(move, end, cancel);
         RemoveListeners();
-        _document = Query("html");
         Add("pointermove", press =>
         {
             Shift = press.GetPropertyAsBoolean("shiftKey");
@@ -61,15 +59,10 @@ public sealed partial class PointerTracker : IPointerTracker
 
     private void RemoveListeners()
     {
-        if (_document is not null)
+        foreach ((string type, JSObject handler) in _installed)
         {
-            foreach ((string type, JSObject handler) in _installed)
-            {
-                Remove(_document, type, handler);
-                handler.Dispose();
-            }
-            _document.Dispose();
-            _document = null;
+            Remove(DocumentElement.Current(), type, handler);
+            handler.Dispose();
         }
         _installed.Clear();
     }
@@ -83,7 +76,7 @@ public sealed partial class PointerTracker : IPointerTracker
             handler(press);
         });
         _installed.Add((type, function));
-        AddListener(_document!, type, function);
+        AddListener(DocumentElement.Current(), type, function);
     }
 
     private void Finish(Action<double, double>? end, JSObject press)
@@ -101,9 +94,6 @@ public sealed partial class PointerTracker : IPointerTracker
     }
 
     private static JSObject Function(Action<JSObject> callback) => Bind(callback, null);
-
-    [JSImport("globalThis.document.querySelector")]
-    private static partial JSObject Query(string selector);
 
     // Function.prototype.bind.call(f) is a plain JavaScript function that calls f: the one that can be handed back to removeEventListener,
     // which the function the marshaller makes for a callback cannot.

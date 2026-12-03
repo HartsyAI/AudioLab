@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 namespace AudioLab.Web.Interop;
 
 /// <summary>Listens for key presses on the document through <c>addEventListener</c>, a browser built-in, while a handler is set.</summary>
-/// <remarks>The listener is added by <see cref="Listen"/> and removed by <see cref="Stop"/>; each event is released once it has been read.</remarks>
+/// <remarks>The listener is added by <see cref="Listen"/> and removed by <see cref="Stop"/> on <see cref="DocumentElement"/>; each event is released once it has been read.</remarks>
 [SupportedOSPlatform("browser")]
 public sealed partial class ShortcutListener : IShortcutListener
 {
@@ -14,8 +14,6 @@ public sealed partial class ShortcutListener : IShortcutListener
     private static readonly string[] _activates = ["BUTTON", "A", "SUMMARY"];
 
     private Func<KeyChord, bool>? _handler;
-
-    private JSObject? _document;
 
     private JSObject? _function;
 
@@ -28,7 +26,6 @@ public sealed partial class ShortcutListener : IShortcutListener
         {
             return;
         }
-        _document = Query("html");
         _function = Bind(
             press =>
             {
@@ -36,22 +33,20 @@ public sealed partial class ShortcutListener : IShortcutListener
                 Route(press);
             },
             null);
-        AddListener(_document, "keydown", _function);
+        AddListener(DocumentElement.Current(), "keydown", _function);
     }
 
     /// <inheritdoc />
     public void Stop()
     {
         _handler = null;
-        if (_function is null || _document is null)
+        if (_function is null)
         {
             return;
         }
-        Remove(_document, "keydown", _function);
+        Remove(DocumentElement.Current(), "keydown", _function);
         _function.Dispose();
-        _document.Dispose();
         _function = null;
-        _document = null;
     }
 
     private bool Route(JSObject press)
@@ -86,9 +81,6 @@ public sealed partial class ShortcutListener : IShortcutListener
         return _editable.Contains(tag, StringComparer.OrdinalIgnoreCase) || target.GetPropertyAsBoolean("isContentEditable") || dialog is not null
             || (press.GetPropertyAsString("key") == " " && _activates.Contains(tag, StringComparer.OrdinalIgnoreCase));
     }
-
-    [JSImport("globalThis.document.querySelector")]
-    private static partial JSObject Query(string selector);
 
     [JSImport("globalThis.Element.prototype.closest.call")]
     private static partial JSObject? Closest(JSObject element, string selector);
