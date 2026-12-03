@@ -197,7 +197,21 @@ public sealed class PlaybackServiceTests
 
         Assert.Equal(PlaybackPhase.Ready, playback.Phase);
         Assert.DoesNotContain("play", _host.Calls);
-        Assert.Equal(TransportState.Stopped, playback.Transport);
+    }
+
+    /// <summary>A play pressed while the engine starts plays when the start ends, as the press asked.</summary>
+    [Fact]
+    public async Task APlayPressedWhileTheEngineStartsPlaysWhenTheStartEnds()
+    {
+        _host.StartGate = new TaskCompletionSource();
+        using PlaybackService playback = Service();
+
+        Task first = playback.TogglePlayAsync();
+        _host.StartGate.SetResult();
+        await first;
+
+        Assert.Equal(PlaybackPhase.Ready, playback.Phase);
+        Assert.Contains("play", _host.Calls);
     }
 
     /// <summary>The toggle goes by what was last asked, so a quick second press pauses and does not send play twice.</summary>

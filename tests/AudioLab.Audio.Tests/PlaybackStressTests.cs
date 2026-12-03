@@ -37,7 +37,9 @@ public sealed class PlaybackStressTests
         Run run = await RunAsync(stress: false);
 
         Assert.Equal(1, run.Events);
-        Assert.True(run.Missed > 0);
+        // The ring holds sixteen quanta, so it runs dry in the first sixteen of the forty. The worker answers after the quantum it is due in, so
+        // the first answered tick is still dry: twenty-five quanta of silence in all.
+        Assert.Equal(25 * Quantum, run.Missed);
     }
 
     // The stress run moves the transport and stalls the worker at random; the control plays on and stalls the worker once, for an outage.
@@ -46,7 +48,7 @@ public sealed class PlaybackStressTests
         LiveHost host = await HostWithPlanAsync();
         PlaybackRing model = Started(host);
         host.SetLoop(true, 0, 15);
-        host.Play();
+        Play(host, model);
         Random random = new(Seed);
         int playing = 0;
         int late = 0;
@@ -57,7 +59,7 @@ public sealed class PlaybackStressTests
         {
             if (stress && random.Next(TransportOdds) == 0)
             {
-                Transport(host, random);
+                Transport(host, model, random);
             }
 
             bool workerRuns = true;
@@ -91,20 +93,20 @@ public sealed class PlaybackStressTests
         return new Run(model.Events, model.Missed, playing, late);
     }
 
-    private static void Transport(LiveHost host, Random random)
+    private static void Transport(LiveHost host, PlaybackRing model, Random random)
     {
         int action = random.Next(4);
         if (action == 0)
         {
-            host.Play();
+            Play(host, model);
         }
         else if (action == 1)
         {
-            host.Pause();
+            Pause(host, model);
         }
         else if (action == 2)
         {
-            host.Stop();
+            Stop(host, model);
         }
         else
         {

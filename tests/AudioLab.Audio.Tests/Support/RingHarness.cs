@@ -44,4 +44,25 @@ internal static class RingHarness
         Tick(host, model, workerRuns: true);
         return model;
     }
+
+    /// <summary>Plays the host and tells the ring what the page asked, as the page's port message does.</summary>
+    public static void Play(LiveHost host, PlaybackRing model)
+    {
+        model.Transport(true);
+        host.Play();
+    }
+
+    /// <summary>Pauses the host and tells the ring what the page asked.</summary>
+    public static void Pause(LiveHost host, PlaybackRing model)
+    {
+        model.Transport(false);
+        host.Pause();
+    }
+
+    /// <summary>Stops the host and tells the ring what the page asked.</summary>
+    public static void Stop(LiveHost host, PlaybackRing model)
+    {
+        model.Transport(false);
+        host.Stop();
+    }
 }

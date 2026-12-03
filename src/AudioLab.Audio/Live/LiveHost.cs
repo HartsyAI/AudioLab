@@ -21,8 +21,17 @@ namespace AudioLab.Audio.Live;
 /// </remarks>
 public sealed class LiveHost
 {
-    /// <summary>Bytes before the samples of a chunk: two little-endian doubles, the frame of its first sample and 1 for audio due, else 0.</summary>
+    /// <summary>Bytes before the samples of a chunk: two little-endian doubles, the frame of its first sample and its state (<see cref="Audible"/>, <see cref="PlanNotPlaying"/> or <see cref="NoPlan"/>).</summary>
     public const int HeaderBytes = 16;
+
+    /// <summary>The state of a chunk the listener is due: playing, with a plan.</summary>
+    internal const byte Audible = 1;
+
+    /// <summary>The state of a chunk made with a plan while stopped or paused.</summary>
+    internal const byte PlanNotPlaying = 2;
+
+    /// <summary>The state of a chunk made before any plan.</summary>
+    internal const byte NoPlan = 0;
 
     private const int LoadAttempts = 3;
 
@@ -151,7 +160,7 @@ public sealed class LiveHost
         BinaryPrimitives.WriteDoubleLittleEndian(_chunk, _engine.Position);
         Span<float> samples = MemoryMarshal.Cast<byte, float>(_chunk.AsSpan(HeaderBytes));
         _engine.Render(samples[.._chunkFrames], samples[_chunkFrames..]);
-        BinaryPrimitives.WriteDoubleLittleEndian(_chunk.AsSpan(8), _engine.Audible ? 1 : 0);
+        BinaryPrimitives.WriteDoubleLittleEndian(_chunk.AsSpan(8), (double)(_engine.Audible ? Audible : _engine.HasPlan ? PlanNotPlaying : NoPlan));
         return _chunk;
     }
 

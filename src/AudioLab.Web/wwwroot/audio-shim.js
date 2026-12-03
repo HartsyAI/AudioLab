@@ -7,25 +7,29 @@ if (typeof AudioWorkletProcessor === 'function') {
       const { capacity, chunk } = options.processorOptions;
       this.cap = capacity; this.chunk = chunk; this.slots = capacity / chunk;
       this.l = new Float32Array(capacity); this.r = new Float32Array(capacity);
-      this.starts = new Float64Array(this.slots); this.live = new Uint8Array(this.slots); this.wasLive = false;
+      this.starts = new Float64Array(this.slots); this.state = new Uint8Array(this.slots);
       this.wr = 0; this.rd = 0; this.fill = 0; this.consumed = 0; this.primed = false; this.inRun = false;
+      // What the page asked (play or not) and whether the newest chunk has a plan: with the ring dry, these say whether audio is due.
+      this.playing = false; this.newestPlan = false;
       this.events = 0; this.missed = 0; this.minFill = capacity; this.overflow = 0;
-      // [position, fill, minFill, events, missed, primed, frames]: one array, reused, so a report allocates only what the message clone does.
-      this.stats = new Float64Array(7); this.next = 0; this.every = 0; this.tx = null;
+      // [position, fill, minFill, events, missed, primed, frames, overflows]: one array, reused, so a report allocates only what the message clone does.
+      this.stats = new Float64Array(8); this.next = 0; this.every = 0; this.tx = null;
       this.port.onmessage = ({ data }) => {
+        if (data.playing !== undefined) { this.playing = data.playing === true; return; }
         this.tx = data;
         data.onmessage = (e) => this.push(e.data);
         data.postMessage(this.slots);
       };
     }
     push(bytes) {
-      // A chunk is [position, audible] as two doubles, then the left channel and the right as floats.
+      // A chunk is [position, state] as two doubles, then the left channel and the right as floats. State: 1 due, 2 planned but not playing, 0 no plan.
       if (this.fill + this.chunk > this.cap) { this.overflow++; return; }
       const head = new Float64Array(bytes.buffer, bytes.byteOffset, 2);
       const f = new Float32Array(bytes.buffer, bytes.byteOffset + 16, this.chunk * 2);
       const slot = this.wr % this.slots, at = slot * this.chunk, n = this.chunk;
       for (let i = 0; i < n; i++) { this.l[at + i] = f[i]; this.r[at + i] = f[n + i]; }
-      this.starts[slot] = head[0]; this.live[slot] = head[1] === 1 ? 1 : 0;
+      this.starts[slot] = head[0]; this.state[slot] = head[1];
+      this.newestPlan = head[1] !== 0;
       this.wr++; this.fill += n;
       if (!this.primed && this.fill >= this.cap) this.primed = true;
     }
@@ -35,18 +39,19 @@ if (typeof AudioWorkletProcessor === 'function') {
       if (this.primed) {
         if (this.fill < this.minFill) this.minFill = this.fill;
         const got = Math.min(this.fill, n);
-        // Silence the engine chose to play (stopped, paused, no plan yet) is not a dropout; only audio that was due is.
-        if (got > 0) this.wasLive = this.live[Math.floor(this.rd / this.chunk)] === 1;
+        // Silence the engine chose to play (stopped, paused, no plan yet) is not a dropout. With chunks in the ring, the head says whether
+        // audio is due; with the ring dry, the page's request and the newest chunk's plan say it (D60).
+        const due = got > 0 ? this.state[Math.floor(this.rd / this.chunk)] === 1 : this.playing && this.newestPlan;
         for (let i = 0; i < got; i++) { const p = (this.rd + i) % this.cap; L[i] = this.l[p]; R[i] = this.r[p]; }
         this.rd = (this.rd + got) % this.cap; this.fill -= got; this.consumed += got;
-        if (got < n && this.wasLive) { this.missed += n - got; if (!this.inRun) { this.events++; this.inRun = true; } } else this.inRun = false;
+        if (got < n && due) { this.missed += n - got; if (!this.inRun) { this.events++; this.inRun = true; } } else this.inRun = false;
         while (this.consumed >= this.chunk) { this.consumed -= this.chunk; this.tx.postMessage(1); }
       }
       if (currentFrame >= this.next) {
         this.next = currentFrame + this.every;
         const s = this.stats;
         s[0] = this.starts[Math.floor(this.rd / this.chunk)] + (this.rd % this.chunk); s[1] = this.fill; s[2] = this.minFill;
-        s[3] = this.events; s[4] = this.missed; s[5] = this.primed ? 1 : 0; s[6] = currentFrame;
+        s[3] = this.events; s[4] = this.missed; s[5] = this.primed ? 1 : 0; s[6] = currentFrame; s[7] = this.overflow;
         this.port.postMessage(s);
       }
       return true;

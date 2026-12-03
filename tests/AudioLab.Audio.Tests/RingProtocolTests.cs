@@ -13,11 +13,11 @@ public sealed class RingProtocolTests
 
         Dictionary<int, Action> changes = new()
         {
-            [40] = host.Play,
+            [40] = () => Play(host, model),
             [140] = () => host.Seek(3),
-            [200] = host.Pause,
-            [260] = host.Play,
-            [330] = host.Stop,
+            [200] = () => Pause(host, model),
+            [260] = () => Play(host, model),
+            [330] = () => Stop(host, model),
         };
 
         for (int tick = 0; tick < 400; tick++)
@@ -56,7 +56,7 @@ public sealed class RingProtocolTests
     {
         LiveHost host = await HostWithPlanAsync();
         PlaybackRing model = Started(host);
-        host.Play();
+        Play(host, model);
         for (int tick = 0; tick < 50; tick++)
         {
             Tick(host, model, workerRuns: true);
@@ -81,7 +81,7 @@ public sealed class RingProtocolTests
     {
         LiveHost host = await HostWithPlanAsync();
         PlaybackRing model = Started(host);
-        host.Play();
+        Play(host, model);
         for (int tick = 0; tick < 50; tick++)
         {
             Tick(host, model, workerRuns: true);
@@ -107,7 +107,7 @@ public sealed class RingProtocolTests
         PlaybackRing model = Started(host);
         host.SetLoop(true, 1, 2);
         host.Seek(1.5);
-        host.Play();
+        Play(host, model);
         List<double> seen = [];
 
         for (int tick = 0; tick < 400; tick++)
@@ -119,5 +119,35 @@ public sealed class RingProtocolTests
         Assert.Contains(seen, position => position >= 1.9 * Rate && position < 2 * Rate);
         // The chunk that holds the wrap is tagged with its first frame, so its tail reads up to a chunk past the loop end; the page folds it back.
         Assert.All(seen.Skip(60), position => Assert.InRange(position, 1 * Rate, (2 * Rate) + Chunk));
+    }
+
+    [Fact]
+    public async Task AStalledStartAfterPlayIsCountedOnceTheSilenceQueuedBeforeItIsGone()
+    {
+        LiveHost host = await HostWithPlanAsync();
+        PlaybackRing model = Started(host);
+        Play(host, model);
+
+        // The ring holds four chunks of silence rendered while stopped, so the first sixteen quanta are silence the listener is not due; then the ring is dry.
+        for (int tick = 0; tick < 30; tick++)
+        {
+            Tick(host, model, workerRuns: false);
+        }
+
+        Assert.Equal(1, model.Events);
+        Assert.Equal((30 - 16) * Quantum, model.Missed);
+    }
+
+    [Fact]
+    public async Task AChunkThatDoesNotFitIsDroppedAndCounted()
+    {
+        LiveHost host = await HostWithPlanAsync();
+        PlaybackRing model = Started(host);
+        int fill = model.Fill;
+
+        model.Push((byte[])host.RenderChunk().Clone());
+
+        Assert.Equal(fill, model.Fill);
+        Assert.Equal(1, model.Overflows);
     }
 }

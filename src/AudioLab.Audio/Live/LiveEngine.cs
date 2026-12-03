@@ -56,6 +56,9 @@ public sealed class LiveEngine
     /// <summary>Whether the last chunk was audio the listener is due (playing with a plan), not the silence of a stop, a pause or no plan.</summary>
     public bool Audible { get; private set; }
 
+    /// <summary>Whether a plan is installed, playing or not.</summary>
+    public bool HasPlan => _graph is not null;
+
     /// <summary>Whether the engine is playing.</summary>
     public TransportState State { get; private set; }
 
