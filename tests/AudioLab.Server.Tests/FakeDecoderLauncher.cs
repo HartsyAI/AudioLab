@@ -46,9 +46,13 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
 
     public IDecoderProcess Start(string fileName, IReadOnlyList<string> arguments, string workingDirectory)
     {
-        Calls.Add(arguments);
-        Starts++;
-        LastArguments = arguments;
+        // Two users' decodes start in parallel, so the record of the calls is written under a lock.
+        lock (Calls)
+        {
+            Calls.Add(arguments);
+            LastArguments = arguments;
+            Starts++;
+        }
         // ffmpeg is given the output path as its last argument, so the fake writes there the way ffmpeg would.
         string output = arguments[^1];
         return Behaviour switch

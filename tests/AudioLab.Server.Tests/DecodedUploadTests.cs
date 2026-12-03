@@ -196,7 +196,7 @@ public sealed class DecodedUploadTests
         FakeDecoderLauncher launcher = new()
         {
             Behaviour = FakeDecoderLauncher.Mode.Fail,
-            FailStderr = "bad line next‮evil​zero\u0085end",
+            FailStderr = "bad\u2028line\u2029next\u202Eevil\u200Bzero\u0085end",
         };
         List<string> messages = [];
         byte[] archive = DecoderTestSupport.Archive(DecoderTestSupport.Binary);
