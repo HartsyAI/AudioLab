@@ -80,13 +80,13 @@ public sealed class AudioHost : IAudioHost
             throw new AudioHostException("This browser has no audio worklet or web worker, so the engine cannot run in it.");
         }
         Teardown();
-        // The context is made before the first await: the browser lets it start only while the click that asked for it is still being handled.
-        using JSObject options = NewObject();
-        options.SetProperty("latencyHint", "interactive");
-        _context = AudioImports.Construct(Global("AudioContext"), [options]);
-        SampleRate = (int)_context.GetPropertyAsDouble("sampleRate");
         try
         {
+            // The context is made before the first await: the browser lets it start only while the click that asked for it is still being handled.
+            using JSObject options = NewObject();
+            options.SetProperty("latencyHint", "interactive");
+            _context = AudioImports.Construct(Global("AudioContext"), [options]);
+            SampleRate = (int)_context.GetPropertyAsDouble("sampleRate");
             using JSObject worklet = _context.GetPropertyAsJSObject("audioWorklet")!;
             await AudioImports.AddModule(worklet, ShimAddress);
             await AudioImports.Resume(_context);
@@ -110,13 +110,25 @@ public sealed class AudioHost : IAudioHost
         Running ? CallAsync("SetDocument", json, (double)revision) : Task.FromException(new AudioHostException("The audio engine is not running."));
 
     /// <inheritdoc />
-    public void Play() => Send("Play");
+    public void Play()
+    {
+        PostTransport(true);
+        Send("Play");
+    }
 
     /// <inheritdoc />
-    public void Pause() => Send("Pause");
+    public void Pause()
+    {
+        PostTransport(false);
+        Send("Pause");
+    }
 
     /// <inheritdoc />
-    public void Stop() => Send("Stop");
+    public void Stop()
+    {
+        PostTransport(false);
+        Send("Stop");
+    }
 
     /// <inheritdoc />
     public void Seek(double seconds) => Send("Seek", seconds);
@@ -201,6 +213,18 @@ public sealed class AudioHost : IAudioHost
         AudioImports.PostToWorker(_worker!, message, [toWorker]);
     }
 
+    // Tells the worklet what the page asked before the worker renders the change: queued silence is not due, but a dry ring is (D60).
+    private void PostTransport(bool playing)
+    {
+        if (!Running || _nodePort is null)
+        {
+            return;
+        }
+        using JSObject message = NewObject();
+        message.SetProperty("playing", playing);
+        AudioImports.PostToPort(_nodePort, message, []);
+    }
+
     // A call the caller does not wait for: if the worker refuses it, the reason is reported and the engine goes on.
     private void Send(string call, params object?[] arguments)
     {
@@ -244,7 +268,8 @@ public sealed class AudioHost : IAudioHost
             (long)data.GetPropertyAsDouble("3"),
             (long)data.GetPropertyAsDouble("4"),
             data.GetPropertyAsDouble("5") == 1,
-            data.GetPropertyAsDouble("6")));
+            data.GetPropertyAsDouble("6"),
+            (long)data.GetPropertyAsDouble("7")));
     }
 
     private void OnWorkerMessage(JSObject message)
