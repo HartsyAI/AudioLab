@@ -3,7 +3,7 @@ using AudioLab.Web.Services;
 
 namespace AudioLab.Web.Screens;
 
-/// <summary>What the mixer can do to a track group; every edit answers with what it came to, so a caller can follow it.</summary>
+/// <summary>What the session screen can do to a track group; every edit answers with what it came to, so a caller can follow it.</summary>
 public sealed class GroupActions
 {
     private const string NotAvailable = "Not available.";
@@ -26,6 +26,19 @@ public sealed class GroupActions
     /// <summary>Recolours a group.</summary>
     public Func<GroupId, string, Task<EditResult>> SetColor { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
 
+    /// <summary>Puts tracks in a new group.</summary>
+    public Func<IReadOnlyList<TrackId>, Task<EditResult>> Create { get; init; } = _ => Task.FromResult(EditResult.Refused(NotAvailable));
+
+    /// <summary>Moves tracks into a group, or out of their group when the group is null.</summary>
+    public Func<IReadOnlyList<TrackId>, GroupId?, Task<EditResult>> Assign { get; init; } =
+        (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
+    /// <summary>Renames a group.</summary>
+    public Func<GroupId, string, Task<EditResult>> Rename { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
+    /// <summary>Takes every track out of a group and removes it.</summary>
+    public Func<GroupId, Task<EditResult>> Ungroup { get; init; } = _ => Task.FromResult(EditResult.Refused(NotAvailable));
+
     /// <summary>The actions of an editor; <paramref name="show"/> tells the user what a refusal said.</summary>
     public static GroupActions For(GroupEditor editor, Func<Task<EditResult>, Task<EditResult>> show)
     {
@@ -39,6 +52,10 @@ public sealed class GroupActions
             SetSoloed = (group, soloed) => show(editor.SetSoloedAsync(group, soloed)),
             SetTint = (group, tint) => show(editor.SetTintAsync(group, tint)),
             SetColor = (group, color) => show(editor.SetColorAsync(group, color)),
+            Create = tracks => show(editor.CreateAsync(tracks)),
+            Assign = (tracks, group) => show(editor.AssignAsync(tracks, group)),
+            Rename = (group, name) => show(editor.RenameAsync(group, name)),
+            Ungroup = group => show(editor.UngroupAsync(group)),
         };
     }
 }

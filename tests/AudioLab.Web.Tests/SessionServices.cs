@@ -60,6 +60,7 @@ internal static class SessionServices
         services.TryAddScoped<LyricsDrags>();
         services.TryAddScoped<DrumDrags>();
         services.TryAddScoped<DrumKeys>();
+        services.TryAddScoped<ArrangementKeys>();
         services.TryAddScoped<EffectSelection>();
         services.TryAddScoped<EffectsNavigator>();
         services.TryAddScoped<PianoRollState>();
