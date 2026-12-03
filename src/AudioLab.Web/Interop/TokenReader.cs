@@ -11,19 +11,13 @@ public sealed partial class TokenReader : ITokenReader
     public string Read(string token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
-        using JSObject root = Root();
-        using JSObject style = ComputedStyle(root);
+        using JSObject style = ComputedStyle(DocumentElement.Current());
         return PropertyValue(style, token).Trim();
     }
-
-    [JSImport("globalThis.document.querySelector")]
-    private static partial JSObject Query(string selector);
 
     [JSImport("globalThis.getComputedStyle")]
     private static partial JSObject ComputedStyle(JSObject element);
 
     [JSImport("globalThis.CSSStyleDeclaration.prototype.getPropertyValue.call")]
     private static partial string PropertyValue(JSObject style, string name);
-
-    private static JSObject Root() => Query(":root");
 }

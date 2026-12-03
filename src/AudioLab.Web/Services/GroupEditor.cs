@@ -45,5 +45,35 @@ public sealed class GroupEditor(LiveProject live)
         return RunAsync(project => live.SendAsync(new SetGroupColor { Project = project, Group = group, Color = color }));
     }
 
+    /// <summary>Puts tracks in a new group, as one gesture; the group's id is in <see cref="EditResult.Created"/>.</summary>
+    public Task<EditResult> CreateAsync(IReadOnlyList<TrackId> tracks)
+    {
+        return EditRunner.RunInGestureAsync(
+            live,
+            (project, gesture) => live.SendAsync(new CreateGroup { Project = project, Tracks = [.. tracks] }, gesture));
+    }
+
+    /// <summary>Moves tracks into a group, or out of their group when <paramref name="group"/> is null, as one gesture.</summary>
+    public Task<EditResult> AssignAsync(IReadOnlyList<TrackId> tracks, GroupId? group)
+    {
+        return EditRunner.RunInGestureAsync(
+            live,
+            (project, gesture) => live.SendAsync(new AssignToGroup { Project = project, Tracks = [.. tracks], Group = group }, gesture));
+    }
+
+    /// <summary>Renames a group, as one gesture.</summary>
+    public Task<EditResult> RenameAsync(GroupId group, string name)
+    {
+        return EditRunner.RunInGestureAsync(
+            live,
+            (project, gesture) => live.SendAsync(new RenameGroup { Project = project, Group = group, Name = name }, gesture));
+    }
+
+    /// <summary>Takes every track out of a group and removes it, as one gesture.</summary>
+    public Task<EditResult> UngroupAsync(GroupId group)
+    {
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(new Ungroup { Project = project, Group = group }, gesture));
+    }
+
     private Task<EditResult> RunAsync(Func<ProjectId, Task<CommandReply>> send) => EditRunner.RunAsync(live, send);
 }

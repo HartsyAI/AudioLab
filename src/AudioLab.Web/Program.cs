@@ -77,6 +77,7 @@ builder.Services.AddScoped<PianoRollState>();
 builder.Services.AddScoped<RollDragState>();
 builder.Services.AddScoped<PianoRollKeys>();
 builder.Services.AddScoped<DrumKeys>();
+builder.Services.AddScoped<ArrangementKeys>();
 builder.Services.AddSingleton<IAuditionSink, UnavailableAudition>();
 builder.Services.AddSingleton<IMidiTransfer, UnavailableMidiTransfer>();
 builder.Services.AddScoped<NoteAudition>();

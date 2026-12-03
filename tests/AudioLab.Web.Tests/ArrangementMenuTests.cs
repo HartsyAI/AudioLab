@@ -1,0 +1,326 @@
+using AudioLab.Core.Commands;
+using AudioLab.Core.Model;
+using AudioLab.Core.Realtime;
+using AudioLab.Web.Components;
+using AudioLab.Web.Interop;
+using AudioLab.Web.Screens;
+using AudioLab.Web.Services;
+using AudioLab.Web.Session;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AudioLab.Web.Tests;
+
+/// <summary>The section and group menu: each command sends exactly one command in one gesture, and what the menu shows afterwards is the
+/// document the server answered with.</summary>
+public sealed class ArrangementMenuTests
+{
+    private static readonly CommandRegistry _registry = CoreCommands.CreateRegistry();
+
+    private static readonly TrackId _one = TrackId.From("t1");
+
+    private static readonly TrackId _two = TrackId.From("t2");
+
+    /// <summary>Add section at playhead sends one section_add at the playhead, and the menu then offers to rename the new section.</summary>
+    [Fact]
+    public async Task AddSectionSendsOneCommandAndTheMenuShowsTheNewSection()
+    {
+        await using Opened opened = await OpenAsync(Song.Empty().With(Song.NewTrack("t1")));
+
+        await opened.RunAsync(Shortcuts.SectionAdd.Id);
+
+        AddSection sent = opened.SentOnce<AddSection>("section_add");
+        Assert.Equal(0, sent.Start);
+        Section section = Assert.Single(opened.Live.Document!.Sections);
+        Assert.Equal(section.Id, opened.Menu.CurrentSection?.Id);
+        Assert.False(opened.Item(Shortcuts.SectionRename.Id).Disabled);
+        Assert.Equal($"Rename section {section.Name}", opened.Item(Shortcuts.SectionRename.Id).Label);
+        Assert.True(opened.Item(Shortcuts.SectionAdd.Id).Disabled);
+    }
+
+    /// <summary>A rename sends one section_rename with the typed name, closes the dialog, and the menu shows the new name.</summary>
+    [Fact]
+    public async Task RenameSectionSendsOneCommandAndTheMenuShowsTheNewName()
+    {
+        ProjectDocument document = Apply(Song.Empty(), new AddSection { Project = ProjectId.From("song"), Start = 0, Name = "Intro" });
+        await using Opened opened = await OpenAsync(document);
+
+        await opened.RunAsync(Shortcuts.SectionRename.Id);
+        Assert.True(opened.Menu.Renaming);
+        Assert.Equal("Intro", opened.Menu.NameDraft);
+        await opened.Render.RunAsync(() => opened.Menu.NameChanged(" Verse "));
+        await opened.Render.RunAsync(opened.Menu.RenameAsync);
+        await opened.RenderAgainAsync();
+
+        Assert.Equal("Verse", opened.SentOnce<RenameSection>("section_rename").Name);
+        Assert.False(opened.Menu.Renaming);
+        Assert.Equal("Verse", Assert.Single(opened.Live.Document!.Sections).Name);
+        Assert.Equal("Rename section Verse", opened.Item(Shortcuts.SectionRename.Id).Label);
+    }
+
+    /// <summary>A name that did not change sends nothing and closes the dialog.</summary>
+    [Fact]
+    public async Task AnUnchangedNameSendsNothing()
+    {
+        ProjectDocument document = Apply(Song.Empty(), new AddSection { Project = ProjectId.From("song"), Start = 0, Name = "Intro" });
+        await using Opened opened = await OpenAsync(document);
+
+        await opened.RunAsync(Shortcuts.SectionRename.Id);
+        await opened.Render.RunAsync(() => opened.Menu.NameChanged("Intro "));
+        await opened.Render.RunAsync(opened.Menu.RenameAsync);
+
+        Assert.Empty(opened.Hub.Sent);
+        Assert.False(opened.Menu.Renaming);
+    }
+
+    /// <summary>A refused rename sends one command and keeps the dialog open with the server's reason.</summary>
+    [Fact]
+    public async Task ARefusedRenameKeepsTheDialogWithTheReason()
+    {
+        ProjectDocument document = Apply(Song.Empty(), new AddSection { Project = ProjectId.From("song"), Start = 0, Name = "Intro" });
+        await using Opened opened = await OpenAsync(document, serve: false);
+        opened.Hub.Reply = FakeProjectHub.Refused(CommandErrorCode.Rejected, "a section name may not be blank.");
+
+        await opened.RunAsync(Shortcuts.SectionRename.Id);
+        await opened.Render.RunAsync(() => opened.Menu.NameChanged("Verse"));
+        await opened.Render.RunAsync(opened.Menu.RenameAsync);
+
+        Assert.Single(opened.Hub.Sent);
+        Assert.True(opened.Menu.Renaming);
+        Assert.Equal("A section name may not be blank.", opened.Menu.RenameError);
+    }
+
+    /// <summary>Delete section sends one section_remove for the section under the playhead, and the menu then has none to act on.</summary>
+    [Fact]
+    public async Task DeleteSectionSendsOneCommandAndTheMenuHasNoSectionLeft()
+    {
+        ProjectDocument document = Apply(Song.Empty(), new AddSection { Project = ProjectId.From("song"), Start = 0, Name = "Intro" });
+        await using Opened opened = await OpenAsync(document);
+        SectionId intro = document.Sections[0].Id;
+
+        await opened.RunAsync(Shortcuts.SectionDelete.Id);
+
+        Assert.Equal(intro, opened.SentOnce<RemoveSection>("section_remove").Section);
+        Assert.Empty(opened.Live.Document!.Sections);
+        MenuItem delete = opened.Item(Shortcuts.SectionDelete.Id);
+        Assert.Equal("Delete section", delete.Label);
+        Assert.True(delete.Disabled);
+        Assert.True(delete.Destructive);
+    }
+
+    /// <summary>New group sends one group_create with the selected track, and the menu then names the track's new group.</summary>
+    [Fact]
+    public async Task NewGroupSendsOneCommandWithTheSelectedTrack()
+    {
+        await using Opened opened = await OpenAsync(Song.Empty().With(Song.NewTrack("t1"), Song.NewTrack("t2")), _one);
+
+        await opened.RunAsync(Shortcuts.GroupCreate.Id);
+
+        Assert.Equal([_one], opened.SentOnce<CreateGroup>("group_create").Tracks);
+        TrackGroup group = Assert.Single(opened.Live.Document!.Groups);
+        Assert.Equal(group.Id, opened.Menu.SelectedGroup?.Id);
+        Assert.Equal($"Rename group {group.Name}", opened.Item(Shortcuts.GroupRename.Id).Label);
+        Assert.Equal($"Take t1 out of {group.Name}", opened.Item(Shortcuts.GroupLeave.Id).Label);
+    }
+
+    /// <summary>Each other group is a choice with no shortcut; choosing it sends one group_assign, and the track is then in that group.</summary>
+    [Fact]
+    public async Task MovingATrackIntoAGroupSendsOneAssign()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _two);
+        GroupId drums = opened.Live.Document!.Groups[0].Id;
+
+        MenuItem move = opened.Menu.Items.Single(item => item.Label == "Move t2 into Drums");
+        Assert.Equal(string.Empty, move.Shortcut);
+        await opened.Render.RunAsync(() => opened.Menu.ChooseAsync(move));
+        await opened.RenderAgainAsync();
+
+        AssignToGroup sent = opened.SentOnce<AssignToGroup>("group_assign");
+        Assert.Equal([_two], sent.Tracks);
+        Assert.Equal(drums, sent.Group);
+        Assert.Equal(drums, opened.Live.Document!.Tracks.Single(track => track.Id == _two).Group);
+        Assert.Equal("Take t2 out of Drums", opened.Item(Shortcuts.GroupLeave.Id).Label);
+        Assert.DoesNotContain(opened.Menu.Items, item => item.Label.StartsWith("Move t2 into", StringComparison.Ordinal));
+    }
+
+    /// <summary>Taking a track out of its group sends one group_assign with no group, and the track then has none.</summary>
+    [Fact]
+    public async Task TakingATrackOutOfItsGroupSendsOneAssignWithNoGroup()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _one);
+
+        await opened.RunAsync(Shortcuts.GroupLeave.Id);
+
+        AssignToGroup sent = opened.SentOnce<AssignToGroup>("group_assign");
+        Assert.Equal([_one], sent.Tracks);
+        Assert.Null(sent.Group);
+        Assert.Null(opened.Menu.SelectedGroup);
+        Assert.True(opened.Item(Shortcuts.GroupRename.Id).Disabled);
+    }
+
+    /// <summary>Rename group sends one group_rename, and the menu then shows the new name.</summary>
+    [Fact]
+    public async Task RenameGroupSendsOneCommandAndTheMenuShowsTheNewName()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _one);
+
+        await opened.RunAsync(Shortcuts.GroupRename.Id);
+        Assert.Equal("Drums", opened.Menu.NameDraft);
+        await opened.Render.RunAsync(() => opened.Menu.NameChanged("Kit"));
+        await opened.Render.RunAsync(opened.Menu.RenameAsync);
+        await opened.RenderAgainAsync();
+
+        Assert.Equal("Kit", opened.SentOnce<RenameGroup>("group_rename").Name);
+        Assert.Equal("Kit", Assert.Single(opened.Live.Document!.Groups).Name);
+        Assert.Equal("Rename group Kit", opened.Item(Shortcuts.GroupRename.Id).Label);
+    }
+
+    /// <summary>Ungroup sends one group_ungroup; the group is gone and the track has none.</summary>
+    [Fact]
+    public async Task UngroupSendsOneCommandAndTheGroupIsGone()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _one);
+        GroupId drums = opened.Live.Document!.Groups[0].Id;
+
+        await opened.RunAsync(Shortcuts.GroupUngroup.Id);
+
+        Assert.Equal(drums, opened.SentOnce<Ungroup>("group_ungroup").Group);
+        Assert.Empty(opened.Live.Document!.Groups);
+        Assert.Null(opened.Menu.SelectedGroup);
+        Assert.Equal("Ungroup", opened.Item(Shortcuts.GroupUngroup.Id).Label);
+    }
+
+    /// <summary>The add key sends one command; its repeat is taken and sends nothing, and a key whose command cannot run is not taken.</summary>
+    [Fact]
+    public async Task TheAddKeySendsOneCommandAndItsRepeatsNone()
+    {
+        await using Opened opened = await OpenAsync(Song.Empty().With(Song.NewTrack("t1")));
+        bool taken = false;
+        bool repeat = false;
+        bool rename = true;
+
+        await opened.Render.RunAsync(() => taken = opened.Menu.Handle(new KeyChord("s", false, false, false)));
+        await opened.Render.RunAsync(() => Task.CompletedTask);
+        await opened.Render.RunAsync(() => repeat = opened.Menu.Handle(new KeyChord("s", false, false, false, true)));
+        await opened.Render.RunAsync(() => rename = opened.Menu.Handle(new KeyChord("g", false, true, false)));
+
+        Assert.True(taken);
+        Assert.True(repeat);
+        Assert.False(rename);
+        opened.SentOnce<AddSection>("section_add");
+    }
+
+    /// <summary>When the project cannot be edited every command is disabled, and running one sends nothing.</summary>
+    [Fact]
+    public async Task AReadOnlyScreenDisablesEveryCommandAndSendsNothing()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _two, editable: false);
+
+        await opened.RunAsync(Shortcuts.SectionAdd.Id);
+        await opened.RunAsync(Shortcuts.GroupCreate.Id);
+
+        Assert.All(opened.Menu.Items, item => Assert.True(item.Disabled));
+        Assert.Empty(opened.Hub.Sent);
+    }
+
+    // Two tracks, the first in a group named Drums.
+    private static ProjectDocument Grouped()
+    {
+        ProjectDocument document = Song.Empty().With(Song.NewTrack("t1"), Song.NewTrack("t2"));
+        return Apply(document, new CreateGroup { Project = document.Id, Tracks = [_one], Name = "Drums" });
+    }
+
+    private static ProjectDocument Apply(ProjectDocument document, Command command)
+    {
+        CommandResult result = _registry.Execute(document, command, new IdService());
+        return result.Document ?? throw new InvalidOperationException("The test's own command was refused.");
+    }
+
+    // A page of one menu over a hub that, as the server does, applies each command and sends the new revision before it answers.
+    private static async Task<Opened> OpenAsync(ProjectDocument document, TrackId? selected = null, bool editable = true, bool serve = true)
+    {
+        FakeProjectHub hub = new() { JoinDocument = ProjectJson.Write(document) };
+        LiveProject live = new(new FakeHubFactory(hub), new CommandSender(_registry));
+        await live.OpenAsync("song");
+        if (serve)
+        {
+            hub.BeforeApplyReturns = () =>
+            {
+                (string name, string json, string? _) = hub.Sent[^1];
+                Command command = _registry.Parse(name, json).Command!;
+                ProjectDocument next = Apply(live.Document!, command);
+                hub.Push(new ProjectChange("song", live.Revision + 1, ProjectJson.Write(next), name));
+                hub.Reply = new CommandReply(true, true, live.Revision, [], []);
+                return Task.CompletedTask;
+            };
+        }
+        SessionActions actions = editable
+            ? new SessionActions
+            {
+                CanEdit = true,
+                Sections = SectionActions.For(new SectionEditor(live), edit => edit),
+                Groups = GroupActions.For(new GroupEditor(live), edit => edit),
+            }
+            : SessionActions.ReadOnly("Reconnecting to the server.");
+        SessionSelection selection = new();
+        if (selected is { } track)
+        {
+            selection.SelectTrack(track);
+        }
+        HttpClient http = new() { BaseAddress = new Uri("http://example.test/") };
+        RenderedMarkup render = await RenderedMarkup.StartAsync<ArrangementMenu>(
+            Parameters(live.Document!, actions),
+            services =>
+            {
+                services.AddSingleton(selection);
+                SessionServices.Add(services, http);
+            });
+        return new Opened(hub, live, render, actions);
+    }
+
+    private static Dictionary<string, object?> Parameters(ProjectDocument document, SessionActions actions) => new()
+    {
+        ["Document"] = document,
+        ["Actions"] = actions,
+    };
+
+    private sealed class Opened(FakeProjectHub hub, LiveProject live, RenderedMarkup render, SessionActions actions) : IAsyncDisposable
+    {
+        public FakeProjectHub Hub => hub;
+
+        public LiveProject Live => live;
+
+        public RenderedMarkup Render => render;
+
+        public ArrangementMenu Menu => render.Component<ArrangementMenu>();
+
+        public MenuItem Item(string id) => Menu.Items.Single(item => item.Id == id);
+
+        // Runs a command as a click or a key does, then draws the menu with the document the server sent back, as the page does.
+        public async Task RunAsync(string id)
+        {
+            await render.RunAsync(() => Menu.RunAsync(id));
+            await RenderAgainAsync();
+        }
+
+        public Task RenderAgainAsync() => render.RenderAgainAsync(Parameters(live.Document!, actions));
+
+        // Exactly one command was sent, by its wire name, inside a gesture that was then ended: one undo step.
+        public TCommand SentOnce<TCommand>(string name)
+            where TCommand : Command
+        {
+            (string command, string json, string? gesture) = Assert.Single(hub.Sent);
+            Assert.Equal(name, command);
+            Assert.False(string.IsNullOrEmpty(gesture));
+            string ended = Assert.Single(hub.Calls, call => call.StartsWith("end ", StringComparison.Ordinal));
+            Assert.EndsWith(" " + gesture, ended, StringComparison.Ordinal);
+            return Assert.IsType<TCommand>(_registry.Parse(command, json).Command);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            render.TakeDown();
+            await render.DisposeServicesAsync();
+            await live.DisposeAsync();
+        }
+    }
+}

@@ -34,6 +34,14 @@ public sealed class SessionEditor(LiveProject live)
             (project, gesture) => live.SendAsync(new SetTrackVolume { Project = project, Track = track, Volume = gain }, gesture));
     }
 
+    /// <summary>Sets a track's pan from -1 to 1, as one gesture: a drag is one undo step.</summary>
+    public Task<EditResult> SetPanAsync(TrackId track, double pan)
+    {
+        return EditRunner.RunInGestureAsync(
+            live,
+            (project, gesture) => live.SendAsync(new SetTrackPan { Project = project, Track = track, Pan = pan }, gesture));
+    }
+
     /// <summary>Solos or unsolos a track.</summary>
     public Task<EditResult> SetSoloedAsync(TrackId track, bool soloed)
     {

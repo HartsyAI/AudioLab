@@ -51,6 +51,9 @@ public sealed partial class MixerPanel
         }
     }
 
+    // The pan knob takes no grab yet (D71), so every change it commits goes to the track.
+    private Task SetTrackPanAsync((TrackId Track, double Pan) change) => Actions.SetPan(change.Track, change.Pan);
+
     // A grab records only where the lane a pass would record takes one: touch or latch on this track's volume lane (D71, D86).
     private bool GrabRecords(Track track) => RecordingLane.FaderGrabs(Document, track.Id);
 

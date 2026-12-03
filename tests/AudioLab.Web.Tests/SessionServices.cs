@@ -10,6 +10,8 @@ using AudioLab.Web.Session.Roll;
 using AudioLab.Web.Waveforms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AudioLab.Web.Tests;
 
@@ -36,6 +38,7 @@ internal static class SessionServices
         services.TryAddSingleton<SessionClient>();
         services.TryAddSingleton<ProjectApi>();
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.TryAddSingleton(new ToastService(TimeProvider.System));
         services.TryAddScoped(provider => new MediaApi(
             provider.GetRequiredService<HttpClient>(),
@@ -57,6 +60,7 @@ internal static class SessionServices
         services.TryAddScoped<LyricsDrags>();
         services.TryAddScoped<DrumDrags>();
         services.TryAddScoped<DrumKeys>();
+        services.TryAddScoped<ArrangementKeys>();
         services.TryAddScoped<EffectSelection>();
         services.TryAddScoped<EffectsNavigator>();
         services.TryAddScoped<PianoRollState>();

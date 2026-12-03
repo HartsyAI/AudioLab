@@ -10,6 +10,7 @@
                 <Button Name="Add instrument track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddInstrument">
                     <span>Instrument</span>
                 </Button>
+                <ArrangementMenu Document="Document" Actions="Actions" />
             </span>
         </div>
         <div id="@RulerId" class="ruler">

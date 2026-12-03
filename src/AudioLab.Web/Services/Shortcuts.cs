@@ -382,6 +382,36 @@ public static class Shortcuts
         AutomationAdd, AutomationPrevious, AutomationNext, AutomationEarlier, AutomationLater, AutomationHigher, AutomationLower, AutomationDelete,
     ];
 
+    /// <summary>Add a section that starts at the playhead.</summary>
+    public static readonly Shortcut SectionAdd = new("section.add", "Add section at playhead", "s", Session);
+
+    /// <summary>Rename the section under the playhead.</summary>
+    public static readonly Shortcut SectionRename = new("section.rename", "Rename section", "s", Session, Shift: true);
+
+    /// <summary>Delete the section under the playhead.</summary>
+    public static readonly Shortcut SectionDelete = new("section.delete", "Delete section", "Delete", Session, Shift: true);
+
+    /// <summary>Put the selected track in a new group.</summary>
+    public static readonly Shortcut GroupCreate = new("group.create", "New group from track", "g", Session);
+
+    /// <summary>Rename the group of the selected track.</summary>
+    public static readonly Shortcut GroupRename = new("group.rename", "Rename group", "g", Session, Shift: true);
+
+    /// <summary>Take the selected track out of its group.</summary>
+    public static readonly Shortcut GroupLeave = new("group.leave", "Take track out of group", "u", Session);
+
+    /// <summary>Take every track out of the selected track's group and remove the group.</summary>
+    public static readonly Shortcut GroupUngroup = new("group.ungroup", "Ungroup", "u", Session, Shift: true);
+
+    /// <summary>Move the focus to the section and group menu, where a track is moved into a group by choosing it.</summary>
+    public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Sections and groups", "m", Session);
+
+    /// <summary>The keys of the section and group menu, in the order they are listed.</summary>
+    public static readonly IReadOnlyList<Shortcut> Arrangement =
+    [
+        SectionAdd, SectionRename, SectionDelete, GroupCreate, GroupRename, GroupLeave, GroupUngroup, ArrangementMenu,
+    ];
+
     /// <summary>Every shortcut of the effects panel, in the order they are listed.</summary>
     public static readonly IReadOnlyList<Shortcut> EffectChain =
     [
@@ -402,7 +432,7 @@ public static class Shortcuts
     public static readonly IReadOnlyList<Shortcut> All =
     [
         RenameProject, DeleteProject, Undo, Redo, RedoAlternate, RenameTrack, NudgeLeft, NudgeRight, NudgeUp, NudgeDown,
-        OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle,
+        OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle, .. Arrangement,
         PlayPause, Stop, ToStart, ToEnd, SeekBack, SeekForward, ToggleLoop, ToggleClick, AddMarker, MarkerRename, MarkerDelete,
         DeleteMedia, AddMedia, MediaNext, MediaPrevious, MediaFirst, MediaLast, .. Roll, .. EffectChain, .. DrumLane, .. DrumStep,
         ControlReset, FaderGrab,
