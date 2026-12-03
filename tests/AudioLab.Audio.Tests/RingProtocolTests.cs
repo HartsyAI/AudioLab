@@ -1,61 +1,23 @@
 using AudioLab.Audio.Live;
-using AudioLab.Audio.Tests.Support;
-using AudioLab.Core.Model;
+using static AudioLab.Audio.Tests.Support.RingHarness;
 
 namespace AudioLab.Audio.Tests;
 
 public sealed class RingProtocolTests
 {
-    private const int Rate = 8000;
-    private const int Chunk = 512;
-    private const int Slots = 4;
-    private const int Quantum = 128;
-
-    private sealed class ConstantClips : IClipSource
-    {
-        public Task<PcmAudio> LoadAsync(MediaId id, Func<CancellationToken, Task> pause, CancellationToken cancellationToken) =>
-            Task.FromResult(Signals.Constant(0.25f, 20, Rate));
-    }
-
-    private static async Task<LiveHost> HostWithPlanAsync()
-    {
-        LiveHost host = new(new ConstantClips(), Rate, Chunk, _ => Task.CompletedTask);
-        Track track = TestProject.Track("t", TrackKind.Audio, TestProject.Clip("c", "m", 0, 20));
-        await host.SetDocumentAsync(ProjectJson.Write(TestProject.Create(track)), 1);
-        return host;
-    }
-
-    // One quantum of the audio thread, then the worker answers every credit it is owed unless it is stalled.
-    private static void Tick(LiveHost host, WorkletModel model, bool workerRuns)
-    {
-        model.Process(Quantum);
-        while (workerRuns && model.Credits > 0)
-        {
-            model.Push((byte[])host.RenderChunk().Clone());
-        }
-    }
-
-    private static WorkletModel Started(LiveHost host)
-    {
-        WorkletModel model = new(Chunk, Slots);
-        model.Connect();
-        Tick(host, model, workerRuns: true);
-        return model;
-    }
-
     [Fact]
     public async Task AWorkerThatKeepsUpFeedsTheRingThroughEveryTransportChangeWithoutADropoutOrAnOverflow()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
+        PlaybackRing model = Started(host);
 
         Dictionary<int, Action> changes = new()
         {
-            [40] = host.Play,
+            [40] = () => Play(host, model),
             [140] = () => host.Seek(3),
-            [200] = host.Pause,
-            [260] = host.Play,
-            [330] = host.Stop,
+            [200] = () => Pause(host, model),
+            [260] = () => Play(host, model),
+            [330] = () => Stop(host, model),
         };
 
         for (int tick = 0; tick < 400; tick++)
@@ -78,7 +40,7 @@ public sealed class RingProtocolTests
     public async Task SilenceTheEngineChoseIsNotADropoutEvenWhenTheWorkerStalls()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
+        PlaybackRing model = Started(host);
 
         for (int tick = 0; tick < 100; tick++)
         {
@@ -93,8 +55,8 @@ public sealed class RingProtocolTests
     public async Task AStallWhilePlayingIsOneEventAndCountsTheFramesOfSilence()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
-        host.Play();
+        PlaybackRing model = Started(host);
+        Play(host, model);
         for (int tick = 0; tick < 50; tick++)
         {
             Tick(host, model, workerRuns: true);
@@ -118,8 +80,8 @@ public sealed class RingProtocolTests
     public async Task ARingThatFitsTheBudgetRidesOutAStallShorterThanItHolds()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
-        host.Play();
+        PlaybackRing model = Started(host);
+        Play(host, model);
         for (int tick = 0; tick < 50; tick++)
         {
             Tick(host, model, workerRuns: true);
@@ -142,10 +104,10 @@ public sealed class RingProtocolTests
     public async Task ThePositionTheWorkletReportsFollowsThePlayheadThroughASeekAndReadsAtMostAChunkPastALoopEnd()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
+        PlaybackRing model = Started(host);
         host.SetLoop(true, 1, 2);
         host.Seek(1.5);
-        host.Play();
+        Play(host, model);
         List<double> seen = [];
 
         for (int tick = 0; tick < 400; tick++)
@@ -157,5 +119,35 @@ public sealed class RingProtocolTests
         Assert.Contains(seen, position => position >= 1.9 * Rate && position < 2 * Rate);
         // The chunk that holds the wrap is tagged with its first frame, so its tail reads up to a chunk past the loop end; the page folds it back.
         Assert.All(seen.Skip(60), position => Assert.InRange(position, 1 * Rate, (2 * Rate) + Chunk));
+    }
+
+    [Fact]
+    public async Task AStalledStartAfterPlayIsCountedOnceTheSilenceQueuedBeforeItIsGone()
+    {
+        LiveHost host = await HostWithPlanAsync();
+        PlaybackRing model = Started(host);
+        Play(host, model);
+
+        // The ring holds four chunks of silence rendered while stopped, so the first sixteen quanta are silence the listener is not due; then the ring is dry.
+        for (int tick = 0; tick < 30; tick++)
+        {
+            Tick(host, model, workerRuns: false);
+        }
+
+        Assert.Equal(1, model.Events);
+        Assert.Equal((30 - 16) * Quantum, model.Missed);
+    }
+
+    [Fact]
+    public async Task AChunkThatDoesNotFitIsDroppedAndCounted()
+    {
+        LiveHost host = await HostWithPlanAsync();
+        PlaybackRing model = Started(host);
+        int fill = model.Fill;
+
+        model.Push((byte[])host.RenderChunk().Clone());
+
+        Assert.Equal(fill, model.Fill);
+        Assert.Equal(1, model.Overflows);
     }
 }

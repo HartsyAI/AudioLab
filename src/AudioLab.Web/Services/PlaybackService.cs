@@ -32,6 +32,7 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
     private WorkletStats? _worklet;
     private HostStatus? _status;
     private bool _commandedPlaying;
+    private int _engineGeneration;
     private LevelPair _master;
     private readonly Dictionary<string, LevelPair> _levels = [];
 
@@ -113,6 +114,12 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>How many times the audio thread ran out of audio since the engine started: a run of quanta without audio is one.</summary>
     public long Dropouts => _worklet?.Events ?? 0;
 
+    /// <summary>Chunks the ring was sent while full and dropped since the engine started: each is audio skipped.</summary>
+    public long Overflows => _worklet?.Overflows ?? 0;
+
+    /// <summary>Whether the audio ring has filled once since the engine started; false until then, so nothing is counted yet.</summary>
+    public bool Primed => _worklet?.Primed ?? false;
+
     /// <summary>The longest time the engine took to render one chunk since it started, in milliseconds.</summary>
     public double LongestRenderMilliseconds { get; private set; }
 
@@ -156,12 +163,16 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>Starts playing from the playhead, starting the engine first if it is not running; call it from the click that asks.</summary>
     public async Task PlayAsync()
     {
+        // The ask is recorded before the engine starts, so a press made meanwhile (a pause, a second play) decides what happens after it.
+        _commandedPlaying = true;
         if (!_host.Running && !await StartAsync())
         {
             return;
         }
-        _commandedPlaying = true;
-        _host.Play();
+        if (_commandedPlaying)
+        {
+            _host.Play();
+        }
     }
 
     /// <summary>Pauses; the playhead stays.</summary>
@@ -223,6 +234,7 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
             return false;
         }
         Phase = PlaybackPhase.Starting;
+        int generation = _engineGeneration;
         Problem = null;
         LongestRenderMilliseconds = 0;
         LongestGapMilliseconds = 0;
@@ -234,9 +246,24 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
         }
         catch (Exception exception) when (exception is AudioHostException or TimeoutException or OperationCanceledException)
         {
+            if (generation != _engineGeneration)
+            {
+                return false;
+            }
             Phase = PlaybackPhase.Failed;
+            _commandedPlaying = false;
             Problem = exception.Message;
             Changed?.Invoke();
+            return false;
+        }
+        if (generation != _engineGeneration)
+        {
+            // The engine was let go while it started (the project was left): what the start made belongs to no project. A newer start,
+            // under way or done, shares the host, so it is left alone (D60).
+            if (Phase is PlaybackPhase.Idle or PlaybackPhase.Failed)
+            {
+                _host.Dispose();
+            }
             return false;
         }
         Phase = PlaybackPhase.Ready;
@@ -370,6 +397,7 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
 
     private void ReleaseEngine()
     {
+        _engineGeneration++;
         _host.Dispose();
         Phase = PlaybackPhase.Idle;
         Problem = null;

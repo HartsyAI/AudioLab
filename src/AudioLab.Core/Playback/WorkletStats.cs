@@ -9,4 +9,5 @@ namespace AudioLab.Core.Playback;
 /// <param name="Missed">Frames of silence played in place of audio.</param>
 /// <param name="Primed">Whether the ring has filled once; nothing is counted before.</param>
 /// <param name="Frames">The frames the audio thread has played since the context started (its <c>currentFrame</c>), whatever the ring held.</param>
-public sealed record WorkletStats(double Position, int Fill, int MinFill, long Events, long Missed, bool Primed, double Frames);
+/// <param name="Overflows">Chunks the worker sent while the ring was full, which were dropped; the ring never holds more than it was sized for.</param>
+public sealed record WorkletStats(double Position, int Fill, int MinFill, long Events, long Missed, bool Primed, double Frames, long Overflows = 0);
