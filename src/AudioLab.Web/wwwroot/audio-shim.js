@@ -40,7 +40,8 @@ if (typeof AudioWorkletProcessor === 'function') {
         if (this.fill < this.minFill) this.minFill = this.fill;
         const got = Math.min(this.fill, n);
         // Silence the engine chose to play (stopped, paused, no plan yet) is not a dropout. With chunks in the ring, the head says whether
-        // audio is due; with the ring dry, the page's request and the newest chunk's plan say it (D60).
+        // audio is due; with the ring dry, the page's request and the newest chunk's plan say it (D60). A partial read goes by the head, so
+        // a quantum that ends a chunk that is not due hides up to one quantum of due silence after it; PlaybackRing does the same.
         const due = got > 0 ? this.state[Math.floor(this.rd / this.chunk)] === 1 : this.playing && this.newestPlan;
         for (let i = 0; i < got; i++) { const p = (this.rd + i) % this.cap; L[i] = this.l[p]; R[i] = this.r[p]; }
         this.rd = (this.rd + got) % this.cap; this.fill -= got; this.consumed += got;

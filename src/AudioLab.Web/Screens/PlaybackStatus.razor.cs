@@ -50,7 +50,8 @@ public sealed partial class PlaybackStatus : IDisposable
         ? string.Create(
             CultureInfo.InvariantCulture,
             $"Engine {(Playback.CompiledAhead ? "ahead-of-time" : "interpreted")}, {Playback.SampleRate / 1000.0:0.#} kHz, "
-            + $"{Playback.BufferMilliseconds:0} ms buffer, ring {(Playback.Primed ? "filled" : "not filled yet")}, {Playback.Dropouts} dropouts, "
+            + $"{Playback.BufferMilliseconds:0} ms buffer, ring {(Playback.Primed ? "filled" : "not filled yet")}, "
+            + $"{Playback.Dropouts} dropouts, {Playback.Overflows} overflows, "
             + $"render {Playback.LongestRenderMilliseconds:0.#} ms, gap {Playback.LongestGapMilliseconds:0} ms{Clock()}")
         : null;
 
@@ -72,6 +73,13 @@ public sealed partial class PlaybackStatus : IDisposable
         if (Playback.Health == PlaybackHealth.Dropping)
         {
             return ($"Playback is dropping out: the audio engine could not keep up{Interpreted()}", StatusDot.Caution, true);
+        }
+        if (Playback.Overflows > 0)
+        {
+            // A dropped chunk is audio skipped, whatever the health says: the worker sent more than the ring had room for (D60).
+            string chunks = Playback.Overflows == 1 ? "chunk" : "chunks";
+            string text = $"Playback skipped audio: the audio ring was sent {Playback.Overflows} {chunks} it had no room for";
+            return (text, StatusDot.Caution, true);
         }
         if (Playback.Health == PlaybackHealth.Strained)
         {

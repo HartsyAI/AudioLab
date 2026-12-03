@@ -81,6 +81,8 @@ internal sealed class PlaybackRing(int chunk, int slots)
             return credits;
         }
         int got = Math.Min(Fill, quantum);
+        // A partial read goes by the chunk at the head, so a quantum that ends a chunk that is not due hides up to one quantum of due
+        // silence after it (D60); with the chunk a whole number of quanta, as it is, no read is partial.
         bool due = got > 0 ? _state[_read / chunk] == LiveHost.Audible : _playing && _newestPlan;
         _read = (_read + got) % _capacity;
         Fill -= got;

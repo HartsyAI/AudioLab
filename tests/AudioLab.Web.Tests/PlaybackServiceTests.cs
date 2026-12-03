@@ -229,6 +229,61 @@ public sealed class PlaybackServiceTests
         Assert.True(playback.Primed);
     }
 
+    /// <summary>Play, pause and play again while the engine starts are one play when the start ends, not two and not none.</summary>
+    [Fact]
+    public async Task PlayPauseAndPlayWhileTheEngineStartsSendExactlyOnePlay()
+    {
+        _host.StartGate = new TaskCompletionSource();
+        using PlaybackService playback = Service();
+
+        Task first = playback.TogglePlayAsync();
+        await playback.TogglePlayAsync();
+        await playback.TogglePlayAsync();
+        _host.StartGate.SetResult();
+        await first;
+
+        Assert.Equal(PlaybackPhase.Ready, playback.Phase);
+        Assert.Single(_host.Calls, call => call == "play");
+        Assert.Single(_host.Calls, call => call.StartsWith("start", StringComparison.Ordinal));
+    }
+
+    /// <summary>A start that ends after the project was left does not bring the engine back: it is let go and nothing is sent to it.</summary>
+    [Fact]
+    public async Task AStartThatEndsAfterTheProjectWasLeftLetsTheEngineGoAndSendsItNothing()
+    {
+        await using LiveProject live = await OpenAsync();
+        _host.StartGate = new TaskCompletionSource();
+        using PlaybackService playback = Service();
+        playback.Follow(live);
+
+        Task start = playback.PlayAsync();
+        playback.Unfollow();
+        _host.StartGate.SetResult();
+        await start;
+
+        Assert.Equal(PlaybackPhase.Idle, playback.Phase);
+        Assert.Null(playback.Problem);
+        Assert.False(_host.Running);
+        Assert.Empty(_host.Documents);
+        Assert.DoesNotContain(_host.Calls, call => call == "play" || call.StartsWith("seek", StringComparison.Ordinal));
+        Assert.Equal("dispose", _host.Calls[^1]);
+    }
+
+    /// <summary>A chunk the ring had no room for is counted and said, and the count starts again with the engine.</summary>
+    [Fact]
+    public async Task AnOverflowOfTheRingIsCountedAndTheCountStartsAgainWithTheEngine()
+    {
+        using PlaybackService playback = Service();
+        await playback.PlayAsync();
+
+        _host.Report(new WorkletStats(0, 2048, 2048, 0, 0, true, 0, Overflows: 2));
+        Assert.Equal(2, playback.Overflows);
+        Assert.Equal(0, playback.Dropouts);
+
+        _host.Fail("The worker stopped.");
+        Assert.Equal(0, playback.Overflows);
+    }
+
     /// <summary>The toggle goes by what was last asked, so a quick second press pauses and does not send play twice.</summary>
     [Fact]
     public async Task ThePlayToggleGoesByWhatWasLastAskedNotByTheLastReport()
