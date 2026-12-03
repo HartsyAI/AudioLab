@@ -1,0 +1,100 @@
+using AudioLab.Audio;
+
+namespace AudioLab.Devices;
+
+/// <summary>Records one take from a device's input into a buffer sized up front, so the device's callback never allocates.</summary>
+/// <remarks>
+/// The output is silent: monitoring is a later step. Latency compensation drops the first frames of the take, and the
+/// default of 0 drops none; the round trip measured on the owner's interface (D29) sets it.
+/// </remarks>
+public sealed class TakeRecorder : IDisposable
+{
+    private readonly float[] _samples;
+    private readonly int _capacityFrames;
+    private readonly int _channels;
+    private readonly int _latencyFrames;
+    private readonly AudioStreamOptions _options;
+    private readonly IAudioStream _stream;
+    private int _frames;
+    private int _skipped;
+    private long _overflowFrames;
+    private long _startFrame = -1;
+    private bool _disposed;
+
+    /// <summary>Opens the stream the take records from; nothing is recorded until <see cref="Start"/>.</summary>
+    /// <param name="device">The device to open the stream on.</param>
+    /// <param name="options">The stream's options; they need an input.</param>
+    /// <param name="maxFrames">The most frames the take can hold; the rest of the input is dropped and counted.</param>
+    /// <param name="latencyFrames">The frames to drop from the start of the take, for the device's round trip.</param>
+    public TakeRecorder(IAudioDevice device, AudioStreamOptions options, int maxFrames, int latencyFrames = 0)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+        if (options.InputDeviceId is null)
+        {
+            throw new ArgumentException("A take records an input, so the stream needs an input device.", nameof(options));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxFrames, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(latencyFrames);
+        _options = options;
+        _channels = options.InputChannels;
+        _capacityFrames = maxFrames;
+        _latencyFrames = latencyFrames;
+        _samples = new float[checked(maxFrames * _channels)];
+        _stream = device.Open(options, OnBuffer);
+    }
+
+    /// <summary>Starts the device, and with it the recording.</summary>
+    public void Start()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _stream.Start();
+    }
+
+    /// <summary>Stops the device and returns what was recorded. Call it once; the take is complete after it returns.</summary>
+    public RecordedTake Stop()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _stream.Stop();
+        return new RecordedTake(
+            new AudioFormat(_options.SampleRate, _channels),
+            _samples.AsSpan(0, _frames * _channels).ToArray(),
+            _startFrame < 0 ? 0 : _startFrame,
+            _stream.Dropouts,
+            _overflowFrames);
+    }
+
+    /// <summary>Releases the device stream.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _stream.Dispose();
+    }
+
+    private void OnBuffer(ReadOnlySpan<float> input, Span<float> output, int frames, long firstFrame)
+    {
+        output.Clear();
+        int skip = Math.Min(_latencyFrames - _skipped, frames);
+        _skipped += skip;
+        int keep = Math.Min(frames - skip, _capacityFrames - _frames);
+        if (keep > 0)
+        {
+            if (_startFrame < 0)
+            {
+                _startFrame = firstFrame + skip;
+            }
+
+            input.Slice(skip * _channels, keep * _channels).CopyTo(_samples.AsSpan(_frames * _channels));
+            _frames += keep;
+        }
+
+        _overflowFrames += frames - skip - keep;
+    }
+}
