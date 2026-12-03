@@ -8,6 +8,8 @@ public sealed class RawHubSocket : IAsyncDisposable
 {
     private const char Separator = '\u001e';
 
+    private static readonly TimeSpan _joinWait = TimeSpan.FromSeconds(60);
+
     private readonly ClientWebSocket _socket = new();
 
     public WebSocketState State => _socket.State;
@@ -16,13 +18,24 @@ public sealed class RawHubSocket : IAsyncDisposable
     {
         RawHubSocket client = new();
         UriBuilder address = new(new Uri(server.Client.BaseAddress!, server.HubPath)) { Scheme = "ws" };
-        await client._socket.ConnectAsync(address.Uri, CancellationToken.None);
-        await client.SendAsync("{\"protocol\":\"json\",\"version\":1}");
-        await client.ReadMessageAsync();
-        await client.SendAsync("{\"type\":1,\"invocationId\":\"1\",\"target\":\"Join\",\"arguments\":[\"" + project + "\"]}");
-        string reply = await client.ReadMessageAsync();
+        using CancellationTokenSource timeout = new(_joinWait);
+        string reply;
+        try
+        {
+            await client._socket.ConnectAsync(address.Uri, timeout.Token);
+            await client.SendAsync("{\"protocol\":\"json\",\"version\":1}", timeout.Token);
+            await client.ReadMessageAsync(timeout.Token);
+            await client.SendAsync("{\"type\":1,\"invocationId\":\"1\",\"target\":\"Join\",\"arguments\":[\"" + project + "\"]}", timeout.Token);
+            reply = await client.ReadMessageAsync(timeout.Token);
+        }
+        catch (OperationCanceledException exception) when (timeout.IsCancellationRequested)
+        {
+            client._socket.Dispose();
+            throw new TimeoutException($"The raw client did not connect and join in {_joinWait.TotalSeconds} s.", exception);
+        }
         if (!reply.Contains("\"type\":3", StringComparison.Ordinal) || reply.Contains("\"error\"", StringComparison.Ordinal))
         {
+            client._socket.Dispose();
             throw new InvalidOperationException("The raw client could not join.");
         }
         return client;
@@ -60,18 +73,22 @@ public sealed class RawHubSocket : IAsyncDisposable
         await Task.CompletedTask;
     }
 
-    private Task SendAsync(string json)
+    private Task SendAsync(string json, CancellationToken cancellationToken)
     {
-        return _socket.SendAsync(Encoding.UTF8.GetBytes(json + Separator), WebSocketMessageType.Text, true, CancellationToken.None);
+        return _socket.SendAsync(Encoding.UTF8.GetBytes(json + Separator), WebSocketMessageType.Text, true, cancellationToken);
     }
 
-    private async Task<string> ReadMessageAsync()
+    private async Task<string> ReadMessageAsync(CancellationToken cancellationToken)
     {
         StringBuilder text = new();
         byte[] buffer = new byte[64 * 1024];
         while (true)
         {
-            WebSocketReceiveResult result = await _socket.ReceiveAsync(buffer, CancellationToken.None);
+            WebSocketReceiveResult result = await _socket.ReceiveAsync(buffer, cancellationToken);
+            if (result.MessageType == WebSocketMessageType.Close)
+            {
+                throw new InvalidOperationException("The server closed the raw client before it joined.");
+            }
             text.Append(Encoding.UTF8.GetString(buffer, 0, result.Count));
             if (text.Length > 0 && text[^1] == Separator)
             {

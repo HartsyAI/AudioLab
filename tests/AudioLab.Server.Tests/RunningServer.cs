@@ -8,6 +8,8 @@ namespace AudioLab.Server.Tests;
 /// <summary>The real server on a loopback port the system picks, with its own store folder and a client that talks to it.</summary>
 public sealed class RunningServer : IAsyncDisposable
 {
+    private static readonly TimeSpan _stopWait = TimeSpan.FromSeconds(90);
+
     private readonly WebApplication _app;
     private readonly TempFolder _folder;
 
@@ -48,7 +50,15 @@ public sealed class RunningServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();
-        await _app.StopAsync();
+        try
+        {
+            // The host's own shutdown timeout follows the transcription model timeout (minutes), far past any stop a test needs.
+            await _app.StopAsync().WaitAsync(_stopWait);
+        }
+        catch (TimeoutException exception)
+        {
+            throw new TimeoutException($"The server did not stop in {_stopWait.TotalSeconds} s: a connection or a hosted service never ended.", exception);
+        }
         await _app.DisposeAsync();
         _folder.Dispose();
     }

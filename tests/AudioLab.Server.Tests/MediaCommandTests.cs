@@ -262,7 +262,7 @@ public sealed partial class MediaCommandTests
 
         // The delete has looked at the open projects (none) and is about to read the stored ones.
         Task delete = Task.Run(() => store.MediaFiles.DeleteAsync(Users.Alice, media.Id, _none));
-        await reached.Task;
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
         await Assert.ThrowsAsync<MediaDeleteInProgressException>(() => store.Service.OpenAsync(Users.Alice, project, _none));
         go.SetResult();
         await Assert.ThrowsAsync<MediaInUseException>(() => delete);
@@ -298,7 +298,7 @@ public sealed partial class MediaCommandTests
         string members = $"\"track\":\"{track}\",\"media\":\"{media.Id.Value}\",\"duration\":{Seconds(media.Duration)}";
 
         Task delete = Task.Run(() => store.MediaFiles.DeleteAsync(Users.Alice, media.Id, _none));
-        await reached.Task;
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
         CommandReply add = await ApplyAsync(store, Users.Alice, project, "clip_add", members);
         go.SetResult();
         await delete;

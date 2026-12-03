@@ -12,6 +12,9 @@ public sealed class HubClient : IAsyncDisposable
 {
     public static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
+    // Generous, since a join or a command can carry megabytes on a slow runner; it only has to end a call that never returns.
+    public static readonly TimeSpan AnswerWait = TimeSpan.FromSeconds(60);
+
     private readonly Channel<ProjectChange> _changes = Channel.CreateUnbounded<ProjectChange>();
     private readonly Channel<ProjectClosed> _closed = Channel.CreateUnbounded<ProjectClosed>();
 
@@ -46,20 +49,20 @@ public sealed class HubClient : IAsyncDisposable
         return new HubClient(connection);
     }
 
-    public Task<JoinReply> JoinAsync(string project) => Connection.InvokeAsync<JoinReply>("Join", project);
+    public Task<JoinReply> JoinAsync(string project) => AnsweredAsync(Connection.InvokeAsync<JoinReply>("Join", project), "Join");
 
-    public Task LeaveAsync(string project) => Connection.InvokeAsync("Leave", project);
+    public Task LeaveAsync(string project) => AnsweredAsync(Connection.InvokeAsync("Leave", project), "Leave");
 
     public Task<CommandReply> ApplyAsync(string project, string command, string json, string? gesture = null)
     {
-        return Connection.InvokeAsync<CommandReply>("Apply", project, command, json, gesture);
+        return AnsweredAsync(Connection.InvokeAsync<CommandReply>("Apply", project, command, json, gesture), "Apply");
     }
 
-    public Task<CommandReply> UndoAsync(string project) => Connection.InvokeAsync<CommandReply>("Undo", project);
+    public Task<CommandReply> UndoAsync(string project) => AnsweredAsync(Connection.InvokeAsync<CommandReply>("Undo", project), "Undo");
 
-    public Task<CommandReply> RedoAsync(string project) => Connection.InvokeAsync<CommandReply>("Redo", project);
+    public Task<CommandReply> RedoAsync(string project) => AnsweredAsync(Connection.InvokeAsync<CommandReply>("Redo", project), "Redo");
 
-    public Task EndGestureAsync(string project, string gesture) => Connection.InvokeAsync("EndGesture", project, gesture);
+    public Task EndGestureAsync(string project, string gesture) => AnsweredAsync(Connection.InvokeAsync("EndGesture", project, gesture), "EndGesture");
 
     public async Task<ProjectChange> NextChangeAsync()
     {
@@ -80,4 +83,29 @@ public sealed class HubClient : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await Connection.DisposeAsync();
+
+    // A call the server never answers fails the test with the method's name instead of hanging the whole run.
+    private static async Task<T> AnsweredAsync<T>(Task<T> call, string method)
+    {
+        try
+        {
+            return await call.WaitAsync(AnswerWait);
+        }
+        catch (TimeoutException exception)
+        {
+            throw new TimeoutException($"The hub did not answer {method} in {AnswerWait.TotalSeconds} s.", exception);
+        }
+    }
+
+    private static async Task AnsweredAsync(Task call, string method)
+    {
+        try
+        {
+            await call.WaitAsync(AnswerWait);
+        }
+        catch (TimeoutException exception)
+        {
+            throw new TimeoutException($"The hub did not answer {method} in {AnswerWait.TotalSeconds} s.", exception);
+        }
+    }
 }
