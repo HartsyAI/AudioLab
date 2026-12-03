@@ -113,6 +113,9 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>How many times the audio thread ran out of audio since the engine started: a run of quanta without audio is one.</summary>
     public long Dropouts => _worklet?.Events ?? 0;
 
+    /// <summary>Whether the audio ring has filled once since the engine started; false until then, so nothing is counted yet.</summary>
+    public bool Primed => _worklet?.Primed ?? false;
+
     /// <summary>The longest time the engine took to render one chunk since it started, in milliseconds.</summary>
     public double LongestRenderMilliseconds { get; private set; }
 

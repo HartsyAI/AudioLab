@@ -214,6 +214,21 @@ public sealed class PlaybackServiceTests
         Assert.Contains("play", _host.Calls);
     }
 
+    /// <summary>A ring that has not filled is said so, so a zero dropout count before the first fill is not read as a pass.</summary>
+    [Fact]
+    public async Task ARingThatHasNotFilledIsSaidSoAndTheCountIsNotYetAPass()
+    {
+        using PlaybackService playback = Service();
+        await playback.PlayAsync();
+
+        _host.Report(new WorkletStats(0, 0, 0, 0, 0, false, 0));
+        Assert.False(playback.Primed);
+        Assert.Equal(0, playback.Dropouts);
+
+        _host.Report(new WorkletStats(0, 2048, 2048, 0, 0, true, 0));
+        Assert.True(playback.Primed);
+    }
+
     /// <summary>The toggle goes by what was last asked, so a quick second press pauses and does not send play twice.</summary>
     [Fact]
     public async Task ThePlayToggleGoesByWhatWasLastAskedNotByTheLastReport()

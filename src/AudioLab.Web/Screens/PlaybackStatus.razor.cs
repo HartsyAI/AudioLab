@@ -50,7 +50,7 @@ public sealed partial class PlaybackStatus : IDisposable
         ? string.Create(
             CultureInfo.InvariantCulture,
             $"Engine {(Playback.CompiledAhead ? "ahead-of-time" : "interpreted")}, {Playback.SampleRate / 1000.0:0.#} kHz, "
-            + $"{Playback.BufferMilliseconds:0} ms buffer, {Playback.Dropouts} dropouts, "
+            + $"{Playback.BufferMilliseconds:0} ms buffer, ring {(Playback.Primed ? "filled" : "not filled yet")}, {Playback.Dropouts} dropouts, "
             + $"render {Playback.LongestRenderMilliseconds:0.#} ms, gap {Playback.LongestGapMilliseconds:0} ms{Clock()}")
         : null;
 
