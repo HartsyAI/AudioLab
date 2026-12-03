@@ -60,6 +60,10 @@ public sealed partial class ChannelStrip
     [Parameter]
     public EventCallback<(TrackId Track, double Gain)> OnTrackVolume { get; set; }
 
+    /// <summary>Raised with the track and its pan from -1 to 1 when the track's pan knob is dragged or keyed; without it the knob is shown only.</summary>
+    [Parameter]
+    public EventCallback<(TrackId Track, double Pan)> OnTrackPan { get; set; }
+
     /// <summary>Called with the track and its gain when its fader is grabbed (a press or Space); returns whether it was taken (D86).</summary>
     [Parameter]
     public Func<(TrackId Track, double Gain), bool>? OnGrab { get; set; }
@@ -123,6 +127,16 @@ public sealed partial class ChannelStrip
     private double Width => Master ? 7.75 : 6.5;
 
     private string PanText => TrackText.Pan(Pan);
+
+    private static string ResetKey => Shortcuts.ControlReset.Display;
+
+    // The knob's setting is the pan itself, -1 to 1, and its reset is the centre, the pan a new track starts with.
+    private EventCallback<double> PanCommit =>
+        Track is not null && OnTrackPan.HasDelegate ? EventCallback.Factory.Create<double>(this, PanCommitAsync) : default;
+
+    private Task PanCommitAsync(double pan) => Track is { } track ? OnTrackPan.InvokeAsync((track, pan)) : Task.CompletedTask;
+
+    private static string FormatPan(double pan) => TrackText.Pan(pan);
 
     private string FaderElementId => Track is { } track ? $"fader-{track.Value}" : "master-fader";
 
@@ -240,6 +254,6 @@ public sealed partial class ChannelStrip
     {
         string effects = string.Join(',', Effects.Select(effect => $"{effect.Id?.Value}:{effect.Name}:{effect.Enabled}"));
         return $"{Name}|{ColorToken}|{effects}|{Pan}|{Volume}|{Muted}|{Soloed}|{Master}|{Selected}|{Editable}|{Reason}|{Silence}" +
-            $"|{LimiterOn}|{OnVolume.HasDelegate}|{OnTrackVolume.HasDelegate}|{OnLimiter.HasDelegate}|{GrabRecords}";
+            $"|{LimiterOn}|{OnVolume.HasDelegate}|{OnTrackVolume.HasDelegate}|{OnTrackPan.HasDelegate}|{OnLimiter.HasDelegate}|{GrabRecords}";
     }
 }

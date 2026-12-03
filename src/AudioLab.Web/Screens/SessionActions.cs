@@ -63,6 +63,9 @@ public sealed class SessionActions
     /// <summary>Sets the fader of a track to a gain, from 0 up.</summary>
     public Func<TrackId, double, Task<EditResult>> SetVolume { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 
+    /// <summary>Sets the pan of a track, from -1 (left) to 1 (right).</summary>
+    public Func<TrackId, double, Task<EditResult>> SetPan { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Moves a clip.</summary>
     public Func<ClipMove, Task> MoveClip { get; init; } = _ => Task.CompletedTask;
 
