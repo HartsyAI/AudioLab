@@ -1,4 +1,5 @@
-<div class="row" data-kind="@Kind.ToString().ToLowerInvariant()" style="width: @Css.Px(Width)" @onclick="SeekAsync">
+<div class="row" data-kind="@Kind.ToString().ToLowerInvariant()" style="width: @Css.Px(Width)" @onclick="SeekAsync"
+     @oncontextmenu="ContextAsync" @oncontextmenu:preventDefault="OnContext.HasDelegate">
     @switch (Kind)
     {
         case RulerRowKind.Sections:
@@ -24,7 +25,10 @@
         case RulerRowKind.Markers:
             @foreach (Marker marker in Document.Markers)
             {
-                <span @key="marker.Id" class="marker" style="@MarkerStyle(marker)">@marker.Name</span>
+                <button @key="marker.Id" type="button" id="@MarkerElementId(marker.Id)" class="marker" style="@MarkerStyle(marker)"
+                        aria-label="@MarkerName(marker)" title="@MarkerHint(marker)" @onkeydown="key => MarkerKeyAsync(marker.Id, key)"
+                        @oncontextmenu="press => MarkerContextAsync(marker.Id, press)" @oncontextmenu:preventDefault="OnContext.HasDelegate"
+                        @oncontextmenu:stopPropagation="true">@marker.Name</button>
             }
             break;
     }

@@ -41,3 +41,63 @@
     color: var(--text);
     font-size: var(--font-size-readout);
 }
+
+.cell-button {
+    align-items: flex-start;
+    margin: 0;
+    border-top: 0;
+    border-bottom: 0;
+    border-left: 0;
+    background: transparent;
+    font-family: var(--font-ui);
+    text-align: left;
+    cursor: text;
+    transition: color var(--motion-fast);
+}
+
+.cell-button[data-number="true"] {
+    cursor: ns-resize;
+    touch-action: none;
+}
+
+.cell-button:hover .value,
+.cell-button:active .value {
+    color: var(--text);
+}
+
+.cell-button:focus-visible {
+    outline: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--focus-ring);
+}
+
+.cell-button[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.cell-button[aria-disabled="true"]:hover .value {
+    color: var(--text-soft);
+}
+
+.cell-input {
+    width: 3.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-strong);
+    font-variant-numeric: tabular-nums;
+    outline: none;
+}
+
+.cell-input:focus-visible {
+    border-radius: var(--radius-xs);
+    box-shadow: var(--focus-ring);
+}
+
+.cell-input[aria-invalid="true"] {
+    color: var(--caution);
+}

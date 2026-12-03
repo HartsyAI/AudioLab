@@ -51,6 +51,9 @@ public sealed class SessionActions
     /// <summary>What can be done to the master: its fader and its limiter.</summary>
     public MasterActions Master { get; init; } = new();
 
+    /// <summary>What can be done to the tempo, the time signature and the markers.</summary>
+    public TimelineActions Timeline { get; init; } = new();
+
     /// <summary>Asks for the new name of a track.</summary>
     public Func<TrackId, Task> RenameTrack { get; init; } = _ => Task.CompletedTask;
 
