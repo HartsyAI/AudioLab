@@ -64,6 +64,17 @@ internal sealed class FakeAudioStream : IAudioStream
     /// <summary>Reports one late or lost buffer, as the device would.</summary>
     public void ReportDropout() => Dropouts++;
 
+    /// <summary>Delivers one buffer that claims <paramref name="frames"/> frames but carries fewer input samples, as a device does when it runs short.</summary>
+    /// <param name="input">The samples the device actually delivered, with fewer than <paramref name="frames"/> frames of them.</param>
+    /// <param name="frames">The frames the device says the buffer holds.</param>
+    public void FeedShort(ReadOnlySpan<float> input, int frames)
+    {
+        if (IsRunning)
+        {
+            Emit(input, frames);
+        }
+    }
+
     private void Deliver(ReadOnlySpan<float> input)
     {
         int channels = _options.InputChannels;
@@ -71,13 +82,18 @@ internal sealed class FakeAudioStream : IAudioStream
         for (int offset = 0; offset < total; offset += _options.BufferFrames)
         {
             int frames = Math.Min(_options.BufferFrames, total - offset);
-            Span<float> output = _output.AsSpan(0, frames * Math.Max(1, _options.OutputChannels));
-            output.Fill(1f);
-            _callback(input.Slice(offset * channels, frames * channels), output, frames, _nextFrame);
-            _nextFrame += frames;
-            Callbacks++;
-            OutputPeak = Math.Max(OutputPeak, Peak(output));
+            Emit(input.Slice(offset * channels, frames * channels), frames);
         }
+    }
+
+    private void Emit(ReadOnlySpan<float> input, int frames)
+    {
+        Span<float> output = _output.AsSpan(0, frames * Math.Max(1, _options.OutputChannels));
+        output.Fill(1f);
+        _callback(input, output, frames, _nextFrame);
+        _nextFrame += frames;
+        Callbacks++;
+        OutputPeak = Math.Max(OutputPeak, Peak(output));
     }
 
     private static float Peak(ReadOnlySpan<float> samples)

@@ -73,6 +73,30 @@ public sealed class TakeRecorderTests
         Assert.Equal(input[300..], take.Samples);
     }
 
+    /// <summary>A buffer the device delivers short is counted as lost and kept as silence, so the frames after it stay in place.</summary>
+    [Fact]
+    public void AShortBufferIsSilenceAndDoesNotShiftTheFramesAfterIt()
+    {
+        FakeAudioDevice device = new(_mic);
+        float[] input = Ramp(512);
+        TakeRecorder recorder = new(device, InputOptions(), maxFrames: 2000);
+        recorder.Start();
+
+        FakeAudioStream stream = StreamOf(device);
+        stream.Feed(input.AsSpan(0, 256));
+        stream.FeedShort(input.AsSpan(256, 100), frames: 256);
+        stream.Feed(input.AsSpan(256));
+        RecordedTake take = recorder.Stop();
+        recorder.Dispose();
+
+        Assert.Equal(768, take.Frames);
+        Assert.Equal(input[..256], take.Samples[..256]);
+        Assert.All(take.Samples[256..512], sample => Assert.Equal(0f, sample));
+        Assert.Equal(input[256..512], take.Samples[512..768]);
+        Assert.Equal(1L, take.Dropouts);
+        Assert.False(take.Truncated);
+    }
+
     /// <summary>A take that kept no frame has no start frame, so frame 0 is not mistaken for one.</summary>
     [Fact]
     public void AnEmptyTakeHasNoStartFrame()
