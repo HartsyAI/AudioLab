@@ -76,6 +76,10 @@ public sealed partial class ChannelStrip
     [Parameter]
     public EventCallback<TrackId> OnCancel { get; set; }
 
+    /// <summary>Whether a grab of this track's fader records now (touch or latch on its volume lane); the Space key depends on it (D86).</summary>
+    [Parameter]
+    public bool GrabRecords { get; set; }
+
     /// <summary>Raised with the wanted state when the master limiter's toggle is pressed.</summary>
     [Parameter]
     public EventCallback<bool> OnLimiter { get; set; }
@@ -142,7 +146,8 @@ public sealed partial class ChannelStrip
     private EventCallback<(double Place, bool Sends)> LetGoCallback =>
         EventCallback.Factory.Create<(double Place, bool Sends)>(this, release => LetGoOf(release));
 
-    private EventCallback CancelCallback => EventCallback.Factory.Create(this, () => Track is { } track && OnCancel.HasDelegate ? OnCancel.InvokeAsync(track) : Task.CompletedTask);
+    private EventCallback CancelCallback =>
+        EventCallback.Factory.Create(this, () => Track is { } track && OnCancel.HasDelegate ? OnCancel.InvokeAsync(track) : Task.CompletedTask);
 
     private Task LetGoOf((double Place, bool Sends) release) =>
         Track is { } track && OnLetGo.HasDelegate ? OnLetGo.InvokeAsync((track, FaderScale.Gain(release.Place), release.Sends)) : Task.CompletedTask;
@@ -228,6 +233,6 @@ public sealed partial class ChannelStrip
     {
         string effects = string.Join(',', Effects.Select(effect => $"{effect.Id?.Value}:{effect.Name}:{effect.Enabled}"));
         return $"{Name}|{ColorToken}|{effects}|{Pan}|{Volume}|{Muted}|{Soloed}|{Master}|{Selected}|{Editable}|{Reason}|{Silence}" +
-            $"|{LimiterOn}|{OnVolume.HasDelegate}|{OnTrackVolume.HasDelegate}|{OnLimiter.HasDelegate}";
+            $"|{LimiterOn}|{OnVolume.HasDelegate}|{OnTrackVolume.HasDelegate}|{OnLimiter.HasDelegate}|{GrabRecords}";
     }
 }

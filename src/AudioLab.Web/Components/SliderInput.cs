@@ -28,20 +28,13 @@ public sealed class SliderInput : IDisposable
     /// <param name="redraw">Redraws the control.</param>
     /// <param name="dispatch">Runs work on the control's own thread.</param>
     /// <param name="send">Sends a place on the travel to the project.</param>
-    /// <param name="settle">How long a sent place is held in the drawing; null for the default.</param>
-    public SliderInput(
-        Func<double> setting,
-        IPointerTracker pointer,
-        Action redraw,
-        Func<Func<Task>, Task> dispatch,
-        Func<double, Task> send,
-        TimeSpan? settle = null)
+    public SliderInput(Func<double> setting, IPointerTracker pointer, Action redraw, Func<Func<Task>, Task> dispatch, Func<double, Task> send)
     {
         _setting = setting ?? throw new ArgumentNullException(nameof(setting));
         _pointer = pointer ?? throw new ArgumentNullException(nameof(pointer));
         _redraw = redraw ?? throw new ArgumentNullException(nameof(redraw));
         _dispatch = dispatch ?? throw new ArgumentNullException(nameof(dispatch));
-        _sender = new ValueSender(send ?? throw new ArgumentNullException(nameof(send)), redraw, settle);
+        _sender = new ValueSender(send ?? throw new ArgumentNullException(nameof(send)), redraw);
     }
 
     /// <summary>The drag in progress, or null.</summary>

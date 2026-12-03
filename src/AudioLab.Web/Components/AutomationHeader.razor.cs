@@ -66,7 +66,8 @@ public sealed partial class AutomationHeader
     {
         AutomationMode? mode = _modes.Where(choice => Id(choice.Mode) == id).Select(choice => (AutomationMode?)choice.Mode).FirstOrDefault();
         bool allowed = Editable && mode is { } chosen && chosen != Track.Automation.Mode;
-        return allowed && AutomationModes.UnavailableReason(mode!.Value, Track.View.AutomationParameter) is null ? Actions.SetMode(Track.Id, mode.Value) : Task.CompletedTask;
+        bool offered = AutomationModes.UnavailableReason(mode!.Value, Track.View.AutomationParameter) is null;
+        return allowed && offered ? Actions.SetMode(Track.Id, mode.Value) : Task.CompletedTask;
     }
 
     private Task HideAsync() => Editable ? Actions.SetView(Track.Id, false, null) : Task.CompletedTask;

@@ -49,6 +49,10 @@ public sealed partial class Fader : IDisposable
     [Parameter]
     public string? Reason { get; set; }
 
+    /// <summary>Whether a grab of this fader records now: the Space key grabs and the hint says so only then (D86).</summary>
+    [Parameter]
+    public bool GrabRecords { get; set; }
+
     [Inject]
     private IPointerTracker Pointer { get; set; } = default!;
 
@@ -60,7 +64,7 @@ public sealed partial class Fader : IDisposable
     [Parameter]
     public EventCallback<double> OnDrag { get; set; }
 
-    /// <summary>Raised with the position when a grab is let go: the release, or the Space key going up, or the fader losing focus.</summary>
+    /// <summary>Raised with the position and whether a send follows when a grab is let go (D86).</summary>
     [Parameter]
     public EventCallback<(double Place, bool Sends)> OnLetGo { get; set; }
 
@@ -68,17 +72,12 @@ public sealed partial class Fader : IDisposable
     [Parameter]
     public EventCallback OnCancel { get; set; }
 
-    /// <summary>How long a sent place is held in the drawing until the value that answers it is drawn; a test sets it to zero.</summary>
-    [Parameter]
-    public TimeSpan? SettleDelay { get; set; }
-
     private SliderInput Slider => _slider ??= Attach(new SliderInput(
         () => Math.Clamp(Position, 0, 1),
         Pointer,
         () => StateHasChanged(),
         work => InvokeAsync(work),
-        value => OnCommit.InvokeAsync(value),
-        SettleDelay));
+        value => OnCommit.InvokeAsync(value)));
 
     private bool Interactive => OnCommit.HasDelegate;
 
@@ -89,20 +88,23 @@ public sealed partial class Fader : IDisposable
 
     private SliderInput Attach(SliderInput input)
     {
-        input.Grabbed += place => _ = InvokeAsync(() => OnGrab.InvokeAsync(place));
+        // A press and a release run on the renderer. The release reaches the recorder before the send that follows it, so the send is the
+        // release's own and the recorder is already let go when it arrives.
+        input.Grabbed += place => _ = OnGrab.InvokeAsync(place);
         input.Dragged += place => _ = InvokeAsync(() => OnDrag.InvokeAsync(place));
-        input.LetGo += (place, sends) => _ = InvokeAsync(() => OnLetGo.InvokeAsync((place, sends)));
+        input.LetGo += (place, sends) => _ = OnLetGo.InvokeAsync((place, sends));
         input.Cancelled += () => _ = InvokeAsync(() => OnCancel.InvokeAsync());
         return input;
     }
 
-    private double Travel => Slider.Travel;
+    // A held keyboard grab draws the place it holds: a touch or latch pass sends no track gain, so nothing else would hold the cap there.
+    private double Travel => _held ? _heldAt : Slider.Travel;
 
     private string Percent => (Travel * 100).ToString("0.##", CultureInfo.InvariantCulture);
 
     private string Now => Math.Round(Travel * 100).ToString(CultureInfo.InvariantCulture);
 
-    private string Shown => Format is { } format && Slider.Previewing ? format(Travel) : Text;
+    private string Shown => Format is { } format && (_held || Slider.Previewing) ? format(Travel) : Text;
 
     // The value in words for a screen reader: a readout without its unit gets the decibels.
     private string ValueText
@@ -122,7 +124,10 @@ public sealed partial class Fader : IDisposable
             {
                 return Reason ?? "Not available.";
             }
-            return $"{Label}: {ValueText}. Double-click or {Shortcuts.ControlReset.Display} resets it. Hold {Shortcuts.FaderGrab.Display} to grab it for a pass.";
+            string reset = $"Double-click or {Shortcuts.ControlReset.Display} resets it.";
+            return GrabRecords
+                ? $"{Label}: {ValueText}. {reset} Hold {Shortcuts.FaderGrab.Display} to grab it for a pass."
+                : $"{Label}: {ValueText}. {reset}";
         }
     }
 
@@ -158,25 +163,29 @@ public sealed partial class Fader : IDisposable
         KeyChord chord = new(key.Key, key.CtrlKey || key.MetaKey, key.ShiftKey, key.AltKey, key.Repeat);
         if (Shortcuts.FaderGrab.Matches(chord))
         {
-            if (!key.Repeat && !_held && Interactive && !Disabled && Slider.Gesture is null)
+            if (GrabRecords && !key.Repeat && !_held && Interactive && !Disabled && Slider.Gesture is null)
             {
-                _held = true;
                 _heldAt = Travel;
-                await OnGrab.InvokeAsync(Travel);
+                _held = true;
+                await OnGrab.InvokeAsync(_heldAt);
             }
             return;
         }
-        // While the keyboard holds a grab, only Up and Down step it (D86); every other key leaves the fader alone.
-        // A held grab steps from the place it holds, not the drawn travel: a sent place is dropped from the drawing after a moment, and a
-        // touch or latch pass sends none, so the drawn travel would fall back to the track's gain.
+        // While the keyboard holds a grab, only Up and Down step it (D86); every other key, reset included, does nothing until Space is up.
         if (_held)
         {
             if (key.Key is "ArrowUp" or "ArrowDown" && ValueGesture.Step(key.Key, key.ShiftKey, _heldAt) is { } stepped)
             {
                 _heldAt = stepped;
                 await OnDrag.InvokeAsync(stepped);
+                // The step is also committed; the screen keeps a grab's send out of the track (D86).
                 await Slider.Commit(stepped);
             }
+            return;
+        }
+        // Home and End are the transport's keys (D61), so the fader takes neither.
+        if (key.Key is "Home" or "End")
+        {
             return;
         }
         await Slider.Key(key, Disabled, Math.Clamp(DefaultPosition, 0, 1));
@@ -201,7 +210,7 @@ public sealed partial class Fader : IDisposable
     private async Task ReleaseHeldAsync()
     {
         _held = false;
-        // A keyboard grab sends its steps while it is held, so its release sends nothing more.
+        // A keyboard grab's steps were sent while it was held, so its release sends nothing more.
         await OnLetGo.InvokeAsync((_heldAt, false));
     }
 

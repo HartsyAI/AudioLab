@@ -35,6 +35,8 @@ public sealed class AutomationRecorder : IDisposable
 
     private bool _settling;
 
+    private GrabSource? _owner;
+
     /// <summary>Whether a pass is recording now.</summary>
     public bool Passing => _writer is { Passing: true };
 
@@ -74,13 +76,15 @@ public sealed class AutomationRecorder : IDisposable
         _commit = null;
     }
 
-    /// <summary>Whether a point drag of this lane is the held control of the pass: the lane and parameter are the pass's, in a touch or latch pass.</summary>
+    /// <summary>Whether a point drag of this lane is the held control of the pass: the lane and parameter are the pass's, in touch or latch.</summary>
     /// <param name="track">The track whose lane is dragged.</param>
     /// <param name="parameter">The parameter the lane shows now.</param>
     public bool RecordsLane(TrackId track, AutomationParameter parameter) =>
         Records(track) && _pass is { } pass && pass.Parameter == parameter && pass.Mode is AutomationMode.Touch or AutomationMode.Latch;
 
     /// <summary>Whether a pass is recording this track's lane, in any mode: no point of that lane may change while it records.</summary>
+    /// <remarks>The pass's own target is read here, and the live lane is checked on each transport tick (<see cref="LiveMatches"/>), so a change of
+    /// the lane is seen by the next tick at the latest; a grab asks the live lane itself.</remarks>
     /// <param name="track">The track whose lane is asked about.</param>
     public bool Records(TrackId track) => Passing && _pass is { } pass && pass.Track == track;
 
@@ -88,8 +92,9 @@ public sealed class AutomationRecorder : IDisposable
     /// <param name="track">The track whose lane is grabbed.</param>
     /// <param name="parameter">The parameter the lane shows.</param>
     /// <param name="value">The value the control holds.</param>
-    /// <returns>Whether the grab was taken: no lane records, or a grab is already held, refuses it.</returns>
-    public bool Grab(TrackId track, AutomationParameter parameter, double value)
+    /// <param name="source">Where the grab comes from; one grab is held at a time, whatever its source.</param>
+    /// <returns>Whether the grab was taken: no lane records, or a grab is already held by any source, refuses it.</returns>
+    public bool Grab(TrackId track, AutomationParameter parameter, double value, GrabSource source)
     {
         if (!RecordsLane(track, parameter) || Holding || !LiveMatches())
         {
@@ -97,7 +102,12 @@ public sealed class AutomationRecorder : IDisposable
         }
         _value = value;
         _time = _transport!.Position;
-        return _writer!.Grab(_time, value);
+        if (!_writer!.Grab(_time, value))
+        {
+            return false;
+        }
+        _owner = source;
+        return true;
     }
 
     /// <summary>Whether a grab is held now, from any source.</summary>
@@ -115,9 +125,10 @@ public sealed class AutomationRecorder : IDisposable
     /// <summary>The held control moved to a value; the next sample and the release record it.</summary>
     /// <param name="track">The track whose lane is held.</param>
     /// <param name="value">The value the control holds now.</param>
-    public void Move(TrackId track, double value)
+    /// <param name="source">The source that holds the grab; another source moves nothing.</param>
+    public void Move(TrackId track, double value, GrabSource source)
     {
-        if (Records(track))
+        if (Records(track) && _owner == source)
         {
             _value = value;
         }
@@ -126,10 +137,11 @@ public sealed class AutomationRecorder : IDisposable
     /// <summary>The control is let go at the playhead with a value: the segment ends, and a latch keeps this value.</summary>
     /// <param name="track">The track whose lane is released.</param>
     /// <param name="value">The value the control holds on release.</param>
-    /// <param name="sends">Whether the control sends its value after this release, so a fader that moved is written by the send, not the lane.</param>
-    public void Release(TrackId track, double value, bool sends = false)
+    /// <param name="source">The source that holds the grab; another source releases nothing.</param>
+    /// <param name="sends">Whether the control sends its value after this release, so the send, not the lane, writes a fader that moved.</param>
+    public void Release(TrackId track, double value, GrabSource source, bool sends = false)
     {
-        if (!Records(track) || !Holding)
+        if (!Records(track) || !Holding || _owner != source)
         {
             return;
         }
@@ -137,6 +149,7 @@ public sealed class AutomationRecorder : IDisposable
         _settling = sends;
         _time = _transport!.Position;
         _writer!.Release(_time, value);
+        _owner = null;
     }
 
     /// <summary>Drops the pass that is recording, if any; nothing is committed and the transport keeps playing.</summary>
@@ -144,6 +157,7 @@ public sealed class AutomationRecorder : IDisposable
     {
         _writer = null;
         _pass = null;
+        _owner = null;
         _settling = false;
     }
 

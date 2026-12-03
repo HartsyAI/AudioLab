@@ -49,7 +49,7 @@ public sealed class FaderGrabTests
         await probe.DisposeAsync();
     }
 
-    /// <summary>While the keyboard holds a grab, only Up and Down step it; Left, Right and Home leave the fader and the grab alone.</summary>
+    /// <summary>While the keyboard holds a grab, only Up and Down step it; the other keys, reset and Home included, do nothing (D86).</summary>
     [Fact]
     public async Task WhileHeldOnlyTheUpAndDownKeysStep()
     {
@@ -57,10 +57,40 @@ public sealed class FaderGrabTests
 
         await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = " " });
         await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "ArrowRight" });
+        await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "Backspace" });
         await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "Home" });
+        await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "End" });
 
         Assert.Empty(probe.Drags);
         Assert.Empty(probe.Sent);
+        await probe.DisposeAsync();
+    }
+
+    /// <summary>Home and End are the transport's keys (D61): on an idle fader they send nothing and start no grab.</summary>
+    [Fact]
+    public async Task HomeAndEndAreNotTakenByTheFader()
+    {
+        Probe probe = await Probe.StartAsync();
+
+        await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "Home" });
+        await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "End" });
+
+        Assert.Empty(probe.Sent);
+        Assert.Empty(probe.Grabs);
+        await probe.DisposeAsync();
+    }
+
+    /// <summary>Where a grab would record nothing (Off, Read, Write, pan), Space starts no grab, and the fader does not take the key.</summary>
+    [Fact]
+    public async Task SpaceStartsNoGrabWhereItWouldNotRecord()
+    {
+        Probe probe = await Probe.StartAsync(grabRecords: false);
+
+        await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = " " });
+        await probe.Fader.RaiseAsync("onkeyup", new KeyboardEventArgs { Key = " " });
+
+        Assert.Empty(probe.Grabs);
+        Assert.Empty(probe.LetGos);
         await probe.DisposeAsync();
     }
 
@@ -114,8 +144,7 @@ public sealed class FaderGrabTests
     [Fact]
     public async Task AHeldGrabStepsFromItsOwnPlaceAfterTheSendSettles()
     {
-        // A settle of zero makes the send's settle finish before the next key: the drawn travel is back at the setting by then.
-        Probe probe = await Probe.StartAsync(TimeSpan.Zero);
+        Probe probe = await Probe.StartAsync();
 
         await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = " " });
         await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "ArrowUp" });
@@ -164,7 +193,7 @@ public sealed class FaderGrabTests
 
         public int Cancels { get; private set; }
 
-        public static async Task<Probe> StartAsync(TimeSpan? settle = null)
+        public static async Task<Probe> StartAsync(bool grabRecords = true)
         {
             DrivenPointer pointer = new();
             Probe probe = null!;
@@ -173,16 +202,13 @@ public sealed class FaderGrabTests
                 ["Label"] = "Volume of Kick",
                 ["Text"] = "0.0 dB",
                 ["Position"] = 0.5,
+                ["GrabRecords"] = grabRecords,
                 ["OnCommit"] = EventCallback.Factory.Create<double>(new object(), value => probe.Sent.Add(value)),
                 ["OnGrab"] = EventCallback.Factory.Create<double>(new object(), place => probe.Grabs.Add(place)),
                 ["OnDrag"] = EventCallback.Factory.Create<double>(new object(), place => probe.Drags.Add(place)),
                 ["OnLetGo"] = EventCallback.Factory.Create<(double Place, bool Sends)>(new object(), release => probe.LetGos.Add(release)),
                 ["OnCancel"] = EventCallback.Factory.Create(new object(), () => probe.Cancels++),
             };
-            if (settle is { } delay)
-            {
-                parameters["SettleDelay"] = delay;
-            }
             RenderedMarkup fader = await RenderedMarkup.StartAsync<Fader>(parameters, services => services.AddSingleton<IPointerTracker>(pointer));
             probe = new Probe(fader, pointer);
             return probe;

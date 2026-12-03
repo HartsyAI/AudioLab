@@ -34,7 +34,7 @@ public sealed partial class Timeline
         Pointer.Stop();
         if (held is { Recorded: true })
         {
-            Recorder.Release(held.Track, held.Value);
+            Recorder.Release(held.Track, held.Value, GrabSource.Lane);
         }
     }
 
@@ -146,10 +146,15 @@ public sealed partial class Timeline
             return;
         }
         AutomationDrag drag = new(owner, lane, index, plan, x, y) { Recorded = recorded };
+        // A grab that the recorder refuses (another source holds one) starts no drag: the point does not move and nothing is recorded.
+        if (recorded && !Recorder.Grab(owner, parameter, drag.Value, GrabSource.Lane))
+        {
+            Lanes.Announce("A grab is already held by another control; the point does not move.");
+            return;
+        }
         Lanes.Begin(drag);
         if (recorded)
         {
-            Recorder.Grab(owner, parameter, drag.Value);
             Lanes.Announce("The held value is recorded into the pass; the point does not move.");
         }
         // The surface scrolls under the pointer, so where the pointer is in the lane is read again on every move and on the release.
@@ -161,7 +166,7 @@ public sealed partial class Timeline
                     drag.Move(moveX, moveY);
                     if (recorded)
                     {
-                        Recorder.Move(owner, drag.Value);
+                        Recorder.Move(owner, drag.Value, GrabSource.Lane);
                     }
                     Lanes.Moved();
                 }
@@ -188,7 +193,7 @@ public sealed partial class Timeline
     // A press on an empty part of a lane that a touch or latch pass records grabs the lane at the value under the pointer, and moves no point (D86).
     private void GrabEmptyLane(TrackId track, AutomationParameter parameter, AutomationLanePlan plan, double pressY)
     {
-        if (!Actions.CanEdit || !Recorder.Grab(track, parameter, plan.Value(pressY)))
+        if (!Actions.CanEdit || !Recorder.Grab(track, parameter, plan.Value(pressY), GrabSource.Lane))
         {
             return;
         }
@@ -198,13 +203,13 @@ public sealed partial class Timeline
             {
                 if (LaneCoordinates(track, px, py, out _, out double moveY))
                 {
-                    Recorder.Move(track, plan.Value(moveY));
+                    Recorder.Move(track, plan.Value(moveY), GrabSource.Lane);
                 }
             },
             (px, py) =>
             {
                 double endY = LaneCoordinates(track, px, py, out _, out double releaseY) ? releaseY : pressY;
-                _ = InvokeAsync(() => Recorder.Release(track, plan.Value(endY)));
+                _ = InvokeAsync(() => Recorder.Release(track, plan.Value(endY), GrabSource.Lane));
             },
             () =>
             {
@@ -222,7 +227,7 @@ public sealed partial class Timeline
     {
         if (recorded)
         {
-            Recorder.Release(drag.Track, drag.Value);
+            Recorder.Release(drag.Track, drag.Value, GrabSource.Lane);
             Lanes.End();
             return;
         }

@@ -69,6 +69,26 @@ public sealed class MixerRecorderTests
         Assert.Single(fixture.Sent);
     }
 
+    /// <summary>A grab's release in a touch pass is written by its own send, not kept for the next key: an arrow key after the release still sends.</summary>
+    [Fact]
+    public async Task AKeyAfterAGrabReleaseInTheSamePassStillSends()
+    {
+        Fixture fixture = await Fixture.OpenAsync(AutomationMode.Touch);
+        fixture.Transport.Tick(TransportState.Playing, 0);
+        fixture.Transport.Tick(TransportState.Playing, 1.0);
+
+        await fixture.PressAsync(300);
+        fixture.Pointer.Move(0, 260);
+        fixture.Pointer.Release(0, 240);
+        await fixture.Barrier();
+        Assert.Empty(fixture.Sent);
+
+        await fixture.KeyAsync("ArrowDown");
+        await fixture.Barrier();
+
+        Assert.Single(fixture.Sent);
+    }
+
     private sealed class Fixture
     {
         private Fixture(RenderedMarkup mixer, FakePlaybackTransport transport, AutomationRecorder recorder, CapturingPointer pointer, List<double> sent,

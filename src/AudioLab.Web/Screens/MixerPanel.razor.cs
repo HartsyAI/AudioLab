@@ -49,21 +49,25 @@ public sealed partial class MixerPanel
         }
     }
 
+    // A grab records only where the lane takes one: touch or latch on the volume lane (D71, D86).
+    private static bool GrabRecords(Track track) =>
+        track.Automation.Mode is AutomationMode.Touch or AutomationMode.Latch && track.View.AutomationParameter == AutomationParameter.Volume;
+
     private Task GrabAsync((TrackId Track, double Gain) grab)
     {
-        Recorder.Grab(grab.Track, AutomationParameter.Volume, grab.Gain);
+        Recorder.Grab(grab.Track, AutomationParameter.Volume, grab.Gain, GrabSource.Fader);
         return Task.CompletedTask;
     }
 
     private Task DragAsync((TrackId Track, double Gain) drag)
     {
-        Recorder.Move(drag.Track, drag.Gain);
+        Recorder.Move(drag.Track, drag.Gain, GrabSource.Fader);
         return Task.CompletedTask;
     }
 
     private Task LetGoAsync((TrackId Track, double Gain, bool Sends) release)
     {
-        Recorder.Release(release.Track, release.Gain, release.Sends);
+        Recorder.Release(release.Track, release.Gain, GrabSource.Fader, release.Sends);
         return Task.CompletedTask;
     }
 

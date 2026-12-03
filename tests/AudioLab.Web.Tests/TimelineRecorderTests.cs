@@ -76,6 +76,26 @@ public sealed class TimelineRecorderTests
         Assert.Contains(segment, point => Math.Abs(point.Time - 1.2) < 1e-6 && Math.Abs(point.Value - 0.6) < 1e-2);
     }
 
+    /// <summary>A point press while another source holds the grab starts no drag: the held grab keeps its value and the point does not move.</summary>
+    [Fact]
+    public async Task APointPressWhileAnotherSourceHoldsAGrabStartsNoDrag()
+    {
+        Fixture fixture = await Fixture.OpenAsync(Lane(AutomationMode.Touch, _points));
+        fixture.Transport.Tick(TransportState.Playing, 0);
+        fixture.Transport.Tick(TransportState.Playing, 1.0);
+        Assert.True(fixture.Recorder.Grab(_track, AutomationParameter.Volume, 0.5, GrabSource.Fader));
+
+        await fixture.PressPointAsync(index: 1);
+        fixture.Transport.Tick(TransportState.Playing, 1.2);
+        fixture.Transport.Tick(TransportState.Stopped, 1.2);
+        await fixture.CommitsAsync();
+
+        Assert.Null(fixture.Pointer.Move);
+        (AutomationPass pass, _, _) = Assert.Single(fixture.Passes);
+        IReadOnlyList<WrittenPoint> segment = Assert.Single(pass.Segments);
+        Assert.All(segment, point => Assert.Equal(0.5, point.Value, 6));
+    }
+
     /// <summary>A right-click on an empty part of a recording lane starts nothing: no grab, no pointer drag, and nothing is written.</summary>
     [Fact]
     public async Task ARightClickOnAnEmptyLaneStartsNoGrab()
