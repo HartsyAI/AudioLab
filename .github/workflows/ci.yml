@@ -49,16 +49,4 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet restore
       - run: dotnet build -c Release --no-restore
-      - if: runner.os != 'macOS'
-        run: dotnet test -c Release --no-build
-      # Server.Tests has hung on macOS only: blame names the test that hangs and stops it, so the job fails with that name
-      # instead of running into the job timeout. No dump: the test SDK's dumper fails against the net10 createdump.
-      - if: runner.os == 'macOS'
-        run: dotnet test -c Release --no-build --blame-hang-timeout 4m --blame-hang-dump-type none
-      - if: failure() && runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: macos-test-blame
-          path: tests/*/TestResults/
-          if-no-files-found: ignore
-          retention-days: 7
+      - run: dotnet test -c Release --no-build
