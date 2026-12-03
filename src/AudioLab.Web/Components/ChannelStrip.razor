@@ -11,7 +11,8 @@
                         OnOpen="@(slot.Opens ? EventCallback.Factory.Create(this, () => OpenAsync(slot)) : default)" />
         }
     </div>
-    <Knob Label="@($"Pan of {Name}")" Position="Pan" Text="@PanText" />
+    <Knob Label="@($"Pan of {Name}")" Position="Pan" Text="@PanText" Format="FormatPan" OnCommit="PanCommit" Disabled="!Editable"
+          Reason="@(Editable ? null : Reason)" ResetShortcut="@ResetKey" />
     <div class="fader-row">
         <Fader Label="@($"Volume of {Name}")" Position="VolumePosition" Text="@VolumeText" OnCommit="VolumeCommit" Format="FormatVolume"
                DefaultPosition="@VolumePositionOfUnity" Disabled="!Editable" Reason="@(Editable ? null : Reason)"

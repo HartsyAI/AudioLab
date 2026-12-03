@@ -102,6 +102,27 @@ public sealed class SessionEditorTests
         }
     }
 
+    /// <summary>A pan is one gesture of one mixer_set_track_pan with the track and the pan, and the gesture is closed after it, as a fader's is.</summary>
+    [Fact]
+    public async Task APanIsOneGestureOfOneTrackPanCommandAndTheGestureIsClosedAfterIt()
+    {
+        (LiveProject live, SessionEditor editor) = await OpenAsync();
+        await using (live)
+        {
+            _hub.Reply = new CommandReply(true, true, 1, [], []);
+
+            EditResult result = await editor.SetPanAsync(TrackId.From("t1"), -0.4);
+
+            Assert.True(result.Succeeded);
+            (string command, string json, string? gesture) = Assert.Single(_hub.Sent);
+            Assert.Equal("mixer_set_track_pan", command);
+            Assert.NotNull(gesture);
+            Assert.Equal($"end song {gesture}", _hub.Calls[^1]);
+            SetTrackPan sent = Assert.IsType<SetTrackPan>(CoreCommands.CreateRegistry().Parse(command, json).Command);
+            Assert.Equal((TrackId.From("t1"), -0.4), (sent.Track, sent.Pan));
+        }
+    }
+
     /// <summary>A move without a track change sends no track.</summary>
     [Fact]
     public async Task AMoveWithoutATrackChangeSendsNoTrack()
