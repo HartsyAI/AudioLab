@@ -132,10 +132,10 @@ public sealed class AutomationRecorderTests
         _transport.Tick(TransportState.Playing, 0);
         _transport.Tick(TransportState.Playing, 1.0);
 
-        recorder.Grab(_track, AutomationParameter.Volume, 0.9);
-        recorder.Move(_track, 0.9);
+        recorder.Grab(_track, AutomationParameter.Volume, 0.9, GrabSource.Fader);
+        recorder.Move(_track, 0.9, GrabSource.Fader);
         _transport.Tick(TransportState.Playing, 1.5);
-        recorder.Release(_track, 0.9);
+        recorder.Release(_track, 0.9, GrabSource.Fader);
         _transport.Tick(TransportState.Playing, 2.0);
         _transport.Tick(TransportState.Playing, 3.0);
         _transport.Tick(TransportState.Stopped, 3.0);
@@ -156,11 +156,11 @@ public sealed class AutomationRecorderTests
         _transport.Tick(TransportState.Playing, 0);
         _transport.Tick(TransportState.Playing, 1.0);
 
-        recorder.Grab(_track, AutomationParameter.Volume, 0.6);
+        recorder.Grab(_track, AutomationParameter.Volume, 0.6, GrabSource.Fader);
         _transport.Tick(TransportState.Playing, 1.2);
-        recorder.Move(_track, 0.7);
+        recorder.Move(_track, 0.7, GrabSource.Fader);
         _transport.Tick(TransportState.Playing, 1.4);
-        recorder.Release(_track, 0.7);
+        recorder.Release(_track, 0.7, GrabSource.Fader);
         _resting = 0.2;
         _transport.Tick(TransportState.Playing, 2.0);
         _transport.Tick(TransportState.Playing, 3.0);
@@ -189,8 +189,8 @@ public sealed class AutomationRecorderTests
         Assert.False(recorder.RecordsLane(TrackId.From("t2"), AutomationParameter.Volume));
         Assert.True(recorder.Records(_track));
 
-        recorder.Grab(_track, AutomationParameter.Pan, 0.3);
-        recorder.Release(_track, 0.3);
+        recorder.Grab(_track, AutomationParameter.Pan, 0.3, GrabSource.Fader);
+        recorder.Release(_track, 0.3, GrabSource.Fader);
         _transport.Tick(TransportState.Playing, 1.0);
         _transport.Tick(TransportState.Stopped, 1.0);
 
