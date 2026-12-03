@@ -120,6 +120,18 @@ public static class Shortcuts
     /// <summary>Turn the metronome on or off.</summary>
     public static readonly Shortcut ToggleClick = new("transport.click", "Click", "k", Session);
 
+    /// <summary>The scope of a marker in the ruler: keys heard while a marker has the focus, so they never meet the keys of the arrangement.</summary>
+    public const string Markers = "markers";
+
+    /// <summary>Add a marker at the playhead.</summary>
+    public static readonly Shortcut AddMarker = new("marker.add", "Add marker", "m", Session, Shift: true);
+
+    /// <summary>Rename the focused marker. F2 is the track rename, so the marker takes R.</summary>
+    public static readonly Shortcut MarkerRename = new("marker.rename", "Rename marker", "r", Markers);
+
+    /// <summary>Delete the focused marker.</summary>
+    public static readonly Shortcut MarkerDelete = new("marker.delete", "Delete marker", "Delete", Markers);
+
     /// <summary>Use the select tool in the piano roll.</summary>
     public static readonly Shortcut RollSelectTool = new("roll.tool.select", "Select tool", "v", PianoRoll);
 
@@ -421,7 +433,7 @@ public static class Shortcuts
     [
         RenameProject, DeleteProject, Undo, Redo, RedoAlternate, RenameTrack, NudgeLeft, NudgeRight, NudgeUp, NudgeDown,
         OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle, .. Arrangement,
-        PlayPause, Stop, ToStart, ToEnd, SeekBack, SeekForward, ToggleLoop, ToggleClick,
+        PlayPause, Stop, ToStart, ToEnd, SeekBack, SeekForward, ToggleLoop, ToggleClick, AddMarker, MarkerRename, MarkerDelete,
         DeleteMedia, AddMedia, MediaNext, MediaPrevious, MediaFirst, MediaLast, .. Roll, .. EffectChain, .. DrumLane, .. DrumStep,
         ControlReset, FaderGrab,
         .. AutomationKeys, DrumStepCancel,

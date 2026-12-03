@@ -335,6 +335,7 @@ public sealed partial class SessionPage
                 Lyrics = LyricsActions.For(_lyrics!, ShowAsync),
                 Beats = BeatActions.For(_beats!, ShowAsync),
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
+                Timeline = TimelineActions.For(_editor!, ShowAsync),
                 RenameTrack = BeginRename,
                 ToggleMute = id => ToggleAsync(id, track => _editor!.SetMutedAsync(id, !track.Muted)),
                 ToggleSolo = id => ToggleAsync(id, track => _editor!.SetSoloedAsync(id, !track.Soloed)),
@@ -555,6 +556,15 @@ public sealed partial class SessionPage
         else if (Shortcuts.Redo.Matches(chord) || Shortcuts.RedoAlternate.Matches(chord))
         {
             _ = InvokeAsync(() => _actions.Redo());
+        }
+        else if (Shortcuts.AddMarker.Matches(chord))
+        {
+            // A held key is one press: the repeats would only be refused, as a marker already stands at the playhead.
+            if (!chord.Repeat)
+            {
+                double playhead = Playback.Position;
+                _ = InvokeAsync(() => _actions.Timeline.AddMarker(playhead));
+            }
         }
         else if (Shortcuts.AddMidiClip.Matches(chord) && Drags.Current is null && !RollDrags.Busy
             && Selection.Track is { } target

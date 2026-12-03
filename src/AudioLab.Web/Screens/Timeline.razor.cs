@@ -15,6 +15,26 @@ public sealed partial class Timeline : IDisposable
 
     private const string LaneSurfaceId = "lane-surface";
 
+    private const string RulerId = "timeline-ruler";
+
+    private Menu? _rulerMenu;
+
+    private IReadOnlyList<MenuItem> _rulerItems = [];
+
+    private double _rulerSeconds;
+
+    private MarkerId? _rulerMarker;
+
+    private MarkerId? _renamingMarker;
+
+    private string _markerName = string.Empty;
+
+    private string? _markerRenameError;
+
+    private string? _markerFocus;
+
+    private bool _markerBusy;
+
     private ProjectDocument? _laidOut;
 
     private TrackLayout _layout = null!;
@@ -81,6 +101,9 @@ public sealed partial class Timeline : IDisposable
     private double LaneWidth => Math.Round(Geometry.Width(_length));
 
     private ClipId? TabStop => Selection.Clip ?? _tabStop;
+
+    // The context menu is the library's, which runs only in a browser; elsewhere the ruler keeps its keys and draws no menu.
+    private static bool InBrowser => OperatingSystem.IsBrowser();
 
     private IReadOnlyList<RulerRowKind> Kinds
     {
@@ -165,6 +188,109 @@ public sealed partial class Timeline : IDisposable
         {
             Playback.Seek(Geometry.Seconds(Math.Max(0, press.ClientX - origin.Left)));
         }
+    }
+
+    // A right-click on the ruler opens its menu at the pointer: on a marker, rename and delete it; anywhere else, add one at the grid line
+    // nearest the press. The ruler starts where the lanes do, so its own left edge turns the press into seconds even with no track.
+    private async Task RulerContextAsync(RulerPress press)
+    {
+        (double Left, double Top)? origin = Metrics.Origin(RulerId);
+        if (press.Marker is null && origin is null)
+        {
+            return;
+        }
+        _rulerMarker = press.Marker;
+        _rulerSeconds = origin is { } at ? new GridSnap(Document).Snap(Geometry.Seconds(Math.Max(0, press.Press.ClientX - at.Left))) : 0;
+        _rulerItems = RulerMenu.Items(press.Marker, Actions.CanEdit);
+        StateHasChanged();
+        // The menu shows the commands it was given at the last render, so it opens after the render that gives it these.
+        await Task.Yield();
+        if (_rulerMenu is { } menu)
+        {
+            await menu.OpenAtAsync(press.Press.ClientX, press.Press.ClientY);
+        }
+    }
+
+    private Task RulerChosenAsync(MenuItem item) => RulerMenu.ChooseAsync(item, _rulerSeconds, _rulerMarker, Actions.Timeline, BeginMarkerRename);
+
+    // A focused marker's own keys: R renames it and Delete deletes it, once per press.
+    private Task MarkerKeyAsync((MarkerId Marker, KeyboardEventArgs Key) press)
+    {
+        if (press.Key.Repeat || !Actions.CanEdit)
+        {
+            return Task.CompletedTask;
+        }
+        if (Shortcuts.MarkerRename.Matches(press.Key))
+        {
+            BeginMarkerRename(press.Marker);
+        }
+        else if (Shortcuts.MarkerDelete.Matches(press.Key))
+        {
+            return Actions.Timeline.RemoveMarker(press.Marker);
+        }
+        return Task.CompletedTask;
+    }
+
+    private void BeginMarkerRename(MarkerId marker)
+    {
+        if (Document.Markers.FirstOrDefault(candidate => candidate.Id == marker) is not { } found)
+        {
+            return;
+        }
+        _renamingMarker = marker;
+        _markerName = found.Name;
+        _markerRenameError = null;
+        _markerFocus = RulerRow.MarkerElementId(marker);
+        StateHasChanged();
+    }
+
+    private void EndMarkerRename(bool open)
+    {
+        if (!open)
+        {
+            _renamingMarker = null;
+            _markerRenameError = null;
+        }
+    }
+
+    private void MarkerNameChanged(string name) => _markerName = name;
+
+    private string? MarkerRenameBlock => string.IsNullOrWhiteSpace(_markerName) ? "Enter a name for the marker." : null;
+
+    private async Task RenameMarkerAsync()
+    {
+        if (_renamingMarker is not { } marker || _markerBusy)
+        {
+            return;
+        }
+        _markerBusy = true;
+        EditResult result = await Actions.Timeline.RenameMarker(marker, _markerName.Trim());
+        _markerBusy = false;
+        if (_renamingMarker != marker)
+        {
+            // The dialog was closed while the request was on its way: its answer has no dialog to show it in, so it is a toast.
+            if (!result.Succeeded && result.Refusal is { } refusal)
+            {
+                Toasts.Show(ToastKind.Error, refusal);
+            }
+            return;
+        }
+        _markerRenameError = result.Refusal;
+        if (result.Succeeded)
+        {
+            _renamingMarker = null;
+        }
+    }
+
+    // The dialog has closed, so the focus goes back to the marker it was opened from.
+    private Task RestoreMarkerFocus()
+    {
+        if (_markerFocus is { } id)
+        {
+            _markerFocus = null;
+            Focus.Focus(id);
+        }
+        return Task.CompletedTask;
     }
 
     private void SelectTrack(TrackId track) => Selection.SelectTrack(track);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using AudioLab.Core.Model;
+using AudioLab.Web.Services;
 using AudioLab.Web.Session;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -37,7 +38,29 @@ public sealed partial class RulerRow
     [Parameter, EditorRequired]
     public TrackColorMap Colors { get; set; } = null!;
 
+    /// <summary>Raised on a right-click on the row or on one of its markers, which the timeline answers with its context menu.</summary>
+    [Parameter]
+    public EventCallback<RulerPress> OnContext { get; set; }
+
+    /// <summary>Raised with a key pressed on a marker, which the timeline reads for the marker's own keys.</summary>
+    [Parameter]
+    public EventCallback<(MarkerId Marker, KeyboardEventArgs Key)> OnMarkerKey { get; set; }
+
     private double Width => Geometry.Width(Length);
+
+    /// <summary>The id of a marker's element in the markers row, so the focus can be put on it.</summary>
+    public static string MarkerElementId(MarkerId marker) => "marker-" + marker.Value;
+
+    private Task ContextAsync(MouseEventArgs press) => OnContext.InvokeAsync(new RulerPress(press, null));
+
+    private Task MarkerContextAsync(MarkerId marker, MouseEventArgs press) => OnContext.InvokeAsync(new RulerPress(press, marker));
+
+    private Task MarkerKeyAsync(MarkerId marker, KeyboardEventArgs key) => OnMarkerKey.InvokeAsync((marker, key));
+
+    private static string MarkerName(Marker marker) => $"Marker {marker.Name} at {TimeText.Ruler(marker.Time)}";
+
+    private static string MarkerHint(Marker marker) =>
+        $"{marker.Name}. {Shortcuts.MarkerRename.Display} renames it and {Shortcuts.MarkerDelete.Display} deletes it; right-click for the menu.";
 
     // Only the bars row moves the playhead; a press on a section or a marker row is not a place in time.
     private Task SeekAsync(MouseEventArgs press) => Kind == RulerRowKind.Bars ? OnSeek.InvokeAsync(press) : Task.CompletedTask;

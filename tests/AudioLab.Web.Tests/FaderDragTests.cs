@@ -34,27 +34,4 @@ public sealed class FaderDragTests
         Assert.Empty(sent);
         await fader.DisposeServicesAsync();
     }
-
-    private sealed class DrivenPointer : IPointerTracker
-    {
-        private Action<double, double>? _move;
-
-        private Action<double, double>? _end;
-
-        public bool Shift => false;
-
-        public void Begin(Action<double, double> move, Action<double, double> end, Action cancel)
-        {
-            (_move, _end) = (move, end);
-        }
-
-        public void Stop()
-        {
-            (_move, _end) = (null, null);
-        }
-
-        public void Move(double x, double y) => _move?.Invoke(x, y);
-
-        public void Release(double x, double y) => _end?.Invoke(x, y);
-    }
 }

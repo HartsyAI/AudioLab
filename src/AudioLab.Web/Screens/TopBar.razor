@@ -14,7 +14,7 @@
     </div>
     <Segmented Transport="true" Label="Transport" Items="TransportItems" Value="@(Playing ? "play" : null)" Wide="play"
                ValueChanged="ChooseAsync" />
-    <TransportCounter Document="Document" />
+    <TransportCounter Document="Document" Actions="Actions" />
     <div class="toggles">
         <Toggle Label="Loop" Name="Loop" On="Playback.Looping" Disabled="@(!Playback.Available)" Reason="@PlaybackReason"
                 OnClick="ToggleLoop" />
@@ -25,7 +25,7 @@
     </div>
     <div class="spacer"></div>
     <Segmented Label="Tool" Items="ToolItems" Value="pointer" />
-    <Button Name="Grid" Disabled="true" DisabledReason="Changing the grid arrives with the tempo and grid screens.">
+    <Button Name="Grid" Disabled="true" DisabledReason="Choosing the grid arrives with the select control.">
         <span class="grid-label">Grid</span>
         <span>@GridText</span>
         <Icon Name="IconName.Chevron" Size="9" />
