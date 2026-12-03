@@ -24,19 +24,25 @@ internal sealed class FakeAudioHost : IAudioHost
 
     public bool Available { get; set; } = true;
 
+    /// <summary>When set, a start waits on it before the engine runs, as the real one waits on its worker.</summary>
+    public TaskCompletionSource? StartGate { get; set; }
+
     public int SampleRate => 48000;
 
     public double BufferMilliseconds => 93;
 
-    public Task StartAsync(string baseAddress, int budgetMilliseconds, CancellationToken cancellationToken)
+    public async Task StartAsync(string baseAddress, int budgetMilliseconds, CancellationToken cancellationToken)
     {
         Calls.Add($"start {baseAddress} {budgetMilliseconds}");
         if (StartFailure is not null)
         {
             throw StartFailure;
         }
+        if (StartGate is not null)
+        {
+            await StartGate.Task;
+        }
         Running = true;
-        return Task.CompletedTask;
     }
 
     public Task SetDocumentAsync(string json, long revision)

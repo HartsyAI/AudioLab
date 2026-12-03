@@ -1,53 +1,15 @@
 using AudioLab.Audio.Live;
-using AudioLab.Audio.Tests.Support;
-using AudioLab.Core.Model;
+using static AudioLab.Audio.Tests.Support.RingHarness;
 
 namespace AudioLab.Audio.Tests;
 
 public sealed class RingProtocolTests
 {
-    private const int Rate = 8000;
-    private const int Chunk = 512;
-    private const int Slots = 4;
-    private const int Quantum = 128;
-
-    private sealed class ConstantClips : IClipSource
-    {
-        public Task<PcmAudio> LoadAsync(MediaId id, Func<CancellationToken, Task> pause, CancellationToken cancellationToken) =>
-            Task.FromResult(Signals.Constant(0.25f, 20, Rate));
-    }
-
-    private static async Task<LiveHost> HostWithPlanAsync()
-    {
-        LiveHost host = new(new ConstantClips(), Rate, Chunk, _ => Task.CompletedTask);
-        Track track = TestProject.Track("t", TrackKind.Audio, TestProject.Clip("c", "m", 0, 20));
-        await host.SetDocumentAsync(ProjectJson.Write(TestProject.Create(track)), 1);
-        return host;
-    }
-
-    // One quantum of the audio thread, then the worker answers every credit it is owed unless it is stalled.
-    private static void Tick(LiveHost host, WorkletModel model, bool workerRuns)
-    {
-        model.Process(Quantum);
-        while (workerRuns && model.Credits > 0)
-        {
-            model.Push((byte[])host.RenderChunk().Clone());
-        }
-    }
-
-    private static WorkletModel Started(LiveHost host)
-    {
-        WorkletModel model = new(Chunk, Slots);
-        model.Connect();
-        Tick(host, model, workerRuns: true);
-        return model;
-    }
-
     [Fact]
     public async Task AWorkerThatKeepsUpFeedsTheRingThroughEveryTransportChangeWithoutADropoutOrAnOverflow()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
+        PlaybackRing model = Started(host);
 
         Dictionary<int, Action> changes = new()
         {
@@ -78,7 +40,7 @@ public sealed class RingProtocolTests
     public async Task SilenceTheEngineChoseIsNotADropoutEvenWhenTheWorkerStalls()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
+        PlaybackRing model = Started(host);
 
         for (int tick = 0; tick < 100; tick++)
         {
@@ -93,7 +55,7 @@ public sealed class RingProtocolTests
     public async Task AStallWhilePlayingIsOneEventAndCountsTheFramesOfSilence()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
+        PlaybackRing model = Started(host);
         host.Play();
         for (int tick = 0; tick < 50; tick++)
         {
@@ -118,7 +80,7 @@ public sealed class RingProtocolTests
     public async Task ARingThatFitsTheBudgetRidesOutAStallShorterThanItHolds()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
+        PlaybackRing model = Started(host);
         host.Play();
         for (int tick = 0; tick < 50; tick++)
         {
@@ -142,7 +104,7 @@ public sealed class RingProtocolTests
     public async Task ThePositionTheWorkletReportsFollowsThePlayheadThroughASeekAndReadsAtMostAChunkPastALoopEnd()
     {
         LiveHost host = await HostWithPlanAsync();
-        WorkletModel model = Started(host);
+        PlaybackRing model = Started(host);
         host.SetLoop(true, 1, 2);
         host.Seek(1.5);
         host.Play();

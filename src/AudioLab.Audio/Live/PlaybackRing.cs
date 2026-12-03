@@ -1,12 +1,11 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using AudioLab.Audio.Live;
 
-namespace AudioLab.Audio.Tests.Support;
+namespace AudioLab.Audio.Live;
 
-/// <summary>A C# model of the ring, the credits and the dropout counter in the AudioWorklet half of <c>audio-shim.js</c>, line for line.</summary>
-/// <remarks>The shim cannot run in a test, so this holds its rules where a test can drive them: change one and the other must change.</remarks>
-public sealed class WorkletModel(int chunk, int slots)
+/// <summary>The ring, the credits and the dropout counter of the AudioWorklet half of <c>audio-shim.js</c>, held in C# so a test can drive them.</summary>
+/// <remarks>The shim cannot run in a test, so its rules live here. Change one and the other must change in the same pull request (D60).</remarks>
+internal sealed class PlaybackRing(int chunk, int slots)
 {
     private readonly int _capacity = chunk * slots;
     private readonly float[] _left = new float[chunk * slots];
@@ -24,7 +23,7 @@ public sealed class WorkletModel(int chunk, int slots)
     /// <summary>Whether the ring has filled once.</summary>
     public bool Primed { get; private set; }
 
-    /// <summary>Runs of quanta that found too little audio while audio was due.</summary>
+    /// <summary>Dropouts: runs of quanta that found too little audio while audio was due.</summary>
     public long Events { get; private set; }
 
     /// <summary>Frames of silence played in place of due audio.</summary>

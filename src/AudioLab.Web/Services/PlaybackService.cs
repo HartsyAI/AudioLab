@@ -156,12 +156,16 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>Starts playing from the playhead, starting the engine first if it is not running; call it from the click that asks.</summary>
     public async Task PlayAsync()
     {
+        // The ask is recorded before the engine starts, so a press made meanwhile (a pause, a second play) decides what happens after it.
+        _commandedPlaying = true;
         if (!_host.Running && !await StartAsync())
         {
             return;
         }
-        _commandedPlaying = true;
-        _host.Play();
+        if (_commandedPlaying)
+        {
+            _host.Play();
+        }
     }
 
     /// <summary>Pauses; the playhead stays.</summary>
@@ -235,6 +239,7 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
         catch (Exception exception) when (exception is AudioHostException or TimeoutException or OperationCanceledException)
         {
             Phase = PlaybackPhase.Failed;
+            _commandedPlaying = false;
             Problem = exception.Message;
             Changed?.Invoke();
             return false;

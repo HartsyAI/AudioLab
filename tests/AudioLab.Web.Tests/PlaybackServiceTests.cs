@@ -183,6 +183,23 @@ public sealed class PlaybackServiceTests
         Assert.Contains("did not start", playback.Problem);
     }
 
+    /// <summary>A press made while the engine is starting is asked too: a second press pauses, so the start that ends later does not play.</summary>
+    [Fact]
+    public async Task APressWhileTheEngineStartsIsAskedAndAPauseBeforeTheStartEndsKeepsItSilent()
+    {
+        _host.StartGate = new TaskCompletionSource();
+        using PlaybackService playback = Service();
+
+        Task first = playback.TogglePlayAsync();
+        await playback.TogglePlayAsync();
+        _host.StartGate.SetResult();
+        await first;
+
+        Assert.Equal(PlaybackPhase.Ready, playback.Phase);
+        Assert.DoesNotContain("play", _host.Calls);
+        Assert.Equal(TransportState.Stopped, playback.Transport);
+    }
+
     /// <summary>The toggle goes by what was last asked, so a quick second press pauses and does not send play twice.</summary>
     [Fact]
     public async Task ThePlayToggleGoesByWhatWasLastAskedNotByTheLastReport()
