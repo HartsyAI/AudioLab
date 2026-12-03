@@ -185,7 +185,7 @@ public sealed partial class Timeline
                 if (recorded)
                 {
                     // Escape or a lost pointer drops the pass as well as the drag: nothing it recorded is committed.
-                    Recorder.Drop();
+                    Recorder.Cancel(owner, GrabSource.Lane);
                 }
             });
     }
@@ -214,10 +214,7 @@ public sealed partial class Timeline
             () =>
             {
                 // Escape or a lost pointer drops the pass that the grab fed, as it does for a point drag.
-                if (Recorder.RecordsLane(track, parameter))
-                {
-                    Recorder.Drop();
-                }
+                Recorder.Cancel(track, GrabSource.Lane);
             });
     }
 

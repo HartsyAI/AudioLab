@@ -170,6 +170,38 @@ public sealed class FaderGrabTests
         await probe.DisposeAsync();
     }
 
+    /// <summary>A Space grab the recorder refuses (nothing plays, or another control holds) leaves the fader free: its keys still send.</summary>
+    [Fact]
+    public async Task ARefusedSpaceGrabHoldsNothing()
+    {
+        Probe probe = await Probe.StartAsync(grabTaken: false);
+
+        await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = " " });
+        await probe.Fader.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "Backspace" });
+        await probe.Fader.RaiseAsync("onkeyup", new KeyboardEventArgs { Key = " " });
+
+        Assert.Equal([0.5], probe.Grabs);
+        Assert.Equal([0.0], probe.Sent);
+        Assert.Empty(probe.LetGos);
+        await probe.DisposeAsync();
+    }
+
+    /// <summary>A press while another control holds the pass's grab starts no drag, so it does not take the holder's drag down (D86).</summary>
+    [Fact]
+    public async Task APressWhileAnotherControlHoldsTheGrabStartsNoDrag()
+    {
+        Probe probe = await Probe.StartAsync(heldElsewhere: true);
+
+        await probe.Fader.RaiseAsync("onpointerdown", new PointerEventArgs { Button = 0, ClientY = 300 });
+        probe.Pointer.Release(0, 240);
+        await probe.Barrier();
+
+        Assert.False(probe.Pointer.Following);
+        Assert.Empty(probe.Grabs);
+        Assert.Empty(probe.Sent);
+        await probe.DisposeAsync();
+    }
+
     // The fader under test, with the callbacks it raises written into lists, so a test reads what the recorder would have received.
     private sealed class Probe
     {
@@ -193,7 +225,7 @@ public sealed class FaderGrabTests
 
         public int Cancels { get; private set; }
 
-        public static async Task<Probe> StartAsync(bool grabRecords = true)
+        public static async Task<Probe> StartAsync(bool grabRecords = true, bool grabTaken = true, bool heldElsewhere = false)
         {
             DrivenPointer pointer = new();
             Probe probe = null!;
@@ -204,7 +236,12 @@ public sealed class FaderGrabTests
                 ["Position"] = 0.5,
                 ["GrabRecords"] = grabRecords,
                 ["OnCommit"] = EventCallback.Factory.Create<double>(new object(), value => probe.Sent.Add(value)),
-                ["OnGrab"] = EventCallback.Factory.Create<double>(new object(), place => probe.Grabs.Add(place)),
+                ["OnGrab"] = (Func<double, bool>)(place =>
+                {
+                    probe.Grabs.Add(place);
+                    return grabTaken;
+                }),
+                ["GrabHeldElsewhere"] = (Func<bool>)(() => heldElsewhere),
                 ["OnDrag"] = EventCallback.Factory.Create<double>(new object(), place => probe.Drags.Add(place)),
                 ["OnLetGo"] = EventCallback.Factory.Create<(double Place, bool Sends)>(new object(), release => probe.LetGos.Add(release)),
                 ["OnCancel"] = EventCallback.Factory.Create(new object(), () => probe.Cancels++),
@@ -229,6 +266,8 @@ public sealed class FaderGrabTests
         private Action? _cancel;
 
         public bool Shift => false;
+
+        public bool Following => _cancel is not null;
 
         public void Begin(Action<double, double> move, Action<double, double> end, Action cancel)
         {

@@ -60,9 +60,13 @@ public sealed partial class ChannelStrip
     [Parameter]
     public EventCallback<(TrackId Track, double Gain)> OnTrackVolume { get; set; }
 
-    /// <summary>Raised with the track and its gain when a track's fader is grabbed, by a press or the Space key (D86).</summary>
+    /// <summary>Called with the track and its gain when its fader is grabbed (a press or Space); returns whether it was taken (D86).</summary>
     [Parameter]
-    public EventCallback<(TrackId Track, double Gain)> OnGrab { get; set; }
+    public Func<(TrackId Track, double Gain), bool>? OnGrab { get; set; }
+
+    /// <summary>Whether another control holds the grab of the pass the track's fader records now, so a press on it starts no drag (D86).</summary>
+    [Parameter]
+    public Func<TrackId, bool>? GrabHeldElsewhere { get; set; }
 
     /// <summary>Raised with the track and its gain each time a grabbed track fader moves (D86).</summary>
     [Parameter]
@@ -139,7 +143,10 @@ public sealed partial class ChannelStrip
         : OnVolume.InvokeAsync(FaderScale.Gain(position));
 
     // The grab, the drag and the release of a track's fader go to the recorder with the track's gain; the master has no lane to record.
-    private EventCallback<double> GrabCallback => EventCallback.Factory.Create<double>(this, position => GestureOf(OnGrab, position));
+    private Func<double, bool>? GrabCallback =>
+        Track is { } track && OnGrab is { } grab ? position => grab((track, FaderScale.Gain(position))) : null;
+
+    private Func<bool>? HeldElsewhereCallback => Track is { } track && GrabHeldElsewhere is { } held ? () => held(track) : null;
 
     private EventCallback<double> DragCallback => EventCallback.Factory.Create<double>(this, position => GestureOf(OnDrag, position));
 

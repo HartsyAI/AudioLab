@@ -158,8 +158,9 @@ public sealed class SliderInput : IDisposable
     {
         double? place = gesture.Commit();
         Gesture = null;
-        // A send follows only when the place differs from where the drawn control is, as Commit decides below.
-        bool sends = place is { } sent && (_sender.Sending || Math.Abs(sent - Travel) >= 1e-9);
+        // A send follows only when the place differs from where the drawn control is, as Commit decides below, and is not the value already on
+        // its way, which the sender folds into that send without sending it again.
+        bool sends = place is { } sent && (_sender.Sending ? !_sender.Carries(sent) : Math.Abs(sent - Travel) >= 1e-9);
         LetGo?.Invoke(place ?? gesture.Position, sends);
         if (place is { } target)
         {

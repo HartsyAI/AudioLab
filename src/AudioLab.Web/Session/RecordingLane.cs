@@ -27,4 +27,11 @@ public static class RecordingLane
             ? (lane.Id, lane.View.AutomationParameter, mode)
             : null;
     }
+
+    /// <summary>Whether a grab of a track's fader records: <see cref="Find"/> names that track's volume lane, in touch or latch.</summary>
+    /// <param name="document">The project as it is now.</param>
+    /// <param name="track">The track whose fader would grab.</param>
+    public static bool FaderGrabs(ProjectDocument document, TrackId track) =>
+        Find(document) is { } lane && lane.Track == track && lane.Parameter == AutomationParameter.Volume
+        && lane.Mode is AutomationMode.Touch or AutomationMode.Latch;
 }

@@ -96,6 +96,54 @@ public sealed class AutomationRecorderGrabTests
         Assert.False(harness.Recorder.Holding);
     }
 
+    /// <summary>A cancel from a source that does not hold the grab keeps the pass; the holder's cancel drops it, with no commit.</summary>
+    [Fact]
+    public void OnlyTheHolderOfTheGrabDropsThePassByCancelling()
+    {
+        Harness harness = new(() => new AutomationTarget(_track, AutomationParameter.Volume, AutomationMode.Touch, () => 0.4));
+        harness.Play(0, 1.0);
+
+        Assert.True(harness.Recorder.Grab(_track, AutomationParameter.Volume, 0.5, GrabSource.Lane));
+        harness.Recorder.Cancel(_track, GrabSource.Fader);
+        Assert.True(harness.Recorder.Passing);
+        Assert.True(harness.Recorder.HoldingBy(GrabSource.Lane));
+
+        harness.Recorder.Cancel(_track, GrabSource.Lane);
+        Assert.False(harness.Recorder.Passing);
+        harness.Transport.Tick(TransportState.Stopped, 1.2);
+        Assert.Empty(harness.Commits);
+    }
+
+    /// <summary>A cancel with no grab held drops nothing: a fader drag that the recorder did not take fed no pass.</summary>
+    [Fact]
+    public void ACancelWithNoGrabHeldKeepsThePass()
+    {
+        Harness harness = new(() => new AutomationTarget(_track, AutomationParameter.Volume, AutomationMode.Touch, () => 0.4));
+        harness.Play(0, 1.0);
+
+        harness.Recorder.Cancel(_track, GrabSource.Fader);
+
+        Assert.True(harness.Recorder.Passing);
+    }
+
+    /// <summary>A lane's grab is not the fader's: the fader's keys are not taken as a grab, and its press is held off (D86).</summary>
+    [Fact]
+    public void TheGrabIsHeldByItsOwnSourceOnly()
+    {
+        Harness harness = new(() => new AutomationTarget(_track, AutomationParameter.Volume, AutomationMode.Touch, () => 0.4));
+        harness.Play(0, 1.0);
+        Assert.False(harness.Recorder.HeldElsewhere(_track, AutomationParameter.Volume, GrabSource.Fader));
+
+        Assert.True(harness.Recorder.Grab(_track, AutomationParameter.Volume, 0.5, GrabSource.Lane));
+
+        Assert.True(harness.Recorder.Holding);
+        Assert.True(harness.Recorder.HoldingBy(GrabSource.Lane));
+        Assert.False(harness.Recorder.HoldingBy(GrabSource.Fader));
+        Assert.True(harness.Recorder.HeldElsewhere(_track, AutomationParameter.Volume, GrabSource.Fader));
+        Assert.False(harness.Recorder.HeldElsewhere(_track, AutomationParameter.Volume, GrabSource.Lane));
+        Assert.False(harness.Recorder.HeldElsewhere(_other, AutomationParameter.Volume, GrabSource.Fader));
+    }
+
     // A recorder on a fake transport whose lane is what the test says, with its commits and notices kept.
     private sealed class Harness
     {
@@ -119,6 +167,8 @@ public sealed class AutomationRecorderGrabTests
         public FakePlaybackTransport Transport { get; } = new();
 
         public AutomationRecorder Recorder { get; } = new();
+
+        public IReadOnlyList<AutomationPass> Commits => _commits;
 
         // Starts a pass: the transport plays from the first position to the second, so the pass has begun by the time it returns.
         public void Play(double from, double to)

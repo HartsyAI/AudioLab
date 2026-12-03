@@ -32,6 +32,10 @@ public sealed class ValueSender : IDisposable
     /// <summary>Whether a send is on its way.</summary>
     public bool Sending { get; private set; }
 
+    /// <summary>Whether <paramref name="target"/> is the value on its way now, so sending it again sends nothing more.</summary>
+    /// <param name="target">The value, from 0 to 1.</param>
+    public bool Carries(double target) => Sending && target == _sent;
+
     /// <summary>Holds <paramref name="target"/> and sends it, or folds it into the send that is on its way.</summary>
     public async Task SendAsync(double target)
     {

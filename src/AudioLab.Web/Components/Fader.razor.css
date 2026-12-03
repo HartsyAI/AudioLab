@@ -64,6 +64,7 @@
     background: none;
     font: inherit;
     color: inherit;
+    touch-action: none;
 }
 
 .track[role="slider"]:focus-visible {

@@ -113,6 +113,17 @@ public sealed class AutomationRecorder : IDisposable
     /// <summary>Whether a grab is held now, from any source.</summary>
     public bool Holding => _writer is { Held: true };
 
+    /// <summary>Whether a grab is held now by this source.</summary>
+    /// <param name="source">The source asked about.</param>
+    public bool HoldingBy(GrabSource source) => Holding && _owner == source;
+
+    /// <summary>Whether a grab of this lane by this source would be refused because another source holds one now (D86).</summary>
+    /// <param name="track">The track whose lane would be grabbed.</param>
+    /// <param name="parameter">The parameter the lane shows.</param>
+    /// <param name="source">The source that would grab.</param>
+    public bool HeldElsewhere(TrackId track, AutomationParameter parameter, GrabSource source) =>
+        RecordsLane(track, parameter) && Holding && _owner != source;
+
     /// <summary>Whether the last release of a grab is followed by a send of its value, which the screen must not write as a track gain.</summary>
     /// <remarks>Reading clears it, so the send it belongs to takes it once; a release with no send leaves nothing to take.</remarks>
     public bool TakeSettling()
@@ -150,6 +161,17 @@ public sealed class AutomationRecorder : IDisposable
         _time = _transport!.Position;
         _writer!.Release(_time, value);
         _owner = null;
+    }
+
+    /// <summary>A grab taken down without a release drops the pass it fed (D86); a source that does not hold the grab drops nothing.</summary>
+    /// <param name="track">The track whose lane the grab was on.</param>
+    /// <param name="source">The source whose grab was taken down.</param>
+    public void Cancel(TrackId track, GrabSource source)
+    {
+        if (Records(track) && HoldingBy(source))
+        {
+            Drop();
+        }
     }
 
     /// <summary>Drops the pass that is recording, if any; nothing is committed and the transport keeps playing.</summary>

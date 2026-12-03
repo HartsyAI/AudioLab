@@ -56,9 +56,13 @@ public sealed partial class Fader : IDisposable
     [Inject]
     private IPointerTracker Pointer { get; set; } = default!;
 
-    /// <summary>Raised with the position when a press or the Space key grabs the fader: a recorder starts a segment there (D86).</summary>
+    /// <summary>Called with the position when a press or the Space key grabs the fader; returns whether a recorder took the grab (D86).</summary>
     [Parameter]
-    public EventCallback<double> OnGrab { get; set; }
+    public Func<double, bool>? OnGrab { get; set; }
+
+    /// <summary>Whether another control holds the grab of the pass this fader records now, so a press starts no drag (D86).</summary>
+    [Parameter]
+    public Func<bool>? GrabHeldElsewhere { get; set; }
 
     /// <summary>Raised with the position each time a grabbed fader moves, by the pointer or by an arrow key.</summary>
     [Parameter]
@@ -90,7 +94,7 @@ public sealed partial class Fader : IDisposable
     {
         // A press and a release run on the renderer. The release reaches the recorder before the send that follows it, so the send is the
         // release's own and the recorder is already let go when it arrives.
-        input.Grabbed += place => _ = OnGrab.InvokeAsync(place);
+        input.Grabbed += place => OnGrab?.Invoke(place);
         input.Dragged += place => _ = InvokeAsync(() => OnDrag.InvokeAsync(place));
         input.LetGo += (place, sends) => _ = OnLetGo.InvokeAsync((place, sends));
         input.Cancelled += () => _ = InvokeAsync(() => OnCancel.InvokeAsync());
@@ -152,8 +156,9 @@ public sealed partial class Fader : IDisposable
 
     private Task PressAsync(PointerEventArgs press)
     {
-        // A press cannot start a second grab while the keyboard holds one: one grab at a time (the recorder refuses a second).
-        Slider.Press(press, Disabled || !Interactive || _held);
+        // A press cannot start a second grab while the keyboard or another control holds one: one grab at a time (the recorder refuses a second),
+        // and a drag started anyway would take the holder's drag down.
+        Slider.Press(press, Disabled || !Interactive || _held || GrabHeldElsewhere?.Invoke() == true);
         return Task.CompletedTask;
     }
 
@@ -163,11 +168,12 @@ public sealed partial class Fader : IDisposable
         KeyChord chord = new(key.Key, key.CtrlKey || key.MetaKey, key.ShiftKey, key.AltKey, key.Repeat);
         if (Shortcuts.FaderGrab.Matches(chord))
         {
-            if (GrabRecords && !key.Repeat && !_held && Interactive && !Disabled && Slider.Gesture is null)
+            // The fader holds only a grab the recorder took: with nothing playing, or another control holding, it stays free.
+            double at = Travel;
+            if (GrabRecords && !key.Repeat && !_held && Interactive && !Disabled && Slider.Gesture is null && OnGrab?.Invoke(at) == true)
             {
-                _heldAt = Travel;
+                _heldAt = at;
                 _held = true;
-                await OnGrab.InvokeAsync(_heldAt);
             }
             return;
         }

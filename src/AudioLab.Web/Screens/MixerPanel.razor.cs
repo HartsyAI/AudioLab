@@ -38,26 +38,26 @@ public sealed partial class MixerPanel
     [Inject]
     private AutomationRecorder Recorder { get; set; } = default!;
 
-    // A touch or latch pass that records this track's volume takes the gain of a grab into the lane, not into the track's fader. The keys and the
-    // reset that are not part of a grab still send, and so does a release that did not move the value (nothing of it reaches here then).
+    // A touch or latch pass that records this track's volume takes the gain of the fader's grab into the lane, not into the track's fader. The
+    // keys and the reset that are not part of the fader's grab still send, while the lane holds a grab too, and so does a release that did not
+    // move the value (nothing of it reaches here then).
     private async Task SetTrackVolumeAsync((TrackId Track, double Gain) change)
     {
-        bool grabbed = Recorder.RecordsLane(change.Track, AutomationParameter.Volume) && (Recorder.Holding || Recorder.TakeSettling());
+        bool grabbed = Recorder.RecordsLane(change.Track, AutomationParameter.Volume)
+            && (Recorder.HoldingBy(GrabSource.Fader) || Recorder.TakeSettling());
         if (!grabbed)
         {
             await Actions.SetVolume(change.Track, change.Gain);
         }
     }
 
-    // A grab records only where the lane takes one: touch or latch on the volume lane (D71, D86).
-    private static bool GrabRecords(Track track) =>
-        track.Automation.Mode is AutomationMode.Touch or AutomationMode.Latch && track.View.AutomationParameter == AutomationParameter.Volume;
+    // A grab records only where the lane a pass would record takes one: touch or latch on this track's volume lane (D71, D86).
+    private bool GrabRecords(Track track) => RecordingLane.FaderGrabs(Document, track.Id);
 
-    private Task GrabAsync((TrackId Track, double Gain) grab)
-    {
-        Recorder.Grab(grab.Track, AutomationParameter.Volume, grab.Gain, GrabSource.Fader);
-        return Task.CompletedTask;
-    }
+    private bool Grab((TrackId Track, double Gain) grab) => Recorder.Grab(grab.Track, AutomationParameter.Volume, grab.Gain, GrabSource.Fader);
+
+    // The lane holds the grab of the pass, so a press on the fader starts no drag: it would take the lane's drag down and drop the pass.
+    private bool GrabHeldElsewhere(TrackId track) => Recorder.HeldElsewhere(track, AutomationParameter.Volume, GrabSource.Fader);
 
     private Task DragAsync((TrackId Track, double Gain) drag)
     {
@@ -71,13 +71,10 @@ public sealed partial class MixerPanel
         return Task.CompletedTask;
     }
 
-    // A pointer grab taken down drops the pass it fed, as Escape does on a lane; a pass on another lane goes on.
+    // A fader grab taken down drops the pass it fed, as Escape does on a lane; a pass the fader did not grab goes on.
     private Task CancelAsync(TrackId track)
     {
-        if (Recorder.RecordsLane(track, AutomationParameter.Volume))
-        {
-            Recorder.Drop();
-        }
+        Recorder.Cancel(track, GrabSource.Fader);
         return Task.CompletedTask;
     }
 

@@ -59,4 +59,25 @@ public sealed class RecordingLaneTests
 
         Assert.Null(RecordingLane.Find(document, _allAvailable));
     }
+
+    /// <summary>A fader grab records only on the lane a pass would record: its own track's volume lane, alone in touch or latch (D86).</summary>
+    [Fact]
+    public void AFaderGrabsOnlyWhereThePassWouldRecord()
+    {
+        TrackId first = TrackId.From("t1");
+        TrackId second = TrackId.From("t2");
+        ProjectDocument touch = Document(("t1", AutomationMode.Touch), ("t2", AutomationMode.Off));
+        ProjectDocument latch = Document(("t1", AutomationMode.Latch));
+        ProjectDocument write = Document(("t1", AutomationMode.Write));
+        ProjectDocument both = Document(("t1", AutomationMode.Touch), ("t2", AutomationMode.Write));
+        Track panLane = touch.Tracks[0] with { View = touch.Tracks[0].View with { AutomationParameter = AutomationParameter.Pan } };
+        ProjectDocument pan = touch with { Tracks = [panLane, touch.Tracks[1]] };
+
+        Assert.True(RecordingLane.FaderGrabs(touch, first));
+        Assert.True(RecordingLane.FaderGrabs(latch, first));
+        Assert.False(RecordingLane.FaderGrabs(touch, second));
+        Assert.False(RecordingLane.FaderGrabs(write, first));
+        Assert.False(RecordingLane.FaderGrabs(both, first));
+        Assert.False(RecordingLane.FaderGrabs(pan, first));
+    }
 }
