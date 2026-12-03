@@ -3,19 +3,13 @@ using AudioLab.Audio;
 namespace AudioLab.Devices.Tests;
 
 /// <summary>A device with a list of devices and a stream the test drives by hand, so no hardware is needed.</summary>
-internal sealed class FakeAudioDevice : IAudioDevice
+/// <param name="devices">The devices the device offers.</param>
+internal sealed class FakeAudioDevice(params AudioDeviceInfo[] devices) : IAudioDevice
 {
-    private readonly IReadOnlyList<AudioDeviceInfo> _devices;
-
-    public FakeAudioDevice(params AudioDeviceInfo[] devices)
-    {
-        _devices = devices;
-    }
-
     /// <summary>The most recently opened stream.</summary>
     public FakeAudioStream? LastStream { get; private set; }
 
-    public IReadOnlyList<AudioDeviceInfo> Devices() => _devices;
+    public IReadOnlyList<AudioDeviceInfo> Devices() => devices;
 
     public IAudioStream Open(AudioStreamOptions options, AudioProcessCallback callback)
     {
@@ -37,7 +31,7 @@ internal sealed class FakeAudioDevice : IAudioDevice
 
     private bool HasDevice(string id)
     {
-        foreach (AudioDeviceInfo device in _devices)
+        foreach (AudioDeviceInfo device in devices)
         {
             if (device.Id == id)
             {

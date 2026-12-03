@@ -4,8 +4,10 @@ namespace AudioLab.Devices;
 
 /// <summary>Records one take from a device's input into a buffer sized up front, so the device's callback never allocates.</summary>
 /// <remarks>
-/// The output is silent: monitoring is a later step. Latency compensation drops the first frames of the take, and the
-/// default of 0 drops none; the round trip measured on the owner's interface (D29) sets it.
+/// A take starts once and stops once; a stopped recorder cannot start again. The output is silent: monitoring is a later step.
+/// Latency compensation drops the first frames of the take, and the default of 0 drops none; the round trip measured on the
+/// owner's interface (D29) sets it. Disposing a recorder still running abandons the take: the device is stopped and the
+/// samples are discarded. A buffer the device delivers short is counted as lost, not thrown on the audio thread.
 /// </remarks>
 public sealed class TakeRecorder : IDisposable
 {
@@ -18,7 +20,11 @@ public sealed class TakeRecorder : IDisposable
     private int _frames;
     private int _skipped;
     private long _overflowFrames;
+    private long _lostBuffers;
     private long _startFrame = -1;
+    private bool _recording;
+    private bool _started;
+    private bool _stopped;
     private bool _disposed;
 
     /// <summary>Opens the stream the take records from; nothing is recorded until <see cref="Start"/>.</summary>
@@ -26,6 +32,7 @@ public sealed class TakeRecorder : IDisposable
     /// <param name="options">The stream's options; they need an input.</param>
     /// <param name="maxFrames">The most frames the take can hold; the rest of the input is dropped and counted.</param>
     /// <param name="latencyFrames">The frames to drop from the start of the take, for the device's round trip.</param>
+    /// <exception cref="ArgumentException">The options have no input device.</exception>
     public TakeRecorder(IAudioDevice device, AudioStreamOptions options, int maxFrames, int latencyFrames = 0)
     {
         ArgumentNullException.ThrowIfNull(device);
@@ -46,27 +53,59 @@ public sealed class TakeRecorder : IDisposable
         _stream = device.Open(options, OnBuffer);
     }
 
-    /// <summary>Starts the device, and with it the recording.</summary>
+    /// <summary>Starts the device, and with it the recording. A take starts once.</summary>
+    /// <exception cref="InvalidOperationException">The take has started or stopped before, or was disposed.</exception>
     public void Start()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_started)
+        {
+            throw new InvalidOperationException("The take has already started.");
+        }
+
+        if (_stopped)
+        {
+            throw new InvalidOperationException("A stopped take cannot start again; open a new recorder.");
+        }
+
+        _started = true;
+        _recording = true;
         _stream.Start();
     }
 
-    /// <summary>Stops the device and returns what was recorded. Call it once; the take is complete after it returns.</summary>
+    /// <summary>Stops the device and returns what was recorded. Call it once, after <see cref="Start"/>.</summary>
+    /// <remarks>
+    /// If the device fails to stop, the exception is thrown and no take is returned; the recorder is then spent, and
+    /// <see cref="Dispose"/> releases the stream.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The take was not started, or has already stopped.</exception>
     public RecordedTake Stop()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _stream.Stop();
+        if (!_started || _stopped)
+        {
+            throw new InvalidOperationException("Only a started take can stop, and only once.");
+        }
+
+        _recording = false;
+        try
+        {
+            _stream.Stop();
+        }
+        finally
+        {
+            _stopped = true;
+        }
+
         return new RecordedTake(
             new AudioFormat(_options.SampleRate, _channels),
             _samples.AsSpan(0, _frames * _channels).ToArray(),
-            _startFrame < 0 ? 0 : _startFrame,
-            _stream.Dropouts,
+            _frames == 0 ? null : _startFrame,
+            _stream.Dropouts + _lostBuffers,
             _overflowFrames);
     }
 
-    /// <summary>Releases the device stream.</summary>
+    /// <summary>Releases the device stream. A take still running is abandoned: the device is stopped first and nothing is returned.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -75,12 +114,34 @@ public sealed class TakeRecorder : IDisposable
         }
 
         _disposed = true;
-        _stream.Dispose();
+        try
+        {
+            if (_recording)
+            {
+                _recording = false;
+                _stream.Stop();
+            }
+        }
+        finally
+        {
+            _stream.Dispose();
+        }
     }
 
     private void OnBuffer(ReadOnlySpan<float> input, Span<float> output, int frames, long firstFrame)
     {
         output.Clear();
+        if (!_recording)
+        {
+            return;
+        }
+
+        if (input.Length < frames * _channels)
+        {
+            _lostBuffers++;
+            return;
+        }
+
         int skip = Math.Min(_latencyFrames - _skipped, frames);
         _skipped += skip;
         int keep = Math.Min(frames - skip, _capacityFrames - _frames);

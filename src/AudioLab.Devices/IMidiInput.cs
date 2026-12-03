@@ -6,7 +6,7 @@ public interface IMidiInput
     /// <summary>The MIDI input devices the platform offers, in the platform's order.</summary>
     public IReadOnlyList<MidiInputInfo> Inputs();
 
-    /// <summary>Opens an input, and calls <paramref name="onMessage"/> on the device's thread for each message until the connection is disposed.</summary>
+    /// <summary>Opens an input; calls <paramref name="onMessage"/> on the device's thread per message until disposed.</summary>
     /// <exception cref="ArgumentException">No input has that id.</exception>
     public IDisposable Open(string inputId, Action<MidiShortMessage> onMessage);
 }

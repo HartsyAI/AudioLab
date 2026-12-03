@@ -8,15 +8,23 @@ internal sealed class FakeAudioStream : IAudioStream
     private readonly AudioStreamOptions _options;
     private readonly AudioProcessCallback _callback;
     private readonly float[] _output;
-    private bool _running;
     private long _nextFrame;
 
+    /// <summary>Creates a stopped stream that calls <paramref name="callback"/> with buffers of the options' size.</summary>
+    /// <param name="options">The options the device was opened with.</param>
+    /// <param name="callback">The callback the recorder passed in.</param>
     public FakeAudioStream(AudioStreamOptions options, AudioProcessCallback callback)
     {
         _options = options;
         _callback = callback;
         _output = new float[options.BufferFrames * Math.Max(1, options.OutputChannels)];
     }
+
+    /// <summary>Whether the stream is running and delivering buffers.</summary>
+    public bool IsRunning { get; private set; }
+
+    /// <summary>How many times the stream was stopped, by Stop or by Dispose while running.</summary>
+    public int StopCount { get; private set; }
 
     public long Callbacks { get; private set; }
 
@@ -25,21 +33,39 @@ internal sealed class FakeAudioStream : IAudioStream
     /// <summary>The largest absolute output sample the callback left in any buffer; 0 means the output stayed silent.</summary>
     public float OutputPeak { get; private set; }
 
-    public void Start() => _running = true;
+    public void Start() => IsRunning = true;
 
-    public void Stop() => _running = false;
+    public void Stop()
+    {
+        if (IsRunning)
+        {
+            StopCount++;
+        }
 
-    public void Dispose() => _running = false;
+        IsRunning = false;
+    }
+
+    public void Dispose() => Stop();
 
     /// <summary>Delivers input to the callback in buffers of the stream's size; does nothing while the stream is stopped.</summary>
     /// <param name="input">Interleaved input with the stream's input channel count.</param>
     public void Feed(ReadOnlySpan<float> input)
     {
-        if (!_running)
+        if (IsRunning)
         {
-            return;
+            Deliver(input);
         }
+    }
 
+    /// <summary>Delivers input as a misbehaving device would, even while the stream is stopped.</summary>
+    /// <param name="input">Interleaved input with the stream's input channel count.</param>
+    public void DeliverWhileStopped(ReadOnlySpan<float> input) => Deliver(input);
+
+    /// <summary>Reports one late or lost buffer, as the device would.</summary>
+    public void ReportDropout() => Dropouts++;
+
+    private void Deliver(ReadOnlySpan<float> input)
+    {
         int channels = _options.InputChannels;
         int total = input.Length / channels;
         for (int offset = 0; offset < total; offset += _options.BufferFrames)
@@ -53,9 +79,6 @@ internal sealed class FakeAudioStream : IAudioStream
             OutputPeak = Math.Max(OutputPeak, Peak(output));
         }
     }
-
-    /// <summary>Reports one late or lost buffer, as the device would.</summary>
-    public void ReportDropout() => Dropouts++;
 
     private static float Peak(ReadOnlySpan<float> samples)
     {
