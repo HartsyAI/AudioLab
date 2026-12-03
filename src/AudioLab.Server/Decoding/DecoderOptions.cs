@@ -13,6 +13,9 @@ public sealed record DecoderOptions
     /// <summary>The largest compressed file one upload may carry; the decoded WAV is still held to <c>AudioLab:Media:MaxUploadBytes</c>.</summary>
     public long MaxInputBytes { get; init; } = 256L * 1024 * 1024;
 
+    /// <summary>How long one compressed upload may take to arrive while it holds a decode slot; a slower one is stopped and refused.</summary>
+    public TimeSpan SpoolTimeout { get; init; } = TimeSpan.FromMinutes(30);
+
     /// <summary>How long one decode may run before its process is killed and the upload refused.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
 

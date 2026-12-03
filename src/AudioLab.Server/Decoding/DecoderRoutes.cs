@@ -34,6 +34,9 @@ public static class DecoderRoutes
             DecoderInstallOutcome.NotConfirmed => Results.Problem(
                 statusCode: StatusCodes.Status422UnprocessableEntity,
                 title: "The version or checksum does not match the build shown. Reload the page and confirm again."),
+            DecoderInstallOutcome.Unreadable => Results.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: DecoderInstaller.UnreadableReason),
             // Any outcome added later is a server fault until it is answered on purpose, not a client error.
             _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "The install could not be started."),
         };

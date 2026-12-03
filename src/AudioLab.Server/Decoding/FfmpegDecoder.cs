@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using AudioLab.Server.Media;
 
@@ -13,7 +14,8 @@ public sealed class FfmpegDecoder(DecoderOptions options, IDecoderLauncher launc
 
     private const int OutputChannels = 2;
     private const string OutputCodec = "pcm_s16le";
-    // The log gets a short excerpt of the error output, with control characters replaced, so a file cannot write lines into the log.
+    // The log gets a short excerpt of the error output, with control, format and separator characters replaced, so a file cannot
+    // write lines into the log or reorder what it shows.
     private const int StderrLogChars = 200;
     private static readonly TimeSpan _pollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan _reapWait = TimeSpan.FromSeconds(10);
@@ -157,9 +159,9 @@ public sealed class FfmpegDecoder(DecoderOptions options, IDecoderLauncher launc
         "-map_metadata",
         "-1",
         "-ac",
-        OutputChannels.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        OutputChannels.ToString(CultureInfo.InvariantCulture),
         "-ar",
-        OutputSampleRate.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        OutputSampleRate.ToString(CultureInfo.InvariantCulture),
         "-c:a",
         OutputCodec,
         "-f",
@@ -186,9 +188,6 @@ public sealed class FfmpegDecoder(DecoderOptions options, IDecoderLauncher launc
         return new StderrCapture(Encoding.UTF8.GetString(kept.ToArray()), kept.Length, total);
     }
 
-    /// <summary>What the decoder wrote to its error output: the kept text, how many bytes were kept, and how many it wrote in all.</summary>
-    private sealed record StderrCapture(string Text, long Kept, long Total);
-
     // Kills the tree and waits briefly for the exit, so the output file is no longer held when the caller removes it.
     private async Task StopAsync(IDecoderProcess process)
     {
@@ -208,12 +207,17 @@ public sealed class FfmpegDecoder(DecoderOptions options, IDecoderLauncher launc
         }
     }
 
-    // Control characters become spaces, so the excerpt is one line of plain text whatever the decoder wrote.
+    // Control, format (such as the bidi overrides) and line or paragraph separator characters become spaces, so the excerpt is
+    // one line of plain text in its own order whatever the decoder wrote.
     private static string Truncate(string text)
     {
-        string plain = new(text.Select(character => char.IsControl(character) ? ' ' : character).ToArray());
+        string plain = new(text.Select(character => IsUnsafeInLog(character) ? ' ' : character).ToArray());
         return plain.Length <= StderrLogChars ? plain : plain[..StderrLogChars];
     }
+
+    private static bool IsUnsafeInLog(char character) =>
+        char.IsControl(character)
+        || char.GetUnicodeCategory(character) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
     private static long FileLength(string path) => File.Exists(path) ? new FileInfo(path).Length : 0;
 
@@ -228,4 +232,7 @@ public sealed class FfmpegDecoder(DecoderOptions options, IDecoderLauncher launc
             DecoderLog.NotRemoved(logger, Path.GetFileName(path), exception.GetType().Name);
         }
     }
+
+    /// <summary>What the decoder wrote to its error output: the kept text, how many bytes were kept, and how many it wrote in all.</summary>
+    private sealed record StderrCapture(string Text, long Kept, long Total);
 }

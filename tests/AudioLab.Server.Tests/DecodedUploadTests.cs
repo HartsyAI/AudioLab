@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using AudioLab.Audio.Tests.Support;
 using AudioLab.Core.Model;
 using AudioLab.Server.Decoding;
+using AudioLab.Server.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -166,6 +167,70 @@ public sealed class DecodedUploadTests
         launcher.Behaviour = FakeDecoderLauncher.Mode.Succeed;
         using HttpResponseMessage next = await DecoderTestSupport.UploadAsync(server, _compressedFile, "next.mp3", Mp3);
         Assert.Equal(HttpStatusCode.Created, next.StatusCode);
+    }
+
+    [Fact]
+    public async Task ACancelledDecodeFinishesItsPipeReadsBeforeItDisposesTheProcess()
+    {
+        FakeDecoderLauncher launcher = new() { Behaviour = FakeDecoderLauncher.Mode.HangHoldingPipes };
+        await using RunningServer server = await StartInstalledAsync(launcher, TimeLimit("00:00:30"));
+        FfmpegDecoder decoder = server.Services.GetRequiredService<FfmpegDecoder>();
+        string temp = server.Services.GetRequiredService<DecoderLocation>().TempFolder;
+        using CancellationTokenSource cancel = new();
+
+        Task decode = decoder.DecodeAsync("ffmpeg", "mp3", Path.Combine(temp, "in.src"), Path.Combine(temp, "out.wav"), 1024 * 1024, cancel.Token);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => decode);
+
+        // The kill closes the pipes; their reads must have finished before the process and its pipes were disposed.
+        Assert.Equal(1, launcher.Kills);
+        Assert.Equal(2, launcher.Pipes.Count);
+        Assert.All(launcher.Pipes, pipe => Assert.True(pipe.Disposed));
+        Assert.All(launcher.Pipes, pipe => Assert.False(pipe.ReadPendingAtDispose));
+    }
+
+    [Fact]
+    public async Task TheLoggedStderrExcerptHasNoSeparatorOrFormatCharacters()
+    {
+        // A line and paragraph separator, a right-to-left override, a zero-width space and a C1 next-line control.
+        FakeDecoderLauncher launcher = new()
+        {
+            Behaviour = FakeDecoderLauncher.Mode.Fail,
+            FailStderr = "bad line next‮evil​zero\u0085end",
+        };
+        List<string> messages = [];
+        byte[] archive = DecoderTestSupport.Archive(DecoderTestSupport.Binary);
+        DecoderBuild build = DecoderTestSupport.BuildFor(archive, DecoderTestSupport.Binary);
+        await using RunningServer server = await DecoderTestSupport.StartAsync(
+            build,
+            new FakeDecoderDownloader(),
+            launcher,
+            extra: services => services.AddSingleton<ILogger<FfmpegDecoder>>(new CapturingLogger<FfmpegDecoder>(messages)));
+        DecoderTestSupport.PlaceBinary(server, build, DecoderTestSupport.Binary);
+
+        using HttpResponseMessage response = await DecoderTestSupport.UploadAsync(server, _compressedFile, "odd.mp3", Mp3);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        string logged = Assert.Single(messages, message => message.StartsWith("Decode exited", StringComparison.Ordinal));
+        Assert.Contains("stderr: bad line next evil zero end (kept", logged, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnUploadThatArrivesTooSlowlyIsStoppedAtTheSpoolDeadlineAndFreesItsSlot()
+    {
+        FakeDecoderLauncher launcher = new();
+        await using RunningServer server = await StartInstalledAsync(launcher, new() { ["AudioLab:Decoder:SpoolTimeout"] = "00:00:01" });
+        DecodedUploadService uploads = server.Services.GetRequiredService<DecodedUploadService>();
+
+        MediaRejectedException refused = await Assert.ThrowsAsync<MediaRejectedException>(
+            () => uploads.UploadAsync(Users.Alice, Mp3, "slow.mp3", new StallingStream(_compressedFile), null, CancellationToken.None));
+
+        Assert.Contains("took longer to arrive", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(0, launcher.Starts);
+        Assert.Empty(DecoderTestSupport.TempFiles(server));
+        // The slot the slow upload held is free again.
+        MediaRecord stored = await uploads.UploadAsync(Users.Alice, Mp3, "next.mp3", new MemoryStream(_compressedFile), null, CancellationToken.None);
+        Assert.Equal("next.mp3", stored.Name);
     }
 
     [Fact]
@@ -497,5 +562,49 @@ public sealed class DecodedUploadTests
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains("temporary folder", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(0, launcher.Starts);
+    }
+
+    // Sends its bytes, then waits for more that never come until the read is cancelled, as a client that stops sending does.
+    private sealed class StallingStream(byte[] bytes) : Stream
+    {
+        private bool _sent;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (!_sent)
+            {
+                _sent = true;
+                bytes.CopyTo(buffer);
+                return bytes.Length;
+            }
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

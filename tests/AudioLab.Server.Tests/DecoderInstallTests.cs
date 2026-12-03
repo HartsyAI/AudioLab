@@ -322,6 +322,37 @@ public sealed class DecoderInstallTests
         Assert.Equal(afterFirst + 1, installer.HashCount);
     }
 
+    [Fact]
+    public async Task ABinaryAnotherProgramHoldsIsReportedWithItsReasonAndCheckedAgainOnceReleased()
+    {
+        byte[] archive = DecoderTestSupport.Archive(DecoderTestSupport.Binary);
+        DecoderBuild build = DecoderTestSupport.BuildFor(archive, DecoderTestSupport.Binary);
+        FakeDecoderDownloader downloader = new() { Payload = archive };
+        await using RunningServer server = await DecoderTestSupport.StartAsync(build, downloader, new FakeDecoderLauncher());
+        DecoderTestSupport.PlaceBinary(server, build, DecoderTestSupport.Binary);
+        string path = DecoderTestSupport.BinaryPath(server, build);
+
+        using (FileStream held = new(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            // The lock is what this test is about, so it is checked first rather than assumed on every system.
+            Assert.ThrowsAny<IOException>(() => File.OpenRead(path).Dispose());
+            using HttpRequestMessage request = DecoderTestSupport.Request(HttpMethod.Get, "/api/decoder");
+            using HttpResponseMessage status = await server.Client.SendAsync(request);
+            using JsonDocument document = JsonDocument.Parse(await status.Content.ReadAsStringAsync());
+            using HttpResponseMessage install = await DecoderTestSupport.PostInstallAsync(server, build.Package.Version, build.Package.Sha256);
+
+            Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+            Assert.False(document.RootElement.GetProperty("installed").GetBoolean());
+            Assert.Contains("could not be read", document.RootElement.GetProperty("reason").GetString());
+            Assert.Equal(HttpStatusCode.Conflict, install.StatusCode);
+            Assert.Contains("could not be read", await install.Content.ReadAsStringAsync());
+            Assert.Equal(0, downloader.Calls);
+        }
+
+        // The unreadable answer is not kept, so the next poll hashes the released file and finds it installed.
+        Assert.True(await StatusInstalledAsync(server));
+    }
+
     private static async Task<bool> StatusInstalledAsync(RunningServer server)
     {
         using HttpRequestMessage request = DecoderTestSupport.Request(HttpMethod.Get, "/api/decoder");

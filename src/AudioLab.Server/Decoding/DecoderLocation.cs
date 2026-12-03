@@ -26,9 +26,15 @@ public sealed class DecoderLocation
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            DecoderLog.NotRemoved(logger, "the temporary folder", exception.GetType().Name);
+            DecoderLog.FolderNotCreated(logger, exception.GetType().Name);
         }
     }
+
+    /// <summary>The decoder folder.</summary>
+    public string Folder { get; }
+
+    /// <summary>The folder for temporary archives, extracted binaries and decode inputs and outputs.</summary>
+    public string TempFolder { get; }
 
     /// <summary>Removes what an interrupted install or decode left in the temporary folder. The server calls it once at start, before any decode.</summary>
     public void SweepLeftovers()
@@ -46,25 +52,6 @@ public sealed class DecoderLocation
         }
     }
 
-    private void RemoveLeftover(string leftover)
-    {
-        try
-        {
-            File.Delete(leftover);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // A file another process still holds, or one this process may not delete, is left for the next start; nothing reads it.
-            DecoderLog.NotRemoved(_logger, Path.GetFileName(leftover), exception.GetType().Name);
-        }
-    }
-
-    /// <summary>The decoder folder.</summary>
-    public string Folder { get; }
-
-    /// <summary>The folder for temporary archives, extracted binaries and decode inputs and outputs.</summary>
-    public string TempFolder { get; }
-
     /// <summary>The path the binary of one version is installed at.</summary>
     public string Binary(string version, string binaryName)
     {
@@ -79,5 +66,18 @@ public sealed class DecoderLocation
         return version.Length <= 32 && version.All(character => char.IsAsciiDigit(character) || character == '.')
             ? version
             : throw new ArgumentException("A decoder version is digits and dots only.", nameof(version));
+    }
+
+    private void RemoveLeftover(string leftover)
+    {
+        try
+        {
+            File.Delete(leftover);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A file another process still holds, or one this process may not delete, is left for the next start; nothing reads it.
+            DecoderLog.NotRemoved(_logger, Path.GetFileName(leftover), exception.GetType().Name);
+        }
     }
 }

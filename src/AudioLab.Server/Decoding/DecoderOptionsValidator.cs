@@ -12,6 +12,10 @@ public static class DecoderOptionsValidator
         {
             problems.Add("AudioLab:Decoder:MaxInputBytes must be 1024 to 536870912.");
         }
+        if (options.SpoolTimeout < TimeSpan.FromSeconds(1) || options.SpoolTimeout > TimeSpan.FromHours(2))
+        {
+            problems.Add("AudioLab:Decoder:SpoolTimeout must be 1 second to 2 hours.");
+        }
         if (options.Timeout < TimeSpan.FromSeconds(1) || options.Timeout > TimeSpan.FromHours(1))
         {
             problems.Add("AudioLab:Decoder:Timeout must be 1 second to 1 hour.");

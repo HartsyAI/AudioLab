@@ -19,6 +19,7 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
         NoisyStderr,
         Hang,
         HangProcess,
+        HangHoldingPipes,
     }
 
     // A child process that keeps running for longer than any test waits, so only a kill ends it. Each system has a command for that.
@@ -26,6 +27,12 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
     private static readonly string _longRunningArguments = OperatingSystem.IsWindows() ? "-n 300 127.0.0.1" : "300";
 
     public Mode Behaviour { get; set; } = Mode.Succeed;
+
+    /// <summary>What a <see cref="Mode.Fail"/> process writes to its error output.</summary>
+    public string FailStderr { get; set; } = string.Empty;
+
+    /// <summary>The two pipes of the last <see cref="Mode.HangHoldingPipes"/> process, error output first.</summary>
+    public IReadOnlyList<HeldPipe> Pipes { get; private set; } = [];
 
     public int Starts { get; private set; }
 
@@ -47,7 +54,8 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
         return Behaviour switch
         {
             Mode.Succeed => Succeeded(output),
-            Mode.Fail => new FakeProcess(this, exited: true, exitCode: 1),
+            Mode.Fail => new FakeProcess(this, exited: true, exitCode: 1, stderr: FailStderr),
+            Mode.HangHoldingPipes => HoldingPipes(),
             Mode.InvalidWav => WritesNotWav(output),
             Mode.NoisyStderr => new FakeProcess(this, exited: true, exitCode: 1, stderr: new string('e', 200 * 1024)),
             Mode.Hang => new FakeProcess(this, exited: false, exitCode: 0),
@@ -65,6 +73,15 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
     {
         File.WriteAllBytes(output, "exit code zero, but this is not a RIFF file at all"u8.ToArray());
         return new FakeProcess(null, exited: true, exitCode: 0);
+    }
+
+    // Pipes whose reads stay pending until the kill closes them, as a real process's pipes do.
+    private FakeProcess HoldingPipes()
+    {
+        HeldPipe stderr = new();
+        HeldPipe stdout = new();
+        Pipes = [stderr, stdout];
+        return new FakeProcess(this, stderr, stdout);
     }
 
     private RealProcess StartRealProcess()
@@ -91,10 +108,18 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
             HasExited = exited;
             ExitCode = exitCode;
             StandardError = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(stderr));
+            StandardOutput = new MemoryStream();
             if (exited)
             {
                 _exit.TrySetResult();
             }
+        }
+
+        public FakeProcess(FakeDecoderLauncher owner, HeldPipe stderr, HeldPipe stdout)
+        {
+            _owner = owner;
+            StandardError = stderr;
+            StandardOutput = stdout;
         }
 
         public bool HasExited { get; private set; }
@@ -103,7 +128,7 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
 
         public Stream StandardError { get; }
 
-        public Stream StandardOutput { get; } = new MemoryStream();
+        public Stream StandardOutput { get; }
 
         public Task WaitForExitAsync(CancellationToken cancellationToken) => _exit.Task.WaitAsync(cancellationToken);
 
@@ -115,6 +140,8 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
             }
             HasExited = true;
             ExitCode = -1;
+            (StandardError as HeldPipe)?.Release();
+            (StandardOutput as HeldPipe)?.Release();
             _exit.TrySetResult();
             return true;
         }
@@ -156,5 +183,68 @@ internal sealed class FakeDecoderLauncher : IDecoderLauncher
         }
 
         public void Dispose() => process.Dispose();
+    }
+
+    /// <summary>A pipe that reads nothing until it is released, and records whether it was disposed while a read was still pending.</summary>
+    internal sealed class HeldPipe : Stream
+    {
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _pending;
+
+        public bool Disposed { get; private set; }
+
+        public bool ReadPendingAtDispose { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public void Release() => _released.TrySetResult();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _pending);
+            try
+            {
+                await _released.Task;
+                return 0;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _pending);
+            }
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            ReadPendingAtDispose |= Volatile.Read(ref _pending) > 0;
+            Disposed = true;
+            base.Dispose(disposing);
+        }
     }
 }

@@ -9,6 +9,12 @@ namespace AudioLab.Server.Decoding;
 /// matched its checksum.</summary>
 public sealed class DecoderInstaller
 {
+    /// <summary>Why an installed binary that another program holds, so that it cannot be hashed, is not counted as installed now.</summary>
+    internal const string UnreadableReason =
+        "The installed audio decoder could not be read to check it, perhaps because another program holds it. Try again in a moment.";
+
+    private const string MismatchReason =
+        "The installed audio decoder does not match its pinned checksum, so it will not run. Install it again from the Media tab.";
     private const long MaxBinaryBytes = 512L * 1024 * 1024;
     private const int BufferBytes = 81920;
 
@@ -22,12 +28,8 @@ public sealed class DecoderInstaller
     private string _phase = DecoderPhases.Idle;
     private long _received;
     private string? _reason;
-    private (string Path, long Length, DateTime Written)? _statusCheck;
+    private (string Path, long Length, DateTime Written, BinaryCheck Result)? _statusCheck;
     private int _hashes;
-
-    /// <summary>How many times a binary or archive has been hashed, for the tests that check the hash is not repeated needlessly.</summary>
-    public int HashCount => Volatile.Read(ref _hashes);
-    private bool _statusVerified;
 
     /// <summary>Creates the installer for the build this platform has, or none when it has none.</summary>
     public DecoderInstaller(
@@ -43,6 +45,9 @@ public sealed class DecoderInstaller
         _build = build;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
+
+    /// <summary>How many times a binary or archive has been hashed, for the tests that check the hash is not repeated needlessly.</summary>
+    public int HashCount => Volatile.Read(ref _hashes);
 
     /// <summary>Whether a build is pinned for this platform; when it is not, no install is possible and no decode can run.</summary>
     public bool Supported => _build is not null;
@@ -67,8 +72,7 @@ public sealed class DecoderInstaller
         if (!string.Equals(HashFile(path), _build.BinarySha256, StringComparison.OrdinalIgnoreCase))
         {
             DecoderLog.Refused(_logger, "the installed binary does not match its pinned checksum");
-            throw new DecoderNotInstalledException(
-                "The installed audio decoder does not match its pinned checksum, so it will not run. Install it again from the Media tab.");
+            throw new DecoderNotInstalledException(MismatchReason);
         }
         return path;
     }
@@ -85,11 +89,14 @@ public sealed class DecoderInstaller
             received = _received;
             reason = _reason;
         }
-        bool installed = StatusSaysInstalled();
-        if (!installed && _build is not null && File.Exists(_location.Binary(_build.Package.Version, _build.BinaryName)))
+        BinaryCheck check = StatusCheck();
+        bool installed = check == BinaryCheck.Verified;
+        reason ??= check switch
         {
-            reason ??= "The installed audio decoder does not match its pinned checksum, so it will not run. Install it again from the Media tab.";
-        }
+            BinaryCheck.Mismatch => MismatchReason,
+            BinaryCheck.Unreadable => UnreadableReason,
+            _ => null,
+        };
         return new DecoderStatus(
             _build is not null,
             installed,
@@ -119,9 +126,16 @@ public sealed class DecoderInstaller
         {
             return DecoderInstallOutcome.NotConfirmed;
         }
-        if (IsInstalled())
+        // A binary that does not match is replaced by the install. One that cannot be read now is not: the download would only
+        // fail on the held file, so the user is told to try again instead.
+        BinaryCheck check = CheckBinary();
+        if (check == BinaryCheck.Verified)
         {
             return DecoderInstallOutcome.AlreadyInstalled;
+        }
+        if (check == BinaryCheck.Unreadable)
+        {
+            return DecoderInstallOutcome.Unreadable;
         }
         if (!_running.Wait(0))
         {
@@ -138,56 +152,57 @@ public sealed class DecoderInstaller
         return DecoderInstallOutcome.Started;
     }
 
-    private bool IsInstalled()
+    // A file another program holds, such as a virus scanner reading the new binary, cannot be hashed; that is a state with its
+    // reason, not a server error.
+    private BinaryCheck CheckBinary()
     {
         try
         {
-            return VerifiedBinary() is not null;
+            return VerifiedBinary() is null ? BinaryCheck.Absent : BinaryCheck.Verified;
         }
         catch (DecoderNotInstalledException)
         {
-            // A binary that does not match is replaced by the install, so it counts as not installed here.
-            return false;
+            return BinaryCheck.Mismatch;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            DecoderLog.Refused(_logger, $"the installed binary could not be read ({exception.GetType().Name})");
+            return BinaryCheck.Unreadable;
         }
     }
 
     // The status is asked on every poll of the page, so an installed binary is hashed once per file state (path, length and write
-    // time). A decode never uses this: VerifiedBinary hashes the file itself on every decode.
-    private bool StatusSaysInstalled()
+    // time). An unreadable binary is not kept, so the next poll looks again. A decode never uses this: VerifiedBinary hashes the
+    // file itself on every decode.
+    private BinaryCheck StatusCheck()
     {
         if (_build is null)
         {
-            return false;
+            return BinaryCheck.Absent;
         }
         string path = _location.Binary(_build.Package.Version, _build.BinaryName);
-        if (!File.Exists(path))
-        {
-            return false;
-        }
         FileInfo info = new(path);
+        if (!info.Exists)
+        {
+            return BinaryCheck.Absent;
+        }
         (string Path, long Length, DateTime Written) state = (path, info.Length, info.LastWriteTimeUtc);
         lock (_lock)
         {
-            if (_statusCheck is { } known && known == state)
+            if (_statusCheck is { } known && (known.Path, known.Length, known.Written) == state)
             {
-                return _statusVerified;
+                return known.Result;
             }
         }
-        bool verified;
-        try
+        BinaryCheck check = CheckBinary();
+        if (check is BinaryCheck.Verified or BinaryCheck.Mismatch)
         {
-            verified = VerifiedBinary() is not null;
+            lock (_lock)
+            {
+                _statusCheck = (state.Path, state.Length, state.Written, check);
+            }
         }
-        catch (DecoderNotInstalledException)
-        {
-            verified = false;
-        }
-        lock (_lock)
-        {
-            _statusCheck = state;
-            _statusVerified = verified;
-        }
-        return verified;
+        return check;
     }
 
     // The phase is always left as installed or failed: when the run ends any other way, the finally block fails it, so a status poll
@@ -342,5 +357,14 @@ public sealed class DecoderInstaller
         {
             DecoderLog.NotRemoved(_logger, Path.GetFileName(path), exception.GetType().Name);
         }
+    }
+
+    // What the installed binary is now: none, one that matches its pin, one that does not, or one that cannot be read to tell.
+    private enum BinaryCheck
+    {
+        Absent,
+        Verified,
+        Mismatch,
+        Unreadable,
     }
 }

@@ -133,10 +133,25 @@ public sealed class DecodedUploadService(
         }
     }
 
-    // Counted on the bytes that arrive, as the media upload counts them, so a client that announces less than it sends is still held.
+    // The spool holds a decode slot, so it runs under its own deadline: a client that sends slowly cannot keep the slot for longer.
     private async Task SpoolAsync(Stream body, string path, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _spooled);
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(options.SpoolTimeout);
+        try
+        {
+            await CopyBodyAsync(body, path, deadline.Token);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new MediaRejectedException("The file took longer to arrive than the server allows, so it was stopped.");
+        }
+    }
+
+    // Counted on the bytes that arrive, as the media upload counts them, so a client that announces less than it sends is still held.
+    private async Task CopyBodyAsync(Stream body, string path, CancellationToken cancellationToken)
+    {
         byte[] buffer = new byte[BufferBytes];
         long total = 0;
         await using FileStream file = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferBytes, FileOptions.Asynchronous);

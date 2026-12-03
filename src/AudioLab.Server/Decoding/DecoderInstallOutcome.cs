@@ -20,4 +20,7 @@ public enum DecoderInstallOutcome
 
     /// <summary>The version or checksum sent is not the pinned build's, so the user did not confirm this one.</summary>
     NotConfirmed,
+
+    /// <summary>An installed binary cannot be read to check it, as when another program holds it; nothing was downloaded.</summary>
+    Unreadable,
 }
