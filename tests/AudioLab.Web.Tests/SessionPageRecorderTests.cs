@@ -70,6 +70,22 @@ public sealed class SessionPageRecorderTests
         await opened.DisposeAsync();
     }
 
+    /// <summary>Undo waits while a grab that a pass records is held: the page sends nothing, and the grab keeps its value until it is let go (D74, D86).</summary>
+    [Fact]
+    public async Task UndoWaitsWhileAGrabIsHeld()
+    {
+        OpenedPage opened = await OpenPageAsync();
+        await StartPassAsync(opened);
+        Assert.True(opened.Recorder.Grab(_track, AutomationParameter.Volume, 0.5, GrabSource.Fader));
+
+        bool handled = await opened.Render.Dispatcher.InvokeAsync(() => Press(opened.Page, new KeyChord("z", true, false, false)));
+
+        Assert.True(handled);
+        Assert.True(opened.Recorder.Holding);
+        Assert.Empty(opened.Hub.Sent);
+        await opened.DisposeAsync();
+    }
+
     private static async Task StartPassAsync(OpenedPage opened)
     {
         await opened.Playback.PlayAsync();
@@ -136,6 +152,6 @@ public sealed class SessionPageRecorderTests
 
     private sealed class AllModesAvailable : IAutomationModeRules
     {
-        public string? UnavailableReason(AutomationMode mode) => null;
+        public string? UnavailableReason(AutomationMode mode, AutomationParameter parameter) => null;
     }
 }
