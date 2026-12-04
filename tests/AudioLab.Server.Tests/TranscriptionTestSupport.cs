@@ -55,8 +55,10 @@ internal static class TranscriptionTestSupport
         while (true)
         {
             Task<bool> turn = jobs.StepAsync(None);
+            DateTime until = DateTime.UtcNow.AddSeconds(30);
             while (!turn.IsCompleted)
             {
+                Assert.True(DateTime.UtcNow < until, "a transcription turn did not end in 30 seconds, however far the clock was moved");
                 if (time.NextTimerDelay is { } delay)
                 {
                     time.Advance(delay);

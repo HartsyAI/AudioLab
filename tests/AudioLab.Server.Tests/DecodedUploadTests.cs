@@ -148,10 +148,7 @@ public sealed class DecodedUploadTests
         content.Headers.ContentType = new MediaTypeHeaderValue(Mp3);
         using HttpRequestMessage request = DecoderTestSupport.Request(HttpMethod.Post, "/api/media?name=cut.mp3", "alice", content);
         Task<HttpResponseMessage> upload = server.Client.SendAsync(request, cancel.Token);
-        while (launcher.Starts == 0)
-        {
-            await Task.Delay(10);
-        }
+        await ExportTestSupport.WaitForAsync(() => launcher.Starts > 0);
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => upload);
 
@@ -299,10 +296,7 @@ public sealed class DecodedUploadTests
 
         Task<HttpResponseMessage> alice = DecoderTestSupport.UploadAsync(server, _compressedFile, "alice.mp3", Mp3, "alice");
         Task<HttpResponseMessage> bob = DecoderTestSupport.UploadAsync(server, _compressedFile, "bob.mp3", Mp3, "bob");
-        while (launcher.Starts < 2)
-        {
-            await Task.Delay(10);
-        }
+        await ExportTestSupport.WaitForAsync(() => launcher.Starts >= 2);
 
         Assert.NotEqual(InputOf(launcher.Calls[0]), InputOf(launcher.Calls[1]));
         Assert.NotEqual(launcher.Calls[0][^1], launcher.Calls[1][^1]);
@@ -383,10 +377,7 @@ public sealed class DecodedUploadTests
         await using RunningServer server = await StartInstalledAsync(launcher, TimeLimit("00:00:03"));
 
         Task<HttpResponseMessage> first = DecoderTestSupport.UploadAsync(server, _compressedFile, "first.mp3", Mp3);
-        while (launcher.Starts == 0)
-        {
-            await Task.Delay(10);
-        }
+        await ExportTestSupport.WaitForAsync(() => launcher.Starts > 0);
         using HttpResponseMessage second = await DecoderTestSupport.UploadAsync(server, _compressedFile, "second.mp3", Mp3);
         using HttpResponseMessage firstAnswer = await first;
 
