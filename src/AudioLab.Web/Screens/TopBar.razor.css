@@ -11,6 +11,16 @@
     box-shadow: var(--shadow-raised);
 }
 
+/* Narrower than the bar's one-row width, its groups wrap to a second row as a unit, as DESIGN.md's transport bar row says. */
+@container session (max-width: 1279px) {
+    .top-bar {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: var(--bar-height);
+        row-gap: var(--space-6);
+    }
+}
+
 .brand {
     display: flex;
     align-items: center;
