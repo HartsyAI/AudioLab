@@ -275,4 +275,34 @@ public sealed class ProjectMigrationTests
 
         Assert.Contains("chorus", exception.Message);
     }
+
+    [Fact]
+    public void TwoTracksWithTheSameSavedIdAreRefused()
+    {
+        string json = SyntheticV3().Replace("\"id\": \"track-2\"", "\"id\": \"track-1\"");
+
+        ProjectFormatException exception = Assert.Throws<ProjectFormatException>(() => Migrate(json));
+
+        Assert.Contains("share the id", exception.Message);
+    }
+
+    [Fact]
+    public void AnUnknownEditModeFallsBackToTheSnapSettingAsTheExtensionDoes()
+    {
+        ProjectDocument snapping = Migrate(SyntheticV3().Replace("\"editMode\": \"shuffle\"", "\"editMode\": \"wobble\""));
+        ProjectDocument notSnapping = Migrate(SyntheticV3().Replace("\"editMode\": \"shuffle\"", "\"editMode\": \"wobble\"").Replace("\"snapEnabled\": true", "\"snapEnabled\": false"));
+
+        Assert.Equal(EditMode.Grid, snapping.View.EditMode);
+        Assert.Equal(EditMode.Slip, notSnapping.View.EditMode);
+    }
+
+    [Fact]
+    public void AnEffectParameterTheVersion4ModelDoesNotHaveIsRefusedNotDropped()
+    {
+        string json = SyntheticV3().Replace("\"midQ\": 1,", "\"midQ\": 1, \"wobble\": 2,");
+
+        ProjectFormatException exception = Assert.Throws<ProjectFormatException>(() => Migrate(json));
+
+        Assert.Contains("wobble", exception.Message);
+    }
 }

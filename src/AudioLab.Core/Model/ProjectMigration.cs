@@ -37,6 +37,16 @@ public static class ProjectMigration
 
     private static readonly HashSet<string> _midiClip = ["id", "name", "startTime", "length", "notes", "cc", "muted", "color"];
 
+    /// <summary>The parameters each effect type of version 3 carries; any other parameter is refused, not dropped.</summary>
+    private static readonly Dictionary<string, string[]> _effectParameters = new()
+    {
+        ["eq"] = ["hpFreq", "lowGain", "lowFreq", "midGain", "midFreq", "midQ", "highGain", "highFreq", "lpFreq"],
+        ["compressor"] = ["threshold", "knee", "ratio", "attack", "release", "makeup"],
+        ["reverb"] = ["size", "decay", "predelay", "mix"],
+        ["delay"] = ["time", "feedback", "tone", "mix"],
+        ["saturation"] = ["drive", "trim", "mix"],
+    };
+
     private static readonly HashSet<string> _synth =
     [
         "type", "preset", "osc1", "osc2", "ratio2", "mix2", "detune", "cutoff", "resonance", "filterEnv", "attack", "decay",
@@ -234,10 +244,14 @@ public static class ProjectMigration
             }
 
             bool snap = Optional(root, "snapEnabled") is not { } snapValue || Flag(snapValue, "The snap setting");
-            JsonElement? editMode = Optional(root, "editMode");
-            EditMode edit = editMode is { } mode
-                ? Choice(mode, "The edit mode", ("slip", EditMode.Slip), ("grid", EditMode.Grid), ("shuffle", EditMode.Shuffle))
-                : snap ? EditMode.Grid : EditMode.Slip;
+            string? savedEdit = OptionalText(root, "editMode", "The project");
+            EditMode edit = savedEdit switch
+            {
+                "slip" => EditMode.Slip,
+                "grid" => EditMode.Grid,
+                "shuffle" => EditMode.Shuffle,
+                _ => snap ? EditMode.Grid : EditMode.Slip,
+            };
             JsonElement? rulerMode = Optional(root, "rulerMode");
             RulerMode ruler = rulerMode is { } rulerValue
                 ? Choice(rulerValue, "The ruler mode", ("time", RulerMode.Time), ("beats", RulerMode.Beats))
@@ -246,7 +260,13 @@ public static class ProjectMigration
             IReadOnlyList<JsonElement> savedTracks = Items(Member(root, "tracks", "The project"), "The tracks");
             foreach (JsonElement savedTrack in savedTracks)
             {
-                _tracks[Text(Member(savedTrack, "id", "A track"), "A track's id")] = _ids.Next<TrackId>();
+                string savedId = Text(Member(savedTrack, "id", "A track"), "A track's id");
+                if (_tracks.ContainsKey(savedId))
+                {
+                    throw Refused($"Two tracks share the id \"{savedId}\".");
+                }
+
+                _tracks[savedId] = _ids.Next<TrackId>();
             }
 
             foreach (JsonElement savedTrack in savedTracks)
@@ -353,6 +373,11 @@ public static class ProjectMigration
             {
                 JsonElement entry = saved[index];
                 string savedId = Text(Member(entry, "id", "A group"), "A group's id");
+                if (_groups.ContainsKey(savedId))
+                {
+                    throw Refused($"Two groups share the id \"{savedId}\".");
+                }
+
                 GroupId id = _ids.Next<GroupId>();
                 _groups[savedId] = id;
                 groups.Add(new TrackGroup
@@ -533,6 +558,12 @@ public static class ProjectMigration
             string type = Text(Member(saved, "type", where), "An effect's type");
             bool enabled = Flag(Member(saved, "enabled", where), "An effect's enabled");
             JsonElement parameters = Member(saved, "params", where);
+            if (!_effectParameters.TryGetValue(type, out string[]? names))
+            {
+                throw Refused($"An effect of type \"{type}\" is not one the version 4 model has.");
+            }
+
+            Known(parameters, new HashSet<string>(names), "An effect's parameters");
             EffectId id = _ids.Next<EffectId>();
             return type switch
             {
