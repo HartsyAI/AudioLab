@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AudioLab.Audio.Midi;
 using AudioLab.Core.Api;
+using AudioLab.Core.Commands;
 using AudioLab.Core.Model;
 using AudioLab.Core.Realtime;
 using AudioLab.Server.Doors;
@@ -83,6 +84,89 @@ public sealed class MidiRouteTests
     {
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+    }
+
+    [Fact]
+    public async Task RecordedNotesAndPedalBecomeOneUndoableClip()
+    {
+        await using RunningServer server = await RunningServer.StartAsync();
+        (ProjectId project, string track) = await ProjectWithInstrumentAsync(server);
+        HistoryState before = await HistoryAsync(server, _local, project);
+        await using HubClient watcher = await HubClient.ConnectAsync(server);
+        await watcher.JoinAsync(project.Value);
+        MidiTake take = new(2.75, 3.5, [new ImportedNote(64, 0.151, 0.935, 93)], [new(0, 64, 127), new(1.104, 64, 0)]);
+        string path = $"/api/projects/{project.Value}/tracks/{track}/midi/takes";
+        using HttpResponseMessage response = await server.Client.PostAsJsonAsync(path, take, ApiJsonContext.Default.MidiTake);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        MidiTakeResult result = (await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.MidiTakeResult))!;
+        ProjectChange heard = await watcher.NextChangeAsync();
+        Assert.Equal(("midi_clip_import", result.Revision), (heard.Reason, heard.Revision));
+        MidiClip clip = Assert.Single(ProjectJson.Read(heard.Document).Tracks.Single().MidiClips);
+        Assert.Equal(result.Clip, clip.Id.Value);
+        Assert.Equal((2.75, 3.5), (clip.Start, clip.Length));
+        Assert.Equal(Note(1, 64, 0.151, 0.935, 93), Assert.Single(clip.Notes));
+        Assert.Equal([new MidiControlChange(0, 64, 127), new MidiControlChange(1.104, 64, 0)], clip.ControlChanges);
+        Assert.Equal(before.UndoCount + 1, (await HistoryAsync(server, _local, project)).UndoCount);
+        CommandReply undone = await server.Services.GetRequiredService<ProjectEditService>().UndoAsync(_local, project, CancellationToken.None);
+        Assert.True(undone.Succeeded);
+        Assert.Empty((await DocumentAsync(server, _local, project)).Tracks.Single().MidiClips);
+    }
+
+    [Fact]
+    public async Task ARecordedTakeCanExceedTheHubCommandLimit()
+    {
+        await using RunningServer server = await RunningServer.StartAsync();
+        (ProjectId project, string track) = await ProjectWithInstrumentAsync(server);
+        ImportedNote[] notes = [.. Enumerable.Range(0, 125000).Select(i => new ImportedNote(60, i / 100.0, 0.05, 80))];
+        MidiTake take = new(1, 1251, notes, []);
+        string path = $"/api/projects/{project.Value}/tracks/{track}/midi/takes";
+        using HttpResponseMessage response = await server.Client.PostAsJsonAsync(path, take, ApiJsonContext.Default.MidiTake);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        ProjectDocument document = await DocumentAsync(server, _local, project);
+        MidiClip clip = Assert.Single(document.Tracks.Single().MidiClips);
+        Assert.Equal(notes.Length, clip.Notes.Count);
+        Assert.Equal(notes[^1].Start, clip.Notes[^1].Start);
+    }
+
+    [Fact]
+    public async Task EmptyMalformedOversizeAndInvalidTakesDoNotEditTheProject()
+    {
+        Dictionary<string, string?> settings = new() { ["AudioLab:Midi:MaxFileBytes"] = "1024" };
+        await using RunningServer server = await RunningServer.StartAsync(settings);
+        (ProjectId project, string track) = await ProjectWithInstrumentAsync(server);
+        string path = $"/api/projects/{project.Value}/tracks/{track}/midi/takes";
+        HistoryState before = await HistoryAsync(server, _local, project);
+        MidiTake take = new(0, 1, [new ImportedNote(60, 0, 0.125, 100)], []);
+        foreach (MidiTake invalid in new[]
+        {
+            take with { Notes = [] },
+            take with { Start = -1 },
+            take with { Notes = [take.Notes[0], new ImportedNote(128, 0, 0.5, 32)] },
+            take with { ControlChanges = [new(0.5, 64, 127), new(0.1, 64, 0)] },
+        })
+        {
+            using HttpResponseMessage refused = await server.Client.PostAsJsonAsync(path, invalid, ApiJsonContext.Default.MidiTake);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        }
+        using StringContent empty = new("{}", System.Text.Encoding.UTF8, "application/json");
+        using HttpResponseMessage malformed = await server.Client.PostAsync(path, empty);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, malformed.StatusCode);
+        MidiTake over = take with { Notes = [.. Enumerable.Repeat(take.Notes[0], 50)] };
+        using HttpResponseMessage large = await server.Client.PostAsJsonAsync(path, over, ApiJsonContext.Default.MidiTake);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, large.StatusCode);
+        Assert.Equal(before.Revision, (await HistoryAsync(server, _local, project)).Revision);
+    }
+
+    [Fact]
+    public async Task RecordedTakeCannotTargetAnotherUsersInstrument()
+    {
+        await using RunningServer server = await RunningServer.StartAsync(Swarm());
+        (ProjectId project, string track) = await ProjectWithInstrumentAsync(server, "bob");
+        MidiTake take = new(0, 1, [new ImportedNote(60, 0, 0.125, 100)], []);
+        using JsonContent body = JsonContent.Create(take, ApiJsonContext.Default.MidiTake);
+        using HttpRequestMessage request = Request(HttpMethod.Post, $"/api/projects/{project.Value}/tracks/{track}/midi/takes", "alice", body);
+        using HttpResponseMessage reply = await server.Client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.NotFound, reply.StatusCode);
     }
 
     [Fact]

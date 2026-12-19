@@ -19,6 +19,8 @@ namespace AudioLab.Core.Api;
 [JsonSerializable(typeof(DuplicateProjectRequest))]
 [JsonSerializable(typeof(ExportRequest))]
 [JsonSerializable(typeof(MidiImportResult))]
+[JsonSerializable(typeof(MidiTake))]
+[JsonSerializable(typeof(MidiTakeResult))]
 public sealed partial class ApiJsonContext : JsonSerializerContext
 {
 }

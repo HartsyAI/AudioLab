@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Text.Json;
 using AudioLab.Audio.Midi;
 using AudioLab.Core.Api;
 using AudioLab.Core.Commands;
@@ -65,7 +66,7 @@ public sealed class MidiService(
         byte[] bytes = await ReadAsync(body, cancellationToken);
         using IDisposable lease = gate.Enter(user);
         MidiImport import = await ParseAsync(bytes, cancellationToken);
-        RequireItCouldFit(import);
+        RequireItCouldFit(import.Notes.Count, import.ControlChanges.Count);
         ImportMidiClip command = new()
         {
             Project = project,
@@ -76,13 +77,7 @@ public sealed class MidiService(
             Notes = [.. import.Notes.Select(note => new ImportedNote(note.Pitch, note.Start, note.Duration, note.Velocity))],
             ControlChanges = [.. import.ControlChanges.Select(change => new ImportedControlChange(change.Time, change.Controller, change.Value))],
         };
-        ClientId client = ClientId.From("import-" + Guid.NewGuid().ToString("N"));
-        CommandReply reply = await edits.ApplyCommandAsync(user, project, client, command, "midi_clip_import", cancellationToken);
-        if (!reply.Succeeded)
-        {
-            HubCommandError error = reply.Errors[0];
-            throw new MidiRefusedException(error.Code, error.Message);
-        }
+        CommandReply reply = await ApplyAsync(user, project, command, cancellationToken);
         return new MidiImportResult(
             reply.Created[0],
             reply.Revision,
@@ -93,6 +88,54 @@ public sealed class MidiService(
             import.TempoChanges.Count,
             import.IgnoredNoteOffs,
             import.UnclosedNotes);
+    }
+
+    /// <summary>Accepts a bounded recorded take through the same admission and history path as file import.</summary>
+    public async Task<MidiTakeResult> TakeAsync(
+        UserId user, ProjectId project, TrackId track, Stream body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        await RequireInstrumentTrackAsync(user, project, track, cancellationToken);
+        byte[] bytes = await ReadAsync(body, cancellationToken);
+        using IDisposable lease = gate.Enter(user);
+        cancellationToken.ThrowIfCancellationRequested();
+        MidiTake? take;
+        try
+        {
+            take = JsonSerializer.Deserialize(bytes, ApiJsonContext.Default.MidiTake);
+        }
+        catch (JsonException)
+        {
+            throw new MidiRefusedException(CommandErrorCode.Invalid, "The MIDI take could not be read.");
+        }
+        if (take is null || take.Notes.Count == 0)
+        {
+            throw new MidiRefusedException(CommandErrorCode.Invalid, "A take needs at least one note.");
+        }
+        RequireItCouldFit(take.Notes.Count, take.ControlChanges.Count);
+        ImportMidiClip command = new()
+        {
+            Project = project,
+            Track = track,
+            Start = take.Start,
+            Length = take.Length,
+            Notes = take.Notes,
+            ControlChanges = take.ControlChanges,
+        };
+        CommandReply reply = await ApplyAsync(user, project, command, cancellationToken);
+        return new MidiTakeResult(reply.Created[0], reply.Revision);
+    }
+
+    private async Task<CommandReply> ApplyAsync(UserId user, ProjectId project, ImportMidiClip command, CancellationToken cancellationToken)
+    {
+        ClientId client = ClientId.From("import-" + Guid.NewGuid().ToString("N"));
+        CommandReply reply = await edits.ApplyCommandAsync(user, project, client, command, "midi_clip_import", cancellationToken);
+        if (!reply.Succeeded)
+        {
+            HubCommandError error = reply.Errors[0];
+            throw new MidiRefusedException(error.Code, error.Message);
+        }
+        return reply;
     }
 
     private async Task RequireInstrumentTrackAsync(UserId user, ProjectId project, TrackId track, CancellationToken cancellationToken)
@@ -106,14 +149,14 @@ public sealed class MidiService(
         }
     }
 
-    private void RequireItCouldFit(MidiImport import)
+    private void RequireItCouldFit(int notes, int controls)
     {
-        long least = (import.Notes.Count * (long)LeastJsonBytesPerNote) + (import.ControlChanges.Count * (long)LeastJsonBytesPerControl);
+        long least = (notes * (long)LeastJsonBytesPerNote) + (controls * (long)LeastJsonBytesPerControl);
         if (least > storeOptions.MaxFileBytes)
         {
             throw new MidiRefusedException(
                 CommandErrorCode.Limit,
-                $"The file holds {import.Notes.Count} notes, which would take at least {least} bytes of the project, "
+                $"The file holds {notes} notes, which would take at least {least} bytes of the project, "
                 + $"more than the {storeOptions.MaxFileBytes} it may be.");
         }
     }
