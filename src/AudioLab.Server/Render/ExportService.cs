@@ -38,7 +38,13 @@ public sealed class ExportService(
         ProjectId project,
         ExportKind kind,
         ExportRequest? body,
-        CancellationToken requestAborted) => PrepareCoreAsync(user, project, kind, body ?? new ExportRequest(), null, requestAborted);
+        CancellationToken requestAborted) => PrepareCoreAsync(user, project, kind, body ?? new ExportRequest(), requestAborted);
+
+    internal Task<PreparedExport> PrepareInstrumentAsync(UserId user, ProjectId project, TrackId track, CancellationToken cancellationToken)
+    {
+        ExportRequest request = new(Format: ExportFormat.Float32, Dither: ExportDither.None, Tail: true);
+        return PrepareCoreAsync(user, project, ExportKind.Mix, request, cancellationToken, instrument: track);
+    }
 
     internal Task<PreparedExport> PrepareBeatAsync(UserId user, ProjectId project, double start, int repeats, CancellationToken cancellationToken)
     {
@@ -47,7 +53,7 @@ public sealed class ExportService(
             Bad("Choose a valid placement time and 1, 2, 4 or 8 repeats.");
         }
         ExportRequest request = new(Format: ExportFormat.Float32, Dither: ExportDither.None, Tail: false);
-        return PrepareCoreAsync(user, project, ExportKind.Mix, request, (start, repeats), cancellationToken);
+        return PrepareCoreAsync(user, project, ExportKind.Mix, request, cancellationToken, pattern: (start, repeats));
     }
 
     private async Task<PreparedExport> PrepareCoreAsync(
@@ -55,8 +61,9 @@ public sealed class ExportService(
         ProjectId project,
         ExportKind kind,
         ExportRequest request,
-        (double Start, int Repeats)? pattern,
-        CancellationToken requestAborted)
+        CancellationToken requestAborted,
+        (double Start, int Repeats)? pattern = null,
+        TrackId? instrument = null)
     {
         CheckShape(request, kind);
         IDisposable lease = Enter(user);
@@ -79,11 +86,28 @@ public sealed class ExportService(
                 request = request with { End = render.EndSeconds };
                 sources = render.Sources;
             }
+            else if (instrument is { } id)
+            {
+                Track track = document.Tracks.FirstOrDefault(candidate => candidate.Id == id)
+                    ?? throw new ExportRefusedException(ExportRefusal.BadOptions, "The instrument track no longer exists.");
+                if (InstrumentRules.BounceBlock(track, document.Groups) is { } reason)
+                {
+                    throw new ExportRefusedException(ExportRefusal.Empty, reason);
+                }
+                document = document with { Name = $"{track.Name} (audio)" };
+                request = request with { End = track.MidiClips.Where(clip => !clip.Muted).Max(ClipRules.EndOf) };
+            }
             CheckTracks(document, request);
             CheckLength(document, kind, request);
             await RequireMediaAsync(document, linked.Token);
             RenderMedia renderMedia = await media.OpenAsync(user, request.SampleRate, linked.Token);
-            PreparedExport export = await MeasureAsync(document, kind, request, renderMedia, new Hold(lease, limit, linked, requestAborted), sources);
+            Hold hold = new(lease, limit, linked, requestAborted);
+            OfflineOptions offline = OfflineOf(request, renderMedia, linked.Token) with { StemOf = instrument };
+            if (sources is not null)
+            {
+                offline = offline with { Sources = sources };
+            }
+            PreparedExport export = await MeasureAsync(document, kind, request, renderMedia, hold, offline);
             prepared = true;
             return export;
         }
@@ -108,14 +132,9 @@ public sealed class ExportService(
         ExportRequest request,
         RenderMedia renderMedia,
         Hold hold,
-        ITrackSourceFactory? sources)
+        OfflineOptions offline)
     {
         WavOptions wav = new() { Format = FormatOf(request.Format), Dither = DitherOf(request.Dither), Seed = request.Seed };
-        OfflineOptions offline = OfflineOf(request, renderMedia, hold.Linked.Token);
-        if (sources is not null)
-        {
-            offline = offline with { Sources = sources };
-        }
         IReadOnlyList<TrackId>? tracks = request.Tracks;
         ExportSize size;
         try

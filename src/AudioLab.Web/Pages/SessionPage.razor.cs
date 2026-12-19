@@ -49,7 +49,7 @@ public sealed partial class SessionPage
     private string? _renameError;
 
     private bool _busy;
-    private bool _renderingBeat;
+    private bool _renderingTrack;
 
     private bool _adding;
 
@@ -372,6 +372,7 @@ public sealed partial class SessionPage
                 Lyrics = LyricsActions.For(_lyrics!, ShowAsync),
                 Beats = BeatActions.For(_beats!, ShowAsync),
                 RenderBeat = RenderBeatAsync,
+                Bounce = track => RenderTrackAsync(track, 1),
                 Instruments = InstrumentActions.For(_instruments!, ShowAsync),
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
                 Timeline = TimelineActions.For(_editor!, ShowAsync),
@@ -405,29 +406,40 @@ public sealed partial class SessionPage
             };
     }
 
-    private async Task RenderBeatAsync(int repeats)
+    private Task RenderBeatAsync(int repeats) => RenderTrackAsync(null, repeats);
+
+    private async Task RenderTrackAsync(TrackId? instrument, int repeats)
     {
-        if (_renderingBeat || _live?.Document is not { } project || _editor is not { } editor)
+        if (_renderingTrack)
+        {
+            Toasts.Show(ToastKind.Info, "Wait for the current render to finish.");
+            return;
+        }
+        if (_live?.Document is not { } project || _editor is not { } editor)
         {
             return;
         }
-        _renderingBeat = true;
+        _renderingTrack = true;
         CancellationToken token = _page.Token;
-        double start = new GridSnap(project).Place(Playback.Position);
+        double start = instrument is null ? new GridSnap(project).Place(Playback.Position) : 0;
         try
         {
-            MediaSummary file = await ClipMedia.RenderBeatAsync(project.Id, start, repeats, token);
+            MediaSummary file = instrument is { } track
+                ? await ClipMedia.BounceAsync(project.Id, track, token)
+                : await ClipMedia.RenderBeatAsync(project.Id, start, repeats, token);
             if (token.IsCancellationRequested || _editor != editor)
             {
                 return;
             }
-            EditResult placed = await ShowAsync(editor.AddAudioTrackAsync(file, start));
+            EditResult placed = await ShowAsync(editor.AddAudioTrackAsync(file, start, instrument));
             if (!token.IsCancellationRequested && _editor == editor)
             {
                 if (placed.Succeeded && placed.Created.Count == 2)
                 {
                     Selection.SelectClip(TrackId.From(placed.Created[0]), ClipId.From(placed.Created[1]));
-                    Toasts.Show(ToastKind.Success, "Rendered the pattern to a new track.");
+                    Toasts.Show(ToastKind.Success, instrument is null
+                        ? "Rendered the pattern to a new track."
+                        : "Bounced to a new track. The original instrument is still active.");
                 }
                 else
                 {
@@ -448,7 +460,7 @@ public sealed partial class SessionPage
         }
         finally
         {
-            _renderingBeat = false;
+            _renderingTrack = false;
         }
     }
 
