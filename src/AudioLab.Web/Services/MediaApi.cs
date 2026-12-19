@@ -33,6 +33,27 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
     /// <summary>The most bytes a file may have to be sent; a larger one is refused unread, since the browser holds all of it first.</summary>
     public long MaxUploadBytes { get; set; } = DefaultMaxUploadBytes;
 
+    private const string SpeechEndpoint = "api/generation/speech";
+
+    /// <summary>Discovers local speech voices without fetching any model files.</summary>
+    public Task<SpeechInventory> SpeechVoicesAsync(CancellationToken cancellationToken = default) =>
+        RunAsync(async () =>
+        {
+            using HttpResponseMessage response = await http.GetAsync(SpeechEndpoint, cancellationToken);
+            await ApiAnswers.EnsureAsync(response, cancellationToken);
+            return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.SpeechInventory, cancellationToken);
+        }, cancellationToken);
+
+    /// <summary>Waits for the server to synthesize the passage and store it in Media.</summary>
+    public Task<MediaSummary> GenerateSpeechAsync(GenerateSpeech request, CancellationToken cancellationToken) =>
+        RunAsync(async () =>
+        {
+            using HttpResponseMessage response = await uploads.PostAsJsonAsync(
+                SpeechEndpoint, request, MediaJsonContext.Default.GenerateSpeech, cancellationToken);
+            await ApiAnswers.EnsureAsync(response, cancellationToken);
+            return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.MediaSummary, cancellationToken);
+        }, cancellationToken);
+
     /// <summary>Requests only the audible piece of a clip and waits for the selected outputs in Media.</summary>
     public Task<StemFiles> SeparateAsync(AudioClip clip, string model, IReadOnlyList<string> outputs, CancellationToken cancellationToken)
     {

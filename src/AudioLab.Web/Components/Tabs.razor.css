@@ -1,6 +1,7 @@
 .tabs-root {
     display: flex;
     flex: 1;
+    min-width: 0;
     flex-direction: column;
     min-height: 0;
 }
@@ -17,12 +18,16 @@
     display: flex;
     flex: none;
     gap: var(--space-2);
+    overflow-x: auto;
+    scrollbar-width: thin;
     height: var(--tab-height);
     padding: 0 var(--space-8);
     border-bottom: 1px solid var(--line);
 }
 
 .tabs-root ::deep .tab {
+    flex: none;
+    white-space: nowrap;
     padding: 0 var(--space-12);
     border: 0;
     background: transparent;

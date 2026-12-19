@@ -1,0 +1,38 @@
+.generate {
+    display: flex;
+    flex: 0 0 19.75rem;
+    min-width: 0;
+    max-width: 40%;
+    flex-direction: column;
+    gap: var(--space-10);
+    overflow: auto;
+    padding: var(--space-12) var(--space-14) var(--space-14);
+    border-left: 1px solid var(--line);
+    color: var(--text-soft);
+    font-size: var(--font-size-body);
+    overflow-wrap: anywhere;
+}
+
+.heading,
+.settings {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+    flex-wrap: wrap;
+}
+
+.heading strong {
+    color: var(--text);
+    font-size: var(--font-size-title);
+    font-weight: var(--font-weight-strong);
+}
+
+.voices {
+    display: flex;
+    gap: var(--space-6);
+    flex-wrap: wrap;
+    overflow-y: auto;
+    max-height: 7rem;
+    padding: var(--space-2);
+}
