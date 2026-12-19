@@ -1,0 +1,26 @@
+@using AudioLab.Core.Rules
+<div class="edges" style="@Box" aria-hidden="true" data-dragging="@(_drag is null ? null : "true")">
+    @if (Shown.FadeIn > 0)
+    {
+        <div class="shade fade-in" style="width: @InWidth"></div>
+    }
+    @if (Shown.FadeOut > 0)
+    {
+        <div class="shade fade-out" style="width: @OutWidth"></div>
+    }
+    @if (Actions is not null && (Width >= 2 * Grip || _drag is not null))
+    {
+        <span class="grip fade left" style="left: @InGrip" title="Drag to change fade in"
+              @onpointerdown="press => Begin(ClipEdge.Start, true, press)" @onpointerdown:preventDefault
+              @onclick:stopPropagation @ondblclick:stopPropagation></span>
+        <span class="grip fade right" style="right: @OutGrip" title="Drag to change fade out"
+              @onpointerdown="press => Begin(ClipEdge.End, true, press)" @onpointerdown:preventDefault
+              @onclick:stopPropagation @ondblclick:stopPropagation></span>
+        <span class="grip trim left" title="Drag to trim start"
+              @onpointerdown="press => Begin(ClipEdge.Start, false, press)" @onpointerdown:preventDefault
+              @onclick:stopPropagation @ondblclick:stopPropagation></span>
+        <span class="grip trim right" title="Drag to trim end"
+              @onpointerdown="press => Begin(ClipEdge.End, false, press)" @onpointerdown:preventDefault
+              @onclick:stopPropagation @ondblclick:stopPropagation></span>
+    }
+</div>

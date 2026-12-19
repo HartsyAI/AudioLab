@@ -15,6 +15,11 @@
                       Width="@AudioWidth(clip)" Selected="@(clip.Id == SelectedClip)" Dimmed="@(clip.Muted || track.Muted)"
                       TabStop="@(clip.Id == TabStop)" PixelsPerSecond="Geometry.PixelsPerSecond"
                       OnSelect="OnSelectClip" OnKey="OnClipKey" OnPointerDown="OnClipPointerDown" />
+                @if (clip.Id == SelectedClip || clip.FadeIn > 0 || clip.FadeOut > 0)
+                {
+                    <ClipEdges @key="clip.Id.Value" Audio="clip" Geometry="Geometry" Document="Document"
+                               Actions="@(CanEdit && clip.Id == SelectedClip ? ClipActions : null)" />
+                }
             }
             @foreach (MidiClip clip in track.MidiClips)
             {
