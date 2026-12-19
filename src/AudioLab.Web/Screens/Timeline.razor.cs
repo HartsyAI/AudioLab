@@ -193,6 +193,7 @@ public sealed partial class Timeline : IDisposable
             _guarded = true;
             Guard.PreventNavigationKeys(ElementId, "button");
             Guard.PreventNavigationKeys(ElementId, "application");
+            Guard.PreventNavigationKeys(ElementId, "slider");
         }
     }
 
