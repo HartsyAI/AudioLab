@@ -1,0 +1,55 @@
+using AudioLab.Core.Model;
+using AudioLab.Web.Session;
+
+namespace AudioLab.Web.Tests;
+
+/// <summary>How the lyric strip follows the arrangement's audible takes and the transport.</summary>
+public sealed class LyricTimelineTests
+{
+    private static AudioClip Vocal(string id, double start, params LyricWord[] words) => Song.Audio(id, start, 8) with
+    {
+        Meta = new ClipMeta { Lyrics = new ClipLyrics { Text = "voice", Words = new ValueList<LyricWord>(words) } },
+    };
+
+    private static LyricTimeline Build(params AudioClip[] clips) => new(Song.Empty() with { Tracks = [Song.NewTrack("voice", 64, clips)] });
+
+    /// <summary>The word midpoint chooses a take, and muting the covering clip reveals the original words.</summary>
+    [Fact]
+    public void CoveredWordsFollowTheMixersLayerRule()
+    {
+        AudioClip voice = Vocal("voice", 1, new("early", 0, 1), new("hidden", 1, 2), new("late", 2, 3));
+        AudioClip cover = Song.Audio("cover", 2, 1);
+        Assert.Equal("early late", Build(voice, cover).At(1).Current?.Preview);
+        Assert.Equal("early hidden late", Build(voice, cover with { Muted = true }).At(1).Current?.Preview);
+        Assert.False(Build(voice with { Muted = true }).HasLines);
+        Assert.False(Build(voice, Song.Audio("whole", 1, 8)).HasLines);
+    }
+
+    /// <summary>Line numbers belong to individual clips. A long gap shows the next line without extending the last word.</summary>
+    [Fact]
+    public void LinesHaveSeparateIdentityAndTheHoldExpiresBetweenThem()
+    {
+        AudioClip first = Vocal("a", 1, new LyricWord("start", 0, 1, 0));
+        AudioClip second = Vocal("b", 10, new LyricWord("end", 1, 2, 0));
+        LyricTimeline timeline = Build(second, first);
+        Assert.Null(timeline.At(0).Current);
+        Assert.Equal("start", timeline.At(0).Next?.Preview);
+        Assert.Equal("start", timeline.At(3.5).Current?.Preview);
+        Assert.Null(timeline.At(3.51).Current);
+        Assert.Equal("end", timeline.At(3.51).Next?.Preview);
+        Assert.Equal("end", timeline.At(11).Current?.Preview);
+        Assert.Null(timeline.At(11).Next);
+        Assert.Null(timeline.At(14).Current);
+    }
+
+    /// <summary>The strip and file export share the same rule for the edges of a trimmed clip and for uncertain words.</summary>
+    [Fact]
+    public void WordSeekPositionsUseProjectSeconds()
+    {
+        AudioClip voice = Vocal("a", 15, new("left", 1, 3, 0), new("guess", 3, 4, 0, true), new("right", 4, 6, 1));
+        LyricTimeline timeline = Build(voice with { Offset = 2, TrimEnd = 3 });
+        (LyricTimeline.Line? current, LyricTimeline.Line? next) = timeline.At(15);
+        Assert.Equal(new LyricWord("left", 15, 16, 0), Assert.Single(current!.Words));
+        Assert.Equal(new LyricWord("right", 17, 18, 1), Assert.Single(next!.Words));
+    }
+}

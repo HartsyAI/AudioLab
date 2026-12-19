@@ -14,6 +14,9 @@ public sealed partial class SessionScreen : IDisposable
 
     private bool _rangeTool;
     private bool _overview;
+    private bool _showLyrics = true;
+    private ProjectDocument? _lyricSource;
+    private LyricTimeline? _lyrics;
     private ArrangementRange? _interval;
 
     private void SetTool(bool range)
@@ -65,8 +68,14 @@ public sealed partial class SessionScreen : IDisposable
         if (_project != Document.Id)
         {
             _project = Document.Id;
+            _showLyrics = true;
             SetTool(false);
             Zoom.Reset(SessionExtent.LengthSeconds(Document));
+        }
+        if (!ReferenceEquals(_lyricSource, Document))
+        {
+            _lyricSource = Document;
+            _lyrics = new LyricTimeline(Document);
         }
         if (_interval?.FirstRow(Document) is null)
         {

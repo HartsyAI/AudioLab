@@ -18,6 +18,10 @@
             }
         </div>
     }
+    @if (LyricsVisible is { } shown)
+    {
+        <Button Name="Lyric strip" aria-pressed="@(shown ? "true" : "false")" OnClick="ToggleLyrics">Lyrics</Button>
+    }
     <span class="spacer"></span>
     @if (ShowHelp.HasDelegate)
     {

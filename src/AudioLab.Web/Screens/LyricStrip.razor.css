@@ -1,0 +1,47 @@
+.lyric-strip,
+.lyric-line,
+.lyric-next {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+}
+
+.lyric-strip {
+    flex: none;
+    min-height: var(--control-lg);
+    padding: 0 var(--space-12);
+    overflow-x: auto;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-lane);
+    color: var(--text-dim);
+    font-size: var(--font-size-label);
+    white-space: nowrap;
+}
+
+.lyric-line {
+    margin-inline: auto;
+}
+
+.lyric-next {
+    margin-left: auto;
+}
+
+.lyric-word,
+.lyric-preview {
+    position: relative;
+    max-width: 15ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lyric-preview {
+    max-width: 32ch;
+}
+
+.sung {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    background: currentColor;
+}

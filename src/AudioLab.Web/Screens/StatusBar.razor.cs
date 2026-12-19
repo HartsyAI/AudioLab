@@ -44,6 +44,14 @@ public sealed partial class StatusBar
     [Parameter]
     public EventCallback ToggleOverview { get; set; }
 
+    /// <summary>Whether to show the timed lyrics, or null when there are none.</summary>
+    [Parameter]
+    public bool? LyricsVisible { get; set; }
+
+    /// <summary>Changes the viewer's lyric strip visibility.</summary>
+    [Parameter]
+    public EventCallback ToggleLyrics { get; set; }
+
     private string Counts
     {
         get

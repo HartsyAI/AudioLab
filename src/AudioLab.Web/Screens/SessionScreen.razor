@@ -5,10 +5,15 @@
         <RangeBar @key="Document.Id" Document="Document" Actions="Actions" Selected="Selection.Track" Interval="_interval"
                   IntervalChanged="SetInterval" Done="() => SetTool(false)" />
     }
+    @if (_showLyrics && _lyrics is { HasLines: true } lyrics)
+    {
+        <LyricStrip Timeline="lyrics" />
+    }
     <Timeline @ref="_timeline" Document="Document" Actions="Actions" RangeTool="_rangeTool" Interval="_interval" IntervalChanged="SetInterval"
               Overview="_overview" />
     <BottomPanel Document="Document" Selected="Selection.Track" Actions="Actions" />
     <StatusBar Document="Document" Revision="Revision" Dot="Dot" State="@State" Retry="Actions.Reconnect"
+               LyricsVisible="@(_lyrics is { HasLines: true } ? _showLyrics : null)" ToggleLyrics="() => _showLyrics = !_showLyrics"
                ShowHelp="ShowHelp" ChangeZoom="ChangeZoom" Overview="_overview" ToggleOverview="() => _overview = !_overview" />
     <MediaDragLayer />
 </div>
