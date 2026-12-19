@@ -43,6 +43,19 @@
             @for (int index = 0; index < Document.Tracks.Count; index++)
             {
                 Track track = Document.Tracks[index];
+                @if (Layout.Headers[index] is { } group)
+                {
+                    <div class="group-head" role="listitem" @key="group.Id"
+                         style="height: @Css.Px(TrackLayout.GroupHeight); border-color: @Colors.Token(group.Color)">
+                        <Toggle Label="Fold" Name="@($"Fold arrangement group {group.Name}")" On="group.Collapsed" Tone="ToggleTone.Accent"
+                                Disabled="!Actions.CanEdit" Reason="@Actions.Reason" OnClick="() => Actions.Groups.SetCollapsed(group.Id, !group.Collapsed)" />
+                        <span title="@group.Name">@group.Name</span>
+                    </div>
+                }
+                @if (Layout.Heights[index] == 0)
+                {
+                    continue;
+                }
                 <TrackHeader @key="track.Id" Track="track" Index="index" Height="Layout.ClipHeights[index]" Selected="@(track.Id == Selection.Track)"
                              ColorToken="@Colors.Token(track.Color)" OnSelect="SelectTrack" Editable="Actions.CanEdit" Reason="@Actions.Reason"
                              OnMute="Actions.ToggleMute" OnAppearance="OpenAppearance" OnMove="StartMove"

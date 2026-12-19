@@ -1,3 +1,9 @@
+.group-band {
+    position: absolute;
+    inset-inline: 0;
+    background: color-mix(in srgb, var(--band) 12%, var(--surface-lane));
+}
+
 .surface {
     position: relative;
     flex: 1;

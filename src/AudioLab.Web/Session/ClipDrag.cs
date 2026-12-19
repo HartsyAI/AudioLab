@@ -19,6 +19,8 @@ public sealed class ClipDrag
 
     private readonly TrackLayout _layout;
 
+    private bool _overGroup;
+
     private readonly GridSnap _grid;
 
     private readonly double _grabX;
@@ -113,6 +115,13 @@ public sealed class ClipDrag
     /// <summary>The top edge of the place it would land.</summary>
     public double LandingTop => _layout.Tops[TargetRow] + LaneInset;
 
+    // Ignore unrelated edits, but never hit-test against stale rows after a remote fold, resize or reorder.
+    internal bool MatchesRows(ProjectDocument document, TrackLayout layout) =>
+        _layout.Tops.SequenceEqual(layout.Tops) && _layout.Heights.SequenceEqual(layout.Heights)
+        && _layout.ClipHeights.SequenceEqual(layout.ClipHeights)
+        && _tracks.SequenceEqual(document.Tracks.Select(track => track.Id))
+        && _kinds.SequenceEqual(document.Tracks.Select(track => track.Kind));
+
     /// <summary>Moves the pointer to a point in lane pixels.</summary>
     public void Move(double laneX, double laneY)
     {
@@ -124,8 +133,9 @@ public sealed class ClipDrag
         Left = Math.Max(0, laneX - _grabX);
         Top = Math.Clamp(laneY - _grabY, 0, Math.Max(0, _layout.Total - Height));
         TargetStart = _grid.Place(_geometry.Seconds(Left - 1));
-        int hovered = RowAt(laneY);
-        if (KindFits(_kinds[hovered]))
+        int hovered = _layout.RowAt(laneY);
+        _overGroup = hovered < 0;
+        if (!_overGroup && KindFits(_kinds[hovered]))
         {
             TargetRow = hovered;
         }
@@ -145,7 +155,7 @@ public sealed class ClipDrag
     /// <summary>Releases the clip: the move to send, or null when it is a click or ended where it began.</summary>
     public ClipMove? Commit()
     {
-        if (!Active)
+        if (!Active || _overGroup)
         {
             return null;
         }
@@ -159,16 +169,4 @@ public sealed class ClipDrag
 
     // An audio clip goes on an audio track and a MIDI clip on an instrument track (D22).
     private bool KindFits(TrackKind kind) => kind == (_midi ? TrackKind.Instrument : TrackKind.Audio);
-
-    private int RowAt(double laneY)
-    {
-        for (int row = 0; row < _layout.Tops.Count; row++)
-        {
-            if (laneY < _layout.Tops[row] + _layout.Heights[row])
-            {
-                return row;
-            }
-        }
-        return _layout.Tops.Count - 1;
-    }
 }
