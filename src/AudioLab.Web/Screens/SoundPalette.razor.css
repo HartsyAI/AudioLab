@@ -1,0 +1,32 @@
+.palette-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.palette-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    overflow-y: auto;
+    max-height: 14rem;
+}
+
+.palette-item {
+    display: grid;
+    gap: var(--space-6);
+    padding: var(--space-8);
+    background: var(--surface-well);
+    border-radius: var(--radius-md);
+    color: var(--text-soft);
+    font-size: var(--font-size-body);
+}
+
+.palette-item strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

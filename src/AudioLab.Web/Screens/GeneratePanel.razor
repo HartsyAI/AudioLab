@@ -5,6 +5,7 @@
     </div>
     <div class="settings">
         <span>@(Speech ? "Kokoro · English" : "Stable Audio Open Small")</span>
+        <SoundPalette Document="Document" Actions="Actions" Reason="@_status" />
         @if (!_busy)
         {
             <Button Name="Refresh generation models" OnClick="RefreshAsync">Refresh</Button>

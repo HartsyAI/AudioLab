@@ -1,0 +1,49 @@
+<Button Name="Sound palette" OnClick="OpenAsync" Disabled="@((Reason ?? _status) is not null)"
+        DisabledReason="@(Reason ?? _status)">Palette</Button>
+<Dialog Title="Sound palette" Open="_open" OpenChanged="SetOpen" ConfirmText="Close" OnConfirm="Close" ShowCancel="false"
+        Description="Stable Audio Open Small saves each result in Media. This session shows the latest 12 here." Error="@_error">
+    <div class="palette-row">
+        <Segmented Label="Palette type" Words="true" Items="_kinds" @bind-Value="_kind" />
+        <Segmented Label="Number of sounds" Words="true" Items="_counts" @bind-Value="_count" />
+    </div>
+    <Field Label="Describe a sound" Value="@_prompt" ValueChanged="SetPrompt" Multiline="true" MaxLength="GenerateSound.MaxPrompt" />
+    <div class="palette-row">
+        <Field Label="@DurationLabel" @bind-Value="_seconds" MaxLength="6" />
+        @if (_job is not null)
+        {
+            <Button OnClick="CancelAsync">Cancel generation</Button>
+        }
+        else
+        {
+            <Button OnClick="StartAsync" Disabled="@(Block is not null)" DisabledReason="@Block">Generate sounds</Button>
+        }
+    </div>
+    @if (_status is not null || Hint is not null)
+    {
+        <span role="status">@(_status ?? Hint)</span>
+    }
+    @if (_previewing)
+    {
+        <Button OnClick="StopPreview">Stop preview</Button>
+    }
+    <div class="palette-list" role="list" aria-label="Recent sounds">
+        @foreach (PaletteSound sound in _results)
+        {
+            string? missing = Missing(sound);
+            <div class="palette-item" role="listitem" @key="sound.File.Id">
+                <strong title="@sound.Request.Prompt">@sound.Request.Prompt</strong>
+                <span>@($"{sound.File.Duration:0.###} s · Seed {sound.Request.Seed}")</span>
+                <div class="palette-row">
+                    <Button OnClick="() => PreviewAsync(sound)" Disabled="@((missing ?? PreviewBlock) is not null)"
+                            DisabledReason="@(missing ?? PreviewBlock)">Preview</Button>
+                    <Button OnClick="() => PlaceAsync(sound, false)" Disabled="@((missing ?? EditBlock) is not null)"
+                            DisabledReason="@(missing ?? EditBlock)">New track</Button>
+                    <Button OnClick="() => PlaceAsync(sound, true)" Disabled="@((missing ?? PadBlock) is not null)"
+                            DisabledReason="@(missing ?? PadBlock)">New pad</Button>
+                    <Button OnClick="() => RunAsync(sound.Variation(), 1)" Disabled="@(JobBlock is not null)"
+                            DisabledReason="@JobBlock">Variation</Button>
+                </div>
+            </div>
+        }
+    </div>
+</Dialog>
