@@ -367,6 +367,56 @@ public sealed class ArrangementMenuTests
         Assert.Empty(opened.Hub.Sent);
     }
 
+    /// <summary>Building sections must wait for confirmation, then replace the former list in one step.</summary>
+    [Fact]
+    public async Task SectionsFromMarkersWaitsForConfirmationAndReplacesTheFormerSection()
+    {
+        ProjectDocument song = Song.Empty();
+        song = Apply(song, new AddSection { Project = song.Id, Name = "Old", Start = 0 });
+        song = Apply(song, new AddMarker { Project = song.Id, Name = "Verse", Time = 2 });
+        await using Opened opened = await OpenAsync(song);
+        await opened.RunAsync("section.build");
+        Assert.Empty(opened.Hub.Sent);
+        await opened.Render.RunAsync(opened.Menu.ApplySectionAsync);
+        opened.SentOnce<SectionsFromMarkers>("section_from_markers");
+        Section section = Assert.Single(opened.Live.Document!.Sections);
+        Assert.Equal(2, section.Start);
+        Assert.Equal("Verse", section.Name);
+        Assert.NotEqual(song.Sections[0].Id, section.Id);
+    }
+
+    /// <summary>The bulk name command touches only clips that begin within a section.</summary>
+    [Fact]
+    public async Task NamingClipsAfterSectionsIsOneConfirmedCommand()
+    {
+        AudioClip before = Song.Audio("a1", 0, 2);
+        AudioClip inside = Song.Audio("a2", 3, 2);
+        ProjectDocument song = Song.Empty().With(Song.NewTrack("t1", 64, before, inside));
+        song = Apply(song, new AddSection { Project = song.Id, Name = "Intro", Start = 2 });
+        await using Opened opened = await OpenAsync(song);
+        await opened.RunAsync("section.nameClips");
+        Assert.Empty(opened.Hub.Sent);
+        await opened.Render.RunAsync(opened.Menu.ApplySectionAsync);
+        Assert.Null(opened.SentOnce<NameClipsAfterSections>("section_name_clips").Section);
+        Track track = opened.Live.Document!.Tracks[0];
+        Assert.Equal(before, track.Clips[0]);
+        Assert.Contains("Intro", track.Clips[1].Name, StringComparison.Ordinal);
+    }
+
+    /// <summary>Missing markers or sections leave no bulk edit to confirm.</summary>
+    [Fact]
+    public async Task EmptyProjectsCannotTriggerSectionTools()
+    {
+        await using Opened opened = await OpenAsync(Song.Empty());
+        foreach (string id in new[] { "section.edit", "section.nameClips", "section.build" })
+        {
+            Assert.True(opened.Item(id).Disabled);
+            await opened.RunAsync(id);
+            await opened.Render.RunAsync(opened.Menu.ApplySectionAsync);
+        }
+        Assert.Empty(opened.Hub.Sent);
+    }
+
     // Two tracks, the first in a group named Drums.
     private static ProjectDocument Grouped()
     {
