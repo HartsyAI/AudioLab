@@ -63,7 +63,7 @@ if (typeof AudioWorkletProcessor === 'function') {
     const { dotnet } = await import(new URL('worker/_framework/dotnet.js', self.location).href);
     const runtime = await dotnet.create();
     const ex = (await runtime.getAssemblyExports('AudioLab.Audio.Worker.dll')).AudioLab.Web.Interop.Worker.WorkerExports;
-    const calls = ['Start', 'SetDocument', 'Play', 'Pause', 'Stop', 'Seek', 'SetLoop', 'AuditionBeat', 'StopBeat'];
+    const calls = ['Start', 'SetDocument', 'Play', 'Pause', 'Stop', 'Seek', 'SetLoop', 'AuditionBeat', 'StopBeat', 'NoteOn', 'NoteOff'];
     let port = null;
     // The runtime hangs if onmessage is set before create() has finished, so it is set last.
     self.onmessage = async ({ data: m }) => {

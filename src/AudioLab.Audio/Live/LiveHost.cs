@@ -45,6 +45,7 @@ public sealed class LiveHost
     private readonly bool _compiledAhead;
     private readonly MediaCache _cache;
     private readonly BeatMonitor _beats;
+    private readonly NoteMonitor _notes;
     private CancellationTokenSource? _loadCancellation;
     private CancellationTokenSource? _buildCancellation;
     private ProjectDocument? _buildingKey;
@@ -74,7 +75,9 @@ public sealed class LiveHost
         _chunkFrames = chunkFrames;
         _engine = new LiveEngine(sampleRate, chunkFrames);
         _cache = new MediaCache(NoMedia.Instance, sampleRate);
-        _beats = new BeatMonitor(clips, _cache, chunkFrames, pause);
+        PreviewSamples samples = new(clips, _cache, pause);
+        _beats = new BeatMonitor(samples, _cache, chunkFrames);
+        _notes = new NoteMonitor(samples, sampleRate);
         _chunk = new byte[HeaderBytes + (chunkFrames * 2 * sizeof(float))];
     }
 
@@ -106,6 +109,7 @@ public sealed class LiveHost
             _problem = $"The project could not be read: {exception.Message}";
             return;
         }
+        _notes.Follow(document);
         _wanted = document;
         _wantedRevision = revision;
         _engine.SetClick(document.Metronome);
@@ -141,6 +145,12 @@ public sealed class LiveHost
     /// <summary>Ends a preview without moving the arrangement playhead.</summary>
     public void StopBeat() => _beats.Stop();
 
+    /// <summary>Starts one piano-roll key on the latest document's instrument without waiting for its arrangement plan.</summary>
+    public Task NoteOnAsync(TrackId track, int pitch, int velocity) => _notes.StartAsync(track, pitch, velocity);
+
+    /// <summary>Releases a key or cancels its pending sample load.</summary>
+    public void NoteOff() => _notes.Stop();
+
     /// <summary>Starts playing from the playhead.</summary>
     public void Play() => _engine.Play();
 
@@ -169,6 +179,7 @@ public sealed class LiveHost
         Span<float> samples = MemoryMarshal.Cast<byte, float>(_chunk.AsSpan(HeaderBytes));
         _engine.Render(samples[.._chunkFrames], samples[_chunkFrames..]);
         bool preview = _beats.Mix(samples[.._chunkFrames], samples[_chunkFrames..]);
+        preview |= _notes.Mix(samples[.._chunkFrames], samples[_chunkFrames..]);
         double state = _engine.Audible || preview ? Audible : _engine.HasPlan ? PlanNotPlaying : NoPlan;
         BinaryPrimitives.WriteDoubleLittleEndian(_chunk.AsSpan(8), state);
         return _chunk;

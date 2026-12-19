@@ -63,6 +63,14 @@ internal sealed class FakeAudioHost : IAudioHost
 
     public void StopBeat() => Record("stop beat");
 
+    public Task NoteOnAsync(string track, int pitch, int velocity)
+    {
+        Record($"on {track} {pitch} {velocity}");
+        return Task.CompletedTask;
+    }
+
+    public void NoteOff() => Record("off");
+
     public void Play() => Record("play");
 
     public void Pause() => Record("pause");

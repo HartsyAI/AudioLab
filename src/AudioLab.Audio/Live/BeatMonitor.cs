@@ -5,7 +5,7 @@ using AudioLab.Core.Rules;
 namespace AudioLab.Audio.Live;
 
 /// <summary>One preview in the audio worker. Its mixer runs on its own clock and shares the project's decoded samples.</summary>
-internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frames, Func<CancellationToken, Task> pause)
+internal sealed class BeatMonitor(PreviewSamples samples, MediaCache cache, int frames)
 {
     private readonly float[] _left = new float[frames];
     private readonly float[] _right = new float[frames];
@@ -32,14 +32,8 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
             long length = 0;
             foreach (MediaId id in document.BeatPattern.Lanes.Where(BeatRules.Plays).Select(lane => lane.Media!.Value).Distinct())
             {
-                PcmAudio? sample = cache.Get(id);
-                if (sample is null)
-                {
-                    PcmAudio decoded = await clips.LoadAsync(id, pause, stop.Token).ConfigureAwait(false);
-                    stop.Token.ThrowIfCancellationRequested();
-                    sample = await cache.AddAsync(id, decoded, pause, stop.Token).ConfigureAwait(false);
-                    stop.Token.ThrowIfCancellationRequested();
-                }
+                PcmAudio sample = await samples.LoadAsync(id, stop.Token).ConfigureAwait(false);
+                stop.Token.ThrowIfCancellationRequested();
                 length = sample.Frames;
             }
             PlanOptions options = new() { SampleRate = cache.SampleRate, Cache = cache, Sources = loop ? render.LoopSources : render.Sources };

@@ -116,6 +116,12 @@ public sealed class AudioHost : IAudioHost
     public void StopBeat() => Send("StopBeat");
 
     /// <inheritdoc />
+    public Task NoteOnAsync(string track, int pitch, int velocity) => CallAsync("NoteOn", track, pitch, velocity);
+
+    /// <inheritdoc />
+    public void NoteOff() => Send("NoteOff");
+
+    /// <inheritdoc />
     public void Play()
     {
         PostTransport(true);

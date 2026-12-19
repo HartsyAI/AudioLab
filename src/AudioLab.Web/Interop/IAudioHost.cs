@@ -47,6 +47,12 @@ public interface IAudioHost : IDisposable
     /// <summary>Stops playing or preparing the current drum preview.</summary>
     public void StopBeat();
 
+    /// <summary>Starts a single key on an instrument track, loading its sample if needed.</summary>
+    public Task NoteOnAsync(string track, int pitch, int velocity);
+
+    /// <summary>Releases the key or cancels a pending sample.</summary>
+    public void NoteOff();
+
     /// <summary>Starts playing; nothing happens when the engine is not running.</summary>
     public void Play();
 
