@@ -3,9 +3,8 @@
         <div class="corner">
             <span class="caption">TRACKS</span>
             <span class="corner-actions">
-                <Button Name="Add track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddTrack">
-                    <Icon Name="IconName.Plus" Size="10" />
-                    <span>Add track</span>
+                <Button Name="Add audio track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddTrack">
+                    <span>Audio</span>
                 </Button>
                 <Button Name="Add instrument track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddInstrument">
                     <span>Instrument</span>
