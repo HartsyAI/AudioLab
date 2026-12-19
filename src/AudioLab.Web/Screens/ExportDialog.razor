@@ -1,0 +1,21 @@
+<Dialog Open="_open" OpenChanged="ChangeOpen" OnClosed="OnClose" Title="Export audio" Description="@Description"
+        ConfirmText="@Confirm" ConfirmDisabled="@(_pending is not null || RangeError is not null)" ConfirmDisabledReason="@RangeError"
+        OnConfirm="ExportAsync" Error="@_error">
+    @if (_pending is null)
+    {
+        <Segmented Words="true" Label="Output" Items="_outputs" @bind-Value="_output" />
+        <Segmented Words="true" Label="Sample format" Items="_formats" @bind-Value="_format" />
+        <Segmented Words="true" Label="Sample rate" Items="_rates" @bind-Value="_rate" />
+        <Segmented Words="true" Label="Export range" Items="Ranges" @bind-Value="_range" />
+        @if (_range == "custom")
+        {
+            <Field Label="Start (seconds)" @bind-Value="_start" inputmode="decimal" />
+            <Field Label="End (seconds)" @bind-Value="_end" inputmode="decimal" />
+        }
+        <Toggle Name="Include effect tails" Label="Include effect tails" On="_tail" OnClick="() => _tail = !_tail" />
+    }
+    else
+    {
+        <p role="status">Rendering audio. Cancel to stop the export.</p>
+    }
+</Dialog>
