@@ -93,6 +93,12 @@
     cursor: text;
 }
 
+.name[data-movable="true"] {
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
 .toggles {
     display: flex;
     gap: var(--space-4);

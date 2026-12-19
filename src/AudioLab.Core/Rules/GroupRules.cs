@@ -131,6 +131,29 @@ public static class GroupRules
         return [.. blocks.SelectMany(block => block)];
     }
 
+    /// <summary>Orders a drop by the two visible rows, gathering scattered groups in the same order as a keyboard move.</summary>
+    public static IReadOnlyList<Track>? DropTrack(IReadOnlyList<Track> tracks, int from, int over)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        if (from < 0 || from >= tracks.Count || over < 0 || over >= tracks.Count || from == over)
+        {
+            return null;
+        }
+        Track moving = tracks[from];
+        Track target = tracks[over];
+        if (moving.Group is { } source && target.Group != source)
+        {
+            return null;
+        }
+        List<Track> ordered = [.. Blocks(tracks).SelectMany(block => block.Tracks).Where(track => track.Id != moving.Id)];
+        bool Destination(Track track) => moving.Group is null && target.Group is not null
+            ? track.Group == target.Group
+            : track.Id == target.Id;
+        int row = from < over ? ordered.FindLastIndex(Destination) + 1 : ordered.FindIndex(Destination);
+        ordered.Insert(row, moving);
+        return ordered;
+    }
+
     /// <summary>Moves a whole group past the neighbouring block. Null at the ends or when there is no such group.</summary>
     public static IReadOnlyList<Track>? MoveGroup(IReadOnlyList<Track> tracks, GroupId group, MoveDirection direction)
     {
