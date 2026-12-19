@@ -51,7 +51,12 @@ public sealed class ExportService(
     }
 
     private async Task<PreparedExport> PrepareCoreAsync(
-        UserId user, ProjectId project, ExportKind kind, ExportRequest request, (double Start, int Repeats)? pattern, CancellationToken requestAborted)
+        UserId user,
+        ProjectId project,
+        ExportKind kind,
+        ExportRequest request,
+        (double Start, int Repeats)? pattern,
+        CancellationToken requestAborted)
     {
         CheckShape(request, kind);
         IDisposable lease = Enter(user);

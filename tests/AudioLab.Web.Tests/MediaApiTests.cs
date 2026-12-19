@@ -22,6 +22,19 @@ public sealed class MediaApiTests
         return new MediaApi(new HttpClient(handler, false) { BaseAddress = _site }, new HttpClient(handler, false) { BaseAddress = _site });
     }
 
+    /// <summary>The print request carries the snapped destination and pass count under the configured base path.</summary>
+    [Fact]
+    public async Task RenderBeatPostsThePlacementAndReturnsTheSavedFile()
+    {
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.Created, Encoding.UTF8.GetBytes(Summary), "application/json");
+        MediaSummary saved = await Api(handler).RenderBeatAsync(ProjectId.From("song"), 8.5, 2, CancellationToken.None);
+
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("/audiolab/api/projects/song/export/beat?start=8.5&repeats=2", sent.Path);
+        Assert.Equal(("m1", 1.5), (saved.Id, saved.Duration));
+    }
+
     /// <summary>The list is read from the route under the path prefix, with the count of records left out.</summary>
     [Fact]
     public async Task TheListIsReadFromTheRouteUnderThePathPrefix()
