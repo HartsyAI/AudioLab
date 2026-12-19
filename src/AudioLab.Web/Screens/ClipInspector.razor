@@ -33,6 +33,10 @@
         @if (Audio is not null)
         {
             <div class="controls">
+                @if (Actions.EstimateTempo is not null)
+                {
+                    <ClipTempo @key="(Audio.Media, Audio.Offset, Audio.TrimEnd)" Clip="Audio" Estimate="Actions.EstimateTempo" />
+                }
                 <Button Name="Trim start" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => Begin(Property.TrimStart)">
                     Trim start @Seconds(Start)
                 </Button>

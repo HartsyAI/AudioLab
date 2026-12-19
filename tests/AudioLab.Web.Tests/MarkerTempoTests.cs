@@ -156,7 +156,62 @@ public sealed class MarkerTempoTests
         }
     }
 
-    /// <summary>On a marker the menu offers rename and then delete, last and destructive; delete is one marker_remove.</summary>
+    /// <summary>Stepping skips the current marker even when the playhead rounded to an audio frame. It never wraps.</summary>
+    [Fact]
+    public void MarkerStepsRevealAnOffscreenDestinationWithoutEnablingFollow()
+    {
+        Marker[] markers =
+        [
+            new() { Id = MarkerId.From("mrk_1"), Time = 0, Name = "Intro" },
+            new() { Id = MarkerId.From("mrk_2"), Time = 4, Name = "Verse" },
+            new() { Id = MarkerId.From("mrk_3"), Time = 15, Name = "Chorus" },
+        ];
+        Assert.Null(RulerMenu.Adjacent(markers, 0, false));
+        Assert.Equal(0, RulerMenu.Adjacent(markers, 4.00002, false));
+        Assert.Equal(15, RulerMenu.Adjacent(markers, 3.99998, true));
+        Assert.Null(RulerMenu.Adjacent(markers, 15, true));
+        TimelineZoom zoom = new();
+        Assert.Null(zoom.Page(15, 0, 100));
+        Assert.True(zoom.Reveal(15, 0, 100) > 0);
+        Assert.Null(zoom.Reveal(0, 0, 100));
+    }
+
+    /// <summary>Each property addresses the same marker with one typed command and no extra rename.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APositionOrColourChangeSendsOnlyThatProperty(bool move)
+    {
+        (LiveProject live, SessionActions actions) = await OpenAsync();
+        await using (live)
+        {
+            MarkerId marker = MarkerId.From("mrk_1");
+            if (move)
+            {
+                await actions.Timeline.MoveMarker(marker, 4.25);
+            }
+            else
+            {
+                await actions.Timeline.MarkerColor(marker, "#d97f61");
+            }
+            (string command, string json, _) = Assert.Single(_hub.Sent);
+            Command? sent = CoreCommands.CreateRegistry().Parse(command, json).Command;
+            if (move)
+            {
+                MoveMarker moved = Assert.IsType<MoveMarker>(sent);
+                Assert.Equal(marker, moved.Marker);
+                Assert.Equal(4.25, moved.Time);
+            }
+            else
+            {
+                SetMarkerColor painted = Assert.IsType<SetMarkerColor>(sent);
+                Assert.Equal(marker, painted.Marker);
+                Assert.Equal("#d97f61", painted.Color);
+            }
+        }
+    }
+
+    /// <summary>On a marker the menu offers edit and then delete, last and destructive. Delete is one marker_remove.</summary>
     [Fact]
     public async Task OnAMarkerTheMenuRenamesOrDeletesIt()
     {

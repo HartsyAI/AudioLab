@@ -23,6 +23,7 @@
     left: 0;
     z-index: var(--z-sticky);
     display: flex;
+    flex-wrap: wrap;
     grid-column: 1;
     grid-row: 1;
     align-items: center;
@@ -32,6 +33,13 @@
     border-right: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
     background: var(--surface-panel);
+}
+
+.marker-nav {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .caption {

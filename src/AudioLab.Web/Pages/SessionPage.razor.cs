@@ -96,6 +96,9 @@ public sealed partial class SessionPage
     private DrumKeys DrumKeys { get; set; } = default!;
 
     [Inject]
+    private MediaApi ClipMedia { get; set; } = default!;
+
+    [Inject]
     private ArrangementKeys ArrangementKeys { get; set; } = default!;
 
     [Inject]
@@ -352,6 +355,7 @@ public sealed partial class SessionPage
                 SetPan = (track, pan) => ShowAsync(_editor!.SetPanAsync(track, pan)),
                 ReplaceClip = change => ShowAsync(_editor!.ReplaceClipAsync(change)),
                 AddClip = AddClipAsync,
+                EstimateTempo = ClipMedia.EstimateTempoAsync,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
                 DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
                 SplitClip = (clip, at) => ShowAsync(_editor!.SplitClipAsync(clip, at)),

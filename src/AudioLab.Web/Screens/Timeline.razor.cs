@@ -1,3 +1,4 @@
+using System.Globalization;
 using AudioLab.Core.Model;
 using AudioLab.Core.Rules;
 using AudioLab.Web.Components;
@@ -43,11 +44,21 @@ public sealed partial class Timeline : IDisposable
 
     private MarkerId? _rulerMarker;
 
-    private MarkerId? _renamingMarker;
+    private static readonly SegmentItem[] _markerChoices =
+    [
+        new("name", "Name", Label: "Name"),
+        new("time", "Position", Label: "Position"),
+        new("color", "Colour", Label: "Colour"),
+    ];
+
+    private MarkerId? _editingMarker;
+    private string _markerProperty = "name";
+    private string _markerTime = string.Empty;
+    private int _markerColor;
 
     private string _markerName = string.Empty;
 
-    private string? _markerRenameError;
+    private string? _markerError;
 
     private string? _markerFocus;
 
@@ -243,7 +254,7 @@ public sealed partial class Timeline : IDisposable
         }
     }
 
-    private Task RulerChosenAsync(MenuItem item) => RulerMenu.ChooseAsync(item, _rulerSeconds, _rulerMarker, Actions.Timeline, BeginMarkerRename);
+    private Task RulerChosenAsync(MenuItem item) => RulerMenu.ChooseAsync(item, _rulerSeconds, _rulerMarker, Actions.Timeline, BeginMarkerEdit);
 
     // A focused marker's own keys: R renames it and Delete deletes it, once per press.
     private Task MarkerKeyAsync((MarkerId Marker, KeyboardEventArgs Key) press)
@@ -254,7 +265,7 @@ public sealed partial class Timeline : IDisposable
         }
         if (Shortcuts.MarkerRename.Matches(press.Key))
         {
-            BeginMarkerRename(press.Marker);
+            BeginMarkerEdit(press.Marker);
         }
         else if (Shortcuts.MarkerDelete.Matches(press.Key))
         {
@@ -263,42 +274,93 @@ public sealed partial class Timeline : IDisposable
         return Task.CompletedTask;
     }
 
-    private void BeginMarkerRename(MarkerId marker)
+    private void StepMarker(bool next)
+    {
+        if (RulerMenu.Adjacent(Document.Markers, Playback.Position, next) is { } time)
+        {
+            JumpToMarker(time);
+        }
+    }
+
+    private void JumpToMarker(double time)
+    {
+        Playback.Seek(time);
+        if (Viewport() is { } area && Zoom.Reveal(time, area.Left, area.Width) is { } left)
+        {
+            View.ScrollTo(ElementId, left, area.Top);
+        }
+    }
+
+    private void BeginMarkerEdit(MarkerId marker)
     {
         if (Document.Markers.FirstOrDefault(candidate => candidate.Id == marker) is not { } found)
         {
             return;
         }
-        _renamingMarker = marker;
+        _editingMarker = marker;
+        _markerProperty = "name";
+        _markerTime = found.Time.ToString("R", CultureInfo.InvariantCulture);
+        _markerColor = Colors.Nearest(found.Color) - 1;
         _markerName = found.Name;
-        _markerRenameError = null;
+        _markerError = null;
         _markerFocus = RulerRow.MarkerElementId(marker);
         StateHasChanged();
     }
 
-    private void EndMarkerRename(bool open)
+    private void EndMarkerEdit(bool open)
     {
         if (!open)
         {
-            _renamingMarker = null;
-            _markerRenameError = null;
+            _editingMarker = null;
+            _markerError = null;
         }
     }
 
-    private void MarkerNameChanged(string name) => _markerName = name;
-
-    private string? MarkerRenameBlock => string.IsNullOrWhiteSpace(_markerName) ? "Enter a name for the marker." : null;
-
-    private async Task RenameMarkerAsync()
+    private void ChooseMarkerProperty(string property)
     {
-        if (_renamingMarker is not { } marker || _markerBusy)
+        _markerProperty = property;
+        _markerError = null;
+    }
+
+    private string MarkerConfirm => _markerProperty switch
+    {
+        "time" => "Move marker",
+        "color" => "Set colour",
+        _ => "Rename marker",
+    };
+
+    private double? MarkerPosition => double.TryParse(_markerTime, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+        && seconds is >= 0 and <= ProjectLimits.MaxSeconds ? seconds : null;
+
+    private string? MarkerBlock => !Actions.CanEdit ? Actions.Reason ?? "Editing is unavailable." : _markerProperty switch
+    {
+        "name" when string.IsNullOrWhiteSpace(_markerName) => "Enter a name for the marker.",
+        "time" when MarkerPosition is null => "Enter a position in seconds within the project limits.",
+        _ => null,
+    };
+
+    private async Task EditMarkerAsync()
+    {
+        if (_editingMarker is not { } marker || _markerBusy || MarkerBlock is not null)
         {
             return;
         }
         _markerBusy = true;
-        EditResult result = await Actions.Timeline.RenameMarker(marker, _markerName.Trim());
-        _markerBusy = false;
-        if (_renamingMarker != marker)
+        EditResult result;
+        try
+        {
+            result = await (_markerProperty switch
+            {
+                "time" => Actions.Timeline.MoveMarker(marker, MarkerPosition!.Value),
+                "color" => Actions.Timeline.MarkerColor(marker, Colors.Values[_markerColor]),
+                _ => Actions.Timeline.RenameMarker(marker, _markerName.Trim()),
+            });
+        }
+        finally
+        {
+            _markerBusy = false;
+        }
+        if (_editingMarker != marker)
         {
             // The dialog was closed while the request was on its way: its answer has no dialog to show it in, so it is a toast.
             if (!result.Succeeded && result.Refusal is { } refusal)
@@ -307,10 +369,10 @@ public sealed partial class Timeline : IDisposable
             }
             return;
         }
-        _markerRenameError = result.Refusal;
+        _markerError = result.Refusal;
         if (result.Succeeded)
         {
-            _renamingMarker = null;
+            _editingMarker = null;
         }
     }
 

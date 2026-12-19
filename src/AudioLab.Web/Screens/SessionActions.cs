@@ -95,6 +95,9 @@ public sealed class SessionActions
     /// <summary>Sets the pan of a track, from -1 (left) to 1 (right).</summary>
     public Func<TrackId, double, Task<EditResult>> SetPan { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 
+    /// <summary>Reads the estimated tempo of the visible source interval.</summary>
+    public Func<AudioClip, CancellationToken, Task<TempoEstimate>>? EstimateTempo { get; init; }
+
     /// <summary>Copies a clip on its track.</summary>
     public Func<ClipId, Task<EditResult>> DuplicateClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
