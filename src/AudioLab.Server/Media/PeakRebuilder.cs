@@ -27,13 +27,41 @@ public sealed class PeakRebuilder
     /// <returns>A task that ends when the peak file is in place; it fails with <see cref="MediaRejectedException"/> when the bytes are not an accepted WAV.</returns>
     public Task EnsureAsync(string dataPath, string peaksPath)
     {
-        Lazy<Task> run = _running.GetOrAdd(peaksPath, _ => new Lazy<Task>(() => Task.Run(() => RunAsync(dataPath, peaksPath))));
-        Task task = run.Value;
-        _ = task.ContinueWith(_ => _running.TryRemove(new KeyValuePair<string, Lazy<Task>>(peaksPath, run)), TaskScheduler.Default);
-        return task;
+        return _running.GetOrAdd(peaksPath, _ => new Lazy<Task>(() => Task.Run(() => RunAsync(dataPath, peaksPath)))).Value;
+    }
+
+    // Whole means a peak file whose header, table and length are what this very file needs; damage inside the values is not seen.
+    internal static bool PeaksAreWhole(string path, int channels, int sampleRate, long frames)
+    {
+        try
+        {
+            using FileStream stream = MediaStore.OpenForReading(path);
+            byte[] head = new byte[Math.Min(stream.Length, PeakFile.HeaderBytes + (PeakFile.LevelEntryBytes * PeakFile.MaxLevels))];
+            stream.ReadExactly(head);
+            PeakHeader header = PeakFile.ReadHeader(head);
+            return header.Channels == channels && header.SampleRate == sampleRate
+                && header.Frames == frames && header.TotalBytes == stream.Length;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return false;
+        }
     }
 
     private async Task RunAsync(string dataPath, string peaksPath)
+    {
+        try
+        {
+            await RebuildIfNeededAsync(dataPath, peaksPath);
+        }
+        finally
+        {
+            // Only the winning lazy removes its entry, before waiters can observe completion and request another repair.
+            _running.TryRemove(peaksPath, out _);
+        }
+    }
+
+    private async Task RebuildIfNeededAsync(string dataPath, string peaksPath)
     {
         if (_beforeBuild is not null)
         {
@@ -45,6 +73,11 @@ public sealed class PeakRebuilder
             try
             {
                 WavHeader format = WavReader.Read(data);
+                // A request or the startup scan can observe a miss and join after a preceding build has already left the queue.
+                if (PeaksAreWhole(peaksPath, format.Channels, format.SampleRate, format.Frames))
+                {
+                    return;
+                }
                 await WavReader.RequireFiniteAsync(data, format, CancellationToken.None);
                 peaks = await PeakComputer.ComputeAsync(data, format, CancellationToken.None);
             }

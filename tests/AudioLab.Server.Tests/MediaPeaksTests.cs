@@ -188,6 +188,31 @@ public sealed class MediaPeaksTests
     }
 
     [Fact]
+    public async Task ADelayedRequestThatSawMissingPeaksRechecksAfterAnotherRebuildPublishedThem()
+    {
+        using TempFolder folder = new();
+        await using TestStore store = TestStore.On(folder.Path);
+        MediaRecord record = await store.UploadAsync(Users.Alice, Wav());
+        string data = store.Paths.MediaDataFile(Users.Alice, record.Id);
+        string peaks = store.Paths.MediaPeaksFile(Users.Alice, record.Id);
+        byte[] expected = await File.ReadAllBytesAsync(peaks);
+        File.Delete(peaks);
+
+        // A request sees a miss, then the startup scan or another request publishes the file before it joins the queue.
+        Assert.False(File.Exists(peaks));
+        await File.WriteAllBytesAsync(peaks, expected);
+        await store.Rebuilder.EnsureAsync(data, peaks);
+        Assert.Equal(0, store.Rebuilder.Rebuilds);
+        Assert.Equal(expected, await File.ReadAllBytesAsync(peaks));
+
+        // A later real miss must still be repairable immediately.
+        await File.WriteAllBytesAsync(peaks, expected[..^1]);
+        await store.Rebuilder.EnsureAsync(data, peaks);
+        Assert.Equal(1, store.Rebuilder.Rebuilds);
+        Assert.Equal(expected, await File.ReadAllBytesAsync(peaks));
+    }
+
+    [Fact]
     public async Task ManyRequestsDuringARebuildShareOneAndAreAnswered503UntilItIsDone()
     {
         using TempFolder folder = new();
