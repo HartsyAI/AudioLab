@@ -27,6 +27,7 @@ namespace AudioLab.Core.Commands;
 [JsonSerializable(typeof(RenameClip))]
 [JsonSerializable(typeof(DeleteRange))]
 [JsonSerializable(typeof(SplitAtRange))]
+[JsonSerializable(typeof(CrossfadeRange))]
 [JsonSerializable(typeof(SetClipColor))]
 [JsonSerializable(typeof(ReorderClip))]
 public sealed partial class ClipCommandJsonContext : JsonSerializerContext;
