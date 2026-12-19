@@ -114,6 +114,15 @@ public sealed class SessionActions
     /// <summary>Conforms the selected audio from its measured or entered tempo to the tempo at the clip start.</summary>
     public Func<AudioClip, double, double, CancellationToken, Task<EditResult>>? Conform { get; init; }
 
+    /// <summary>Separates a clip into the chosen outputs, then places the new tracks.</summary>
+    public Func<AudioClip, string, IReadOnlyList<string>, Task>? Separate { get; init; }
+
+    /// <summary>The current separation's progress, even if the user switched tabs.</summary>
+    public string? SeparationStatus { get; init; }
+
+    /// <summary>Stops waiting for the current separation before track placement begins.</summary>
+    public Func<Task>? CancelSeparation { get; init; }
+
     /// <summary>Save the visible source interval in Media without editing the arrangement.</summary>
     public Func<AudioClip, Task<EditResult>>? SaveSample { get; init; }
 

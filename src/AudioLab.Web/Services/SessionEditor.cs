@@ -16,6 +16,22 @@ public sealed class SessionEditor(LiveProject live)
         return RunAsync(project => live.SendAsync(new AddTrack { Project = project, Kind = kind }));
     }
 
+    /// <summary>Links the stored outputs to the exact source interval that was sent to the model.</summary>
+    public Task<EditResult> AddStemsAsync(AudioClip clip, StemFiles files)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        ArgumentNullException.ThrowIfNull(files);
+        return RunAsync(project => live.SendAsync(new AddStemTracks
+        {
+            Project = project,
+            Clip = clip.Id,
+            Original = clip.Media,
+            Offset = clip.Offset,
+            Length = ClipRules.VisibleLength(clip),
+            Outputs = [.. files.Files.Select(file => new StemOutput(file.Key, MediaId.From(file.Value.Id)))],
+        }));
+    }
+
     /// <summary>Places the rendered file on a new track in a single undo step.</summary>
     public Task<EditResult> AddAudioTrackAsync(MediaSummary file, double start, TrackId? instrument = null)
     {

@@ -56,6 +56,10 @@ public sealed partial class SessionPage
     private bool _reconnecting;
 
     // Ends the requests that are still running when the page goes or moves to another project.
+    private CancellationTokenSource? _separation;
+    private string? _separationStatus;
+    private bool _placingStems;
+
     private CancellationTokenSource _page = new();
 
     /// <summary>The project's id, from the address.</summary>
@@ -327,6 +331,70 @@ public sealed partial class SessionPage
         return result;
     }
 
+    private async Task SeparateAsync(AudioClip clip, string model, IReadOnlyList<string> outputs)
+    {
+        if (_separation is not null || _editor is not { } editor)
+        {
+            return;
+        }
+        CancellationToken page = _page.Token;
+        using CancellationTokenSource job = CancellationTokenSource.CreateLinkedTokenSource(page);
+        _separation = job;
+        try
+        {
+            await ShowSeparationAsync($"Separating “{clip.Name}” on CPU…");
+            StemFiles files = await ClipMedia.SeparateAsync(clip, model, outputs, job.Token);
+            job.Token.ThrowIfCancellationRequested();
+            if (_editor != editor)
+            {
+                return;
+            }
+            _placingStems = true;
+            await ShowSeparationAsync("Adding separated tracks…");
+            job.Token.ThrowIfCancellationRequested();
+            EditResult result = await ShowAsync(editor.AddStemsAsync(clip, files));
+            if (!page.IsCancellationRequested)
+            {
+                Toasts.Show(result.Succeeded ? ToastKind.Success : ToastKind.Info, result.Succeeded
+                    ? $"Added {files.Files.Count} stem tracks and muted “{clip.Name}”."
+                    : "The separated files are available in Media.");
+            }
+        }
+        catch (OperationCanceledException) when (job.IsCancellationRequested)
+        {
+            if (!page.IsCancellationRequested)
+            {
+                Toasts.Show(ToastKind.Info, "Canceled placement. The current model call may take time to finish.");
+            }
+        }
+        catch (Exception exception) when (exception is ApiException or IOException or HttpRequestException or TimeoutException)
+        {
+            if (!page.IsCancellationRequested)
+            {
+                Toasts.Show(ToastKind.Error, FailureText.Of(exception));
+            }
+        }
+        finally
+        {
+            _separation = null;
+            _placingStems = false;
+            _separationStatus = null;
+            if (!page.IsCancellationRequested)
+            {
+                await ShowSeparationAsync(null);
+            }
+        }
+    }
+
+    private Task CancelSeparationAsync() => _placingStems || _separation is null ? Task.CompletedTask : _separation.CancelAsync();
+
+    private Task ShowSeparationAsync(string? status)
+    {
+        _separationStatus = status;
+        Rebuild();
+        return InvokeAsync(StateHasChanged);
+    }
+
     private async Task<EditResult> SaveSampleAsync(AudioClip clip)
     {
         CancellationToken token = _page.Token;
@@ -413,6 +481,9 @@ public sealed partial class SessionPage
                 EstimateTempo = ClipMedia.EstimateTempoAsync,
                 Conform = ConformAsync,
                 SaveSample = SaveSampleAsync,
+                Separate = SeparateAsync,
+                SeparationStatus = _separationStatus,
+                CancelSeparation = _separation is null || _placingStems ? null : CancelSeparationAsync,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
                 DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
                 SplitClip = (clip, at) => ShowAsync(_editor!.SplitClipAsync(clip, at)),
