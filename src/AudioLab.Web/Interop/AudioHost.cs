@@ -13,7 +13,7 @@ namespace AudioLab.Web.Interop;
 /// everything is let go and <see cref="Failed"/> says why; <see cref="StartAsync"/> may then be called again.
 /// </remarks>
 [SupportedOSPlatform("browser")]
-public sealed class AudioHost : IAudioHost
+public sealed partial class AudioHost : IAudioHost
 {
     /// <summary>Frames in each chunk.</summary>
     public const int ChunkFrames = PlaybackFormat.ChunkFrames;
@@ -91,8 +91,9 @@ public sealed class AudioHost : IAudioHost
             await AudioImports.AddModule(worklet, ShimAddress);
             await AudioImports.Resume(_context);
             int slots = SlotsFor(budgetMilliseconds);
-            CreateNode(slots * ChunkFrames);
-            BufferMilliseconds = ((slots * ChunkFrames * 1000.0) / SampleRate) + (LatencySeconds * 1000);
+            _bufferFrames = slots * ChunkFrames;
+            CreateNode(_bufferFrames);
+            BufferMilliseconds = ((_bufferFrames * 1000.0) / SampleRate) + (LatencySeconds * 1000);
             await BootWorkerAsync(baseAddress, cancellationToken);
             ConnectWorkerToNode();
             Running = true;
