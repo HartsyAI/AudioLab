@@ -15,7 +15,8 @@ public sealed partial class MediaCommandTests
     // Every command that names a media file, each with its own tests below. A command that is added and names one fails
     // CommandsThatNameMediaAreAllCoveredHere until it has a test here and a place in this list.
     private static readonly string[] _covered =
-        ["audio_track_add", "beat_lane_add", "beat_lane_set_media", "clip_add", "clip_conform", "clip_replace_media", "instrument_set_sample"];
+        ["audio_track_add", "beat_lane_add", "beat_lane_set_media", "clip_add", "clip_conform", "clip_replace_media",
+            "instrument_set_sample", "stems_add"];
 
     private static readonly CancellationToken _none = CancellationToken.None;
 
@@ -60,6 +61,53 @@ public sealed partial class MediaCommandTests
     private static async Task<ProjectDocument> DocumentAsync(TestStore store, ProjectId project)
     {
         return (await store.Open.OpenAsync(Users.Alice, project, _none)).Snapshot.Document;
+    }
+
+    [Fact]
+    public async Task EverySeparatedFileIsCheckedBeforeTheSourceCanBeMuted()
+    {
+        using TempFolder folder = new();
+        (TestStore store, ProjectId project, MediaRecord own, MediaRecord foreign) = await StartAsync(folder);
+        await using TestStore scope = store;
+        MediaRecord voice = await store.UploadAsync(Users.Alice, Wav(), "voice.wav");
+        MediaRecord shortFile = await store.UploadAsync(Users.Alice, Wav(16000), "short.wav");
+        MediaRecord backing = await store.UploadAsync(Users.Alice, Wav(), "backing.wav");
+        CommandRegistry registry = CoreCommands.CreateRegistry();
+        async Task<CommandReply> ApplyCommandAsync(Command command)
+        {
+            Assert.True(registry.TryWrite(command, out string? name, out string? json));
+            return await store.Edits.ApplyAsync(Users.Alice, project, Client, name, json, null, _none);
+        }
+        CommandReply initial = await ApplyCommandAsync(new AddAudioTrack
+        {
+            Project = project,
+            Media = own.Id,
+            Duration = own.Duration,
+            Start = 4.5,
+        });
+        AddStemTracks Separate(MediaId id) => new()
+        {
+            Project = project,
+            Clip = ClipId.From(initial.Created[1]),
+            Original = own.Id,
+            Offset = 0,
+            Length = own.Duration,
+            Outputs = [new StemOutput("vocals", voice.Id), new StemOutput("instrumental", id)],
+        };
+        ProjectSession session = await store.Open.OpenAsync(Users.Alice, project, _none);
+        ProjectSnapshot before = session.Snapshot;
+        CommandReply denied = await ApplyCommandAsync(Separate(foreign.Id));
+        Assert.Equal(CommandErrorCode.NotFound, Assert.Single(denied.Errors).Code);
+        Assert.Empty(denied.Created);
+        Assert.Equal(before, session.Snapshot);
+        CommandReply wrong = await ApplyCommandAsync(Separate(shortFile.Id));
+        Assert.Equal(CommandErrorCode.Rejected, Assert.Single(wrong.Errors).Code);
+        Assert.Equal(before, session.Snapshot);
+        CommandReply placed = await ApplyCommandAsync(Separate(backing.Id));
+        Assert.True(placed.Succeeded);
+        Assert.Equal(4, placed.Created.Length);
+        Assert.True(session.Snapshot.Document.Tracks[0].Clips[0].Muted);
+        Assert.Equal(4.5, session.Snapshot.Document.Tracks[2].Clips[0].Start);
     }
 
     [Fact]

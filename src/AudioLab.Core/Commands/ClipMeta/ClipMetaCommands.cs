@@ -83,7 +83,7 @@ internal static class ClipMetaCommands
         return CommandResult.Ok(MetaEdits.Replace(document, MetaEdits.WithScore(clip, null)));
     }
 
-    private static CommandResult SetStem(ProjectDocument document, SetClipStem command, IIdService ids)
+    internal static CommandResult SetStem(ProjectDocument document, SetClipStem command, IIdService ids)
     {
         if (MetaEdits.Audio(document, command.Clip, out AudioClip clip) is { } refused)
         {

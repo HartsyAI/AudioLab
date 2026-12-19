@@ -152,6 +152,64 @@ public sealed class ClipMetaCommandTests
 
     // ----- stem
 
+    private AddStemTracks Karaoke() => new()
+    {
+        Project = _rig.Id,
+        Clip = _a,
+        Original = Clip(_a).Media,
+        Offset = 2,
+        Length = 8,
+        Outputs = [new StemOutput("vocals", MediaId.From("med_voice")), new StemOutput("instrumental", MediaId.From("med_music"))],
+    };
+
+    [Fact]
+    public void KaraokePlacesBothTracksLinksLyricsAndMutesOneClipInOneUndoStep()
+    {
+        _rig.Ok(new ApplyLyricsAlignment
+        {
+            Project = _rig.Id,
+            Clip = _a,
+            Text = "la la",
+            Words = [new HeardWord("la", 0.5, 1), new HeardWord("la", 1, 2)],
+        });
+        ProjectDocument before = _rig.Project;
+        int steps = _rig.History.UndoCount;
+        AddStemTracks add = Karaoke();
+        IReadOnlyList<string> ids = _rig.Created(add);
+        ProjectDocument after = _rig.Project;
+        Assert.Equal(steps + 1, _rig.History.UndoCount);
+        Assert.True(Clip(_a).Muted);
+        Assert.False(Clip(_b).Muted);
+        AudioClip vocals = Assert.Single(after.Tracks[2].Clips);
+        AudioClip music = Assert.Single(after.Tracks[3].Clips);
+        Assert.Equal([after.Tracks[2].Id.Value, vocals.Id.Value, after.Tracks[3].Id.Value, music.Id.Value], ids);
+        Assert.Equal(new StemOf(_a, "vocals", 2), vocals.Meta!.StemOf);
+        Assert.Equal([0.5, 1.0], vocals.Meta.Lyrics!.Words.Select(word => word.Start));
+        Assert.Equal(new StemOf(_a, "instrumental", 2), music.Meta!.StemOf);
+        Assert.Null(music.Meta.Lyrics);
+        Assert.Equal((Clip(_a).Start, 8.0, 0.0, add.Outputs[0].Media), (vocals.Start, vocals.Duration, vocals.Offset, vocals.Media));
+        Assert.Equal("Vocals: clp_a", after.Tracks[2].Name);
+        _rig.History.Undo();
+        Assert.Equal(before, _rig.Project);
+        _rig.History.Redo();
+        Assert.Equal(after, _rig.Project);
+    }
+
+    [Fact]
+    public void StaleOrOverlappingOutputsDoNotMuteTheSource()
+    {
+        AddStemTracks add = Karaoke();
+        _rig.Refused(add with { Offset = 0 });
+        _rig.Refused(add with { Length = 7 });
+        _rig.Refused(add with { Original = MediaId.From("med_replaced") });
+        _rig.Refused(add with { Outputs = [] });
+        _rig.Refused(add with { Outputs = [add.Outputs[0], add.Outputs[1] with { Stem = "vocals" }] });
+        _rig.Refused(add with { Outputs = [add.Outputs[0] with { Stem = "drums" }, add.Outputs[1]] });
+        _rig.Refused(add with { Outputs = [add.Outputs[0] with { Media = add.Original }] });
+        _rig.Refused(add with { Outputs = [add.Outputs[0] with { Stem = "unknown" }] });
+        Assert.False(Clip(_a).Muted);
+    }
+
     [Fact]
     public void AStemRecordsItsSourceAndAVocalStemTakesTheSourcesLyricsRebasedToStartAtZero()
     {
