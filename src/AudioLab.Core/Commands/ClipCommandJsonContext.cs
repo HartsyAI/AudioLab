@@ -17,6 +17,7 @@ namespace AudioLab.Core.Commands;
 [JsonSerializable(typeof(MoveClip))]
 [JsonSerializable(typeof(TrimClip))]
 [JsonSerializable(typeof(SplitClip))]
+[JsonSerializable(typeof(UseTake))]
 [JsonSerializable(typeof(DuplicateClip))]
 [JsonSerializable(typeof(DeleteClip))]
 [JsonSerializable(typeof(ReplaceClipMedia))]

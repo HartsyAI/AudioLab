@@ -1,5 +1,6 @@
 using System.Globalization;
 using AudioLab.Core.Model;
+using AudioLab.Web.Components;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
 using Microsoft.AspNetCore.Components;
@@ -64,6 +65,16 @@ public sealed partial class RangeBar
             string tracks = count == 1 ? $"Track {first + 1}" : $"Tracks {first + 1}–{first + count}";
             return string.Create(CultureInfo.InvariantCulture, $"{tracks} · {range.Start:0.######}–{range.End:0.######} s");
         }
+    }
+
+    private IReadOnlyList<TakeChoice> Takes => Interval is { } range ? TakeChoice.InRange(Document, range) : [];
+
+    private Task ChooseTakeAsync(MenuItem item)
+    {
+        TakeChoice? choice = Takes.FirstOrDefault(candidate => candidate.Item == item);
+        return choice is null || item.Disabled
+            ? Task.CompletedTask
+            : ApplyAsync(range => Actions.UseTake(choice.Track, choice.Clip, range));
     }
 
     private void Begin()

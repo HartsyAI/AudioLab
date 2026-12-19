@@ -14,6 +14,7 @@ internal static class ClipCommands
             .Add("clip_move", "Moves an audio or MIDI clip in time, and to another track of its kind.", json.MoveClip, Move)
             .Add("clip_trim", "Moves one edge of an audio clip without changing the audio.", json.TrimClip, Trim)
             .Add("clip_split", "Cuts an audio clip in two and allocates the right piece's id.", json.SplitClip, Split)
+            .Add("clip_use_take", "Places the selected part of an audio take on top of its track.", json.UseTake, Take)
             .Add("clip_duplicate", "Copies an audio or MIDI clip onto its track and allocates the copy's id.", json.DuplicateClip, Duplicate)
             .Add("clip_replace_media", "Makes an audio clip play another media file in the same place.", json.ReplaceClipMedia, ReplaceMedia)
             .Add("clip_delete", "Removes an audio or MIDI clip; shuffle edit mode closes the gap.", json.DeleteClip, Delete)
@@ -211,6 +212,41 @@ internal static class ClipCommands
         (AudioClip left, AudioClip right) = ClipRules.Split(clip, command.At, ids.Next<ClipId>());
         ValueList<AudioClip> clips = [.. track.Clips.SelectMany((candidate, index) => index == at.AudioIndex ? new[] { left, right } : [candidate])];
         return CommandResult.Ok(ClipEdits.WithTrack(document, at.Track, current => current with { Clips = clips }), right.Id.Value);
+    }
+
+    private static CommandResult Take(ProjectDocument document, UseTake command, IIdService ids)
+    {
+        if (ClipEdits.Find(document, command.Clip) is not { } at)
+        {
+            return ClipEdits.NoClip(command.Clip);
+        }
+        Track track = document.Tracks[at.Track];
+        if (!at.IsAudio || track.Id != command.Track)
+        {
+            return CommandChecks.Rejected("Choose an audio take on the selected track.");
+        }
+        CommandResult? invalid = CommandChecks.Range(nameof(command.Start), command.Start, 0, ProjectLimits.MaxSeconds)
+            ?? CommandChecks.Range(nameof(command.End), command.End, 0, ProjectLimits.MaxSeconds);
+        if (invalid is not null)
+        {
+            return invalid;
+        }
+        if (!ClipRules.FitsPiece(command.End - command.Start))
+        {
+            return CommandChecks.OutOfRange($"The range must be at least {RangeRules.MinLength} seconds long.");
+        }
+        AudioClip source = track.Clips[at.AudioIndex];
+        if (source.Muted || RangeRules.Portion(source, command.Start, command.End) is not { } part)
+        {
+            return CommandChecks.Rejected("Choose an unmuted take with at least 0.001 seconds of audio in the selection.");
+        }
+        if (track.Clips.Count >= ProjectLimits.MaxClips)
+        {
+            return CommandChecks.OutOfRange($"A track has at most {ProjectLimits.MaxClips} audio clips.");
+        }
+        AudioClip copy = part with { Id = ids.Next<ClipId>() };
+        ProjectDocument result = ClipEdits.WithTrack(document, at.Track, current => current with { Clips = [.. current.Clips, copy] });
+        return CommandResult.Ok(result, copy.Id.Value);
     }
 
     private static CommandResult Duplicate(ProjectDocument document, DuplicateClip command, IIdService ids)

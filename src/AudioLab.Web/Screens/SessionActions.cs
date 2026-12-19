@@ -100,6 +100,10 @@ public sealed class SessionActions
     /// <summary>Deletes a clip.</summary>
     public Func<ClipId, Task<EditResult>> DeleteClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
+    /// <summary>Copies a portion of a take to the top of its track.</summary>
+    public Func<TrackId, ClipId, ArrangementRange, Task<EditResult>> UseTake { get; init; } =
+        (_, _, _) => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Deletes the selected interval.</summary>
     public Func<ArrangementRange, Task<EditResult>> DeleteRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
