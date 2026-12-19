@@ -24,6 +24,14 @@ public static partial class WorkerExports
     [JSExport]
     public static Task SetDocument(string json, double revision) => Host.SetDocumentAsync(json, (long)revision);
 
+    /// <summary>Starts a preview of a drum pattern or pad.</summary>
+    [JSExport]
+    public static Task AuditionBeat(string json, bool loop) => Host.AuditionBeatAsync(json, loop);
+
+    /// <summary>Ends the preview even while its samples are loading.</summary>
+    [JSExport]
+    public static void StopBeat() => Host.StopBeat();
+
     /// <summary>Starts playing.</summary>
     [JSExport]
     public static void Play() => Host.Play();

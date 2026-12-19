@@ -16,6 +16,89 @@ public sealed class PlaybackServiceTests
     private PlaybackService Service() =>
         new(_host, new HttpClient { BaseAddress = new Uri("http://example.test/audiolab/") }, TimeProvider.System);
 
+    private static BeatLane Pad => new()
+    {
+        Id = BeatLaneId.From("pad"),
+        Media = MediaId.From("kick"),
+        Name = "Kick",
+        Gain = 0.4,
+        Steps = [true, false],
+    };
+
+    /// <summary>Preview locks to the playhead tempo and excludes arrangement tracks. Stop still ends the preview.</summary>
+    [Fact]
+    public async Task LoopPreviewKeepsThePlayheadAndStartsNoTransport()
+    {
+        ProjectDocument project = Song.Empty(changes: [new TempoChange(TempoChangeId.From("change"), 2, 138)]) with
+        {
+            Tracks = [Song.NewTrack("voice")],
+            BeatPattern = new BeatPattern { Steps = 2, Swing = 0.3, Lanes = [Pad] },
+        };
+        using PlaybackService playback = Service();
+        playback.Seek(5);
+        await playback.AuditionBeatAsync(project);
+        Assert.True(playback.PreviewLoop);
+        (string json, bool loop) = Assert.Single(_host.Previews);
+        Assert.True(loop);
+        ProjectDocument preview = ProjectJson.Read(json);
+        Assert.Equal(138, preview.Bpm);
+        Assert.Empty(preview.Tracks);
+        Assert.Equal(project.BeatPattern, preview.BeatPattern);
+        Assert.DoesNotContain("play", _host.Calls);
+        Assert.Equal(5, playback.Position);
+        playback.Stop();
+        Assert.False(playback.PreviewLoop);
+        Assert.Contains("stop beat", _host.Calls);
+    }
+
+    /// <summary>Failures are visible after a transport update, with a retry that clears the reason.</summary>
+    [Fact]
+    public async Task PreviewFailuresHaveTheirOwnStatusUntilTheNextAttempt()
+    {
+        using PlaybackService playback = Service();
+        _host.PreviewFailure = new AudioHostException("missing sample");
+        await playback.AuditionBeatAsync(Song.Empty(), Pad);
+        _host.Report(Status());
+        Assert.NotNull(playback.PreviewProblem);
+        Assert.False(playback.PreviewLoop);
+        _host.PreviewFailure = null;
+        await playback.AuditionBeatAsync(Song.Empty(), Pad);
+        Assert.Null(playback.PreviewProblem);
+    }
+
+    /// <summary>A single pad plays the raw sample, including before any steps have been programmed.</summary>
+    [Fact]
+    public async Task AOneShotUsesOneHitAtUnityAndDoesNotChangeThePattern()
+    {
+        BeatLane pad = Pad with { Steps = [false, false], Gain = 0 };
+        ProjectDocument project = Song.Empty() with { BeatPattern = new BeatPattern { Steps = 2, Swing = 0, Lanes = [pad] } };
+        using PlaybackService playback = Service();
+        await playback.AuditionBeatAsync(project, pad);
+        (string json, bool loop) = Assert.Single(_host.Previews);
+        Assert.False(loop);
+        BeatLane heard = Assert.Single(ProjectJson.Read(json).BeatPattern.Lanes);
+        Assert.Equal(1, heard.Gain);
+        Assert.True(Assert.Single(heard.Steps));
+        Assert.Equal(pad, Assert.Single(project.BeatPattern.Lanes));
+    }
+
+    /// <summary>Closing the tab while the worker starts cancels the request even before the first sample fetch.</summary>
+    [Fact]
+    public async Task AStopWhileStartingSuppressesThePendingPreview()
+    {
+        _host.StartGate = new TaskCompletionSource();
+        using PlaybackService playback = Service();
+        List<PlaybackPhase> seen = [];
+        playback.PreviewChanged += () => seen.Add(playback.Phase);
+        Task pending = playback.AuditionBeatAsync(Song.Empty(), Pad);
+        playback.StopBeat();
+        _host.StartGate.SetResult();
+        await pending;
+        Assert.Empty(_host.Previews);
+        Assert.Equal(PlaybackPhase.Ready, seen[^1]);
+        Assert.False(playback.PreviewLoop);
+    }
+
     private async Task<LiveProject> OpenAsync()
     {
         LiveProject live = new(new FakeHubFactory(_hub), new CommandSender(CoreCommands.CreateRegistry()));
@@ -115,6 +198,25 @@ public sealed class PlaybackServiceTests
         playback.SetLoop(false);
         Assert.Null(playback.LoopRange);
         Assert.Equal("loop False 0 0", _host.Calls[^1]);
+    }
+
+    /// <summary>The worklet keeps consuming chunks during a preview. Its offset into a stationary chunk is not transport time.</summary>
+    [Theory]
+    [InlineData(TransportState.Stopped)]
+    [InlineData(TransportState.Paused)]
+    public async Task APreviewDoesNotAdvanceAStationaryPlayhead(TransportState state)
+    {
+        using PlaybackService playback = Service();
+        playback.Seek(4.25);
+        await playback.AuditionBeatAsync(Song.Empty(), Pad);
+        _host.Report(Status(state, 204000));
+        _host.Report(new WorkletStats(204384, 2048, 2000, 0, 0, true, 0));
+        Assert.Equal(4.25, playback.Position);
+        playback.Seek(8.5);
+        Assert.Equal(8.5, playback.Position);
+        _host.Report(Status(state, 408000));
+        _host.Report(new WorkletStats(408128, 2048, 2000, 0, 0, true, 512));
+        Assert.Equal(8.5, playback.Position);
     }
 
     /// <summary>The transport position and levels come from what the engine reports.</summary>

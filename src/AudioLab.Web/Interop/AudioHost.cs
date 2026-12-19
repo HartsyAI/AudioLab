@@ -110,6 +110,12 @@ public sealed class AudioHost : IAudioHost
         Running ? CallAsync("SetDocument", json, (double)revision) : Task.FromException(new AudioHostException("The audio engine is not running."));
 
     /// <inheritdoc />
+    public Task AuditionBeatAsync(string json, bool loop) => CallAsync("AuditionBeat", json, loop);
+
+    /// <inheritdoc />
+    public void StopBeat() => Send("StopBeat");
+
+    /// <inheritdoc />
     public void Play()
     {
         PostTransport(true);

@@ -11,7 +11,7 @@ namespace AudioLab.Web.Services;
 /// The engine runs in a worker (D24); this class holds no audio logic. Blazor WebAssembly runs on one thread, so nothing here locks.
 /// What is asked before the engine runs (a seek, a loop) is kept and applied when it starts.
 /// </remarks>
-public sealed class PlaybackService : IDisposable, IPlaybackTransport
+public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
 {
     // How much of a level is left after one status (40 ms): about 35 dB a second.
     private const double Fallback = 0.85;
@@ -68,7 +68,8 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
 
     /// <summary>The playhead in seconds: what the audio thread is about to play, or where the playhead was last put.</summary>
     public double Position =>
-        _worklet is { Primed: true } worklet && _status is { } status ? Folded(worklet.Position / status.SampleRate) : _requested;
+        _worklet is { Primed: true } worklet && _status is { State: TransportState.Playing } status
+            ? Folded(worklet.Position / status.SampleRate) : _requested;
 
     /// <summary>Whether the loop is on.</summary>
     public bool Looping => _loopOn;
@@ -185,6 +186,7 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>Stops and returns the playhead to where playing began.</summary>
     public void Stop()
     {
+        StopBeat();
         _commandedPlaying = false;
         _host.Stop();
     }
@@ -234,6 +236,7 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
             return false;
         }
         Phase = PlaybackPhase.Starting;
+        PreviewChanged?.Invoke();
         int generation = _engineGeneration;
         Problem = null;
         LongestRenderMilliseconds = 0;
@@ -251,6 +254,7 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
                 return false;
             }
             Phase = PlaybackPhase.Failed;
+            PreviewChanged?.Invoke();
             _commandedPlaying = false;
             Problem = exception.Message;
             Changed?.Invoke();
@@ -267,6 +271,7 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
             return false;
         }
         Phase = PlaybackPhase.Ready;
+        PreviewChanged?.Invoke();
         _host.Seek(_requested);
         _sentLoop = null;
         SyncLoop();
@@ -333,11 +338,23 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
         }
     }
 
-    private void OnProjectChanged() => Push();
+    private void OnProjectChanged()
+    {
+        if (_previewPattern is not null && !_previewPattern.Equals(_project?.Document?.BeatPattern))
+        {
+            StopBeat();
+        }
+        Push();
+    }
 
     private void OnStatus(HostStatus status)
     {
         _status = status;
+        // A paused or stopped graph supplies a fixed frame even as the worklet consumes silence or an independent preview.
+        if (status.State != TransportState.Playing)
+        {
+            _requested = status.Position / (double)status.SampleRate;
+        }
         LongestRenderMilliseconds = Math.Max(LongestRenderMilliseconds, status.MaxRenderMs);
         LongestGapMilliseconds = Math.Max(LongestGapMilliseconds, status.LongestGapMs);
         Fall(status);
@@ -397,6 +414,8 @@ public sealed class PlaybackService : IDisposable, IPlaybackTransport
 
     private void ReleaseEngine()
     {
+        PreviewProblem = null;
+        ForgetPreview();
         _engineGeneration++;
         _host.Dispose();
         Phase = PlaybackPhase.Idle;
