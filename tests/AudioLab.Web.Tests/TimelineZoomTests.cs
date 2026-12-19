@@ -5,6 +5,20 @@ namespace AudioLab.Web.Tests;
 /// <summary>Checks the common scale and scroll offsets used for arrangement navigation.</summary>
 public sealed class TimelineZoomTests
 {
+    /// <summary>A distant marker cannot create an unbounded number of labels or overlap them when fitted.</summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(0.001)]
+    public void LongTimeRulersStayWithinTheGridBudget(double scale)
+    {
+        TimelineGeometry geometry = new(scale);
+        double[] ticks = [.. TimeTicks.Times(geometry, 1_000_000)];
+        Assert.InRange(ticks.Length, 2, BarGrid.MaximumBars);
+        Assert.Equal(0, ticks[0]);
+        Assert.True(geometry.Width(ticks[1]) >= 64);
+        Assert.True(ticks[^1] + ticks[1] > 1_000_000);
+    }
+
     /// <summary>Extending the same project at high zoom must keep the last marker reachable without losing Follow.</summary>
     [Fact]
     public void LaterEditsKeepTheFullTimelineWithinLayoutLimits()
