@@ -136,18 +136,15 @@ internal static class TrackCommands
             {
                 return CommandResult.Ok(document);
             }
-            if (GroupRules.DropRow(tracks, from, over) is not { } to)
+            if (GroupRules.DropTrack(tracks, from, over) is not { } movedTracks)
             {
                 return CommandChecks.Rejected("Move a grouped track within its group.");
             }
-            if ((command.Direction == MoveDirection.Up) != (from > to))
+            if ((command.Direction == MoveDirection.Up) != (from > over))
             {
                 return CommandChecks.Rejected("The track order has changed. Choose the destination again.");
             }
-            Track item = tracks[from];
-            tracks.RemoveAt(from);
-            tracks.Insert(to, item);
-            return CommandResult.Ok(document with { Tracks = [.. tracks] });
+            return CommandResult.Ok(document with { Tracks = [.. movedTracks] });
         }
         IReadOnlyList<Track>? moved = GroupRules.MoveTrack(document.Tracks, command.Track, command.Direction);
         return CommandResult.Ok(moved is null ? document : document with { Tracks = [.. moved] });

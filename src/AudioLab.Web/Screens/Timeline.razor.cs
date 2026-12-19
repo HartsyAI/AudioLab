@@ -353,9 +353,19 @@ public sealed partial class Timeline : IDisposable
         {
             double at = y - origin.Top;
             int over = Layout.RowAt(at);
-            if (Math.Abs(at - source.Start) >= ClipDrag.Threshold && GroupRules.DropRow(Document.Tracks, source.Row, over) is { } row)
+            if (Math.Abs(at - source.Start) >= ClipDrag.Threshold)
             {
-                next = (row, Layout.Tops[row] + (row > source.Row ? Layout.Heights[row] : 0));
+                if (_drop?.Row == over)
+                {
+                    return;
+                }
+                if (GroupRules.DropTrack(Document.Tracks, source.Row, over) is { } ordered)
+                {
+                    TrackId moving = Document.Tracks[source.Row].Id;
+                    int row = ordered.TakeWhile(track => track.Id != moving).Count();
+                    TrackLayout preview = TrackLayout.Of(Document with { Tracks = [.. ordered] });
+                    next = (over, preview.Tops[row] + (over > source.Row ? preview.Heights[row] : 0));
+                }
             }
         }
         if (_drop != next)

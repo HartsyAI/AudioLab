@@ -131,27 +131,27 @@ public static class GroupRules
         return [.. blocks.SelectMany(block => block)];
     }
 
-    /// <summary>The final row of a track dropped on another. Group members stay in their group. Other tracks pass whole groups.</summary>
-    public static int? DropRow(IReadOnlyList<Track> tracks, int from, int over)
+    /// <summary>Orders a drop by the two visible rows, gathering scattered groups in the same order as a keyboard move.</summary>
+    public static IReadOnlyList<Track>? DropTrack(IReadOnlyList<Track> tracks, int from, int over)
     {
         ArgumentNullException.ThrowIfNull(tracks);
         if (from < 0 || from >= tracks.Count || over < 0 || over >= tracks.Count || from == over)
         {
             return null;
         }
-        if (tracks[from].Group is { } source)
+        Track moving = tracks[from];
+        Track target = tracks[over];
+        if (moving.Group is { } source && target.Group != source)
         {
-            return tracks[over].Group == source ? over : null;
+            return null;
         }
-        if (tracks[over].Group is { } target)
-        {
-            int step = from < over ? 1 : -1;
-            while (over + step >= 0 && over + step < tracks.Count && tracks[over + step].Group == target)
-            {
-                over += step;
-            }
-        }
-        return over;
+        List<Track> ordered = [.. Blocks(tracks).SelectMany(block => block.Tracks).Where(track => track.Id != moving.Id)];
+        bool Destination(Track track) => moving.Group is null && target.Group is not null
+            ? track.Group == target.Group
+            : track.Id == target.Id;
+        int row = from < over ? ordered.FindLastIndex(Destination) + 1 : ordered.FindIndex(Destination);
+        ordered.Insert(row, moving);
+        return ordered;
     }
 
     /// <summary>Moves a whole group past the neighbouring block. Null at the ends or when there is no such group.</summary>
