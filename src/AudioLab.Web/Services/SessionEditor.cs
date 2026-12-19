@@ -1,6 +1,7 @@
 using AudioLab.Core.Commands;
 using AudioLab.Core.Model;
 using AudioLab.Core.Realtime;
+using AudioLab.Core.Rules;
 using AudioLab.Web.Media;
 
 namespace AudioLab.Web.Services;
@@ -12,6 +13,18 @@ public sealed class SessionEditor(LiveProject live)
     public Task<EditResult> AddTrackAsync(TrackKind kind = TrackKind.Audio)
     {
         return RunAsync(project => live.SendAsync(new AddTrack { Project = project, Kind = kind }));
+    }
+
+    /// <summary>Moves one track by one step, respecting group boundaries.</summary>
+    public Task<EditResult> MoveTrackAsync(TrackId track, MoveDirection direction)
+    {
+        return RunAsync(project => live.SendAsync(new MoveTrack { Project = project, Track = track, Direction = direction }));
+    }
+
+    /// <summary>Removes the named track and lets the server clean up its references.</summary>
+    public Task<EditResult> RemoveTrackAsync(TrackId track)
+    {
+        return RunAsync(project => live.SendAsync(new RemoveTrack { Project = project, Track = track }));
     }
 
     /// <summary>Renames a track.</summary>

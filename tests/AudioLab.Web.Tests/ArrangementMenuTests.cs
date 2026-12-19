@@ -20,6 +20,52 @@ public sealed class ArrangementMenuTests
 
     private static readonly TrackId _two = TrackId.From("t2");
 
+    /// <summary>A track moves just once, keeps its identity and stops at the boundary.</summary>
+    [Fact]
+    public async Task TracksMoveWithinTheListAndSkipWholeGroups()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _two);
+        Assert.True(opened.Item(Shortcuts.TrackDown.Id).Disabled);
+        await opened.RunAsync(Shortcuts.TrackUp.Id);
+        Assert.Equal(_two, opened.Live.Document!.Tracks[0].Id);
+        Assert.True(opened.Item(Shortcuts.TrackUp.Id).Disabled);
+        await opened.RunAsync(Shortcuts.TrackUp.Id);
+        Assert.Equal("track_move", Assert.Single(opened.Hub.Sent).Command);
+        await opened.RunAsync(Shortcuts.TrackDown.Id);
+        Assert.Equal(_two, opened.Live.Document!.Tracks[1].Id);
+        Assert.Equal(2, opened.Hub.Sent.Count);
+    }
+
+    /// <summary>The only member of a group cannot jump outside it by moving one step.</summary>
+    [Fact]
+    public async Task AGroupedTrackCannotLeaveItsGroupByMoving()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _one);
+        Assert.True(opened.Item(Shortcuts.TrackDown.Id).Disabled);
+        await opened.RunAsync(Shortcuts.TrackDown.Id);
+        Assert.Empty(opened.Hub.Sent);
+    }
+
+    /// <summary>Only confirming the dialog removes the selected track. The server cleans up its empty group.</summary>
+    [Fact]
+    public async Task RemovalCanBeCancelledAndConfirmedOnlyOnce()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _one);
+        Assert.True(opened.Item(Shortcuts.TrackRemove.Id).Destructive);
+        await opened.RunAsync(Shortcuts.TrackRemove.Id);
+        Assert.True(opened.Menu.Removing);
+        await opened.Render.RunAsync(() => opened.Menu.RemovalOpenChanged(false));
+        await opened.Render.RunAsync(opened.Menu.RemoveAsync);
+        Assert.Empty(opened.Hub.Sent);
+        await opened.RunAsync(Shortcuts.TrackRemove.Id);
+        await opened.Render.RunAsync(opened.Menu.RemoveAsync);
+        await opened.Render.RunAsync(opened.Menu.RemoveAsync);
+        Assert.False(opened.Menu.Removing);
+        Assert.Equal("track_remove", Assert.Single(opened.Hub.Sent).Command);
+        Assert.Equal(_two, Assert.Single(opened.Live.Document!.Tracks).Id);
+        Assert.Empty(opened.Live.Document.Groups);
+    }
+
     /// <summary>Add section at playhead sends one section_add at the playhead, and the menu then offers to rename the new section.</summary>
     [Fact]
     public async Task AddSectionSendsOneCommandAndTheMenuShowsTheNewSection()
@@ -259,6 +305,8 @@ public sealed class ArrangementMenuTests
                 CanEdit = true,
                 Sections = SectionActions.For(new SectionEditor(live), edit => edit),
                 Groups = GroupActions.For(new GroupEditor(live), edit => edit),
+                MoveTrack = new SessionEditor(live).MoveTrackAsync,
+                RemoveTrack = new SessionEditor(live).RemoveTrackAsync,
             }
             : SessionActions.ReadOnly("Reconnecting to the server.");
         SessionSelection selection = new();

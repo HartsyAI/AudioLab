@@ -404,12 +404,21 @@ public static class Shortcuts
     public static readonly Shortcut GroupUngroup = new("group.ungroup", "Ungroup", "u", Session, Shift: true);
 
     /// <summary>Move the focus to the section and group menu, where a track is moved into a group by choosing it.</summary>
-    public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Sections and groups", "m", Session);
+    public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Tracks, sections and groups", "m", Session);
+
+    /// <summary>Move the selected track up a step.</summary>
+    public static readonly Shortcut TrackUp = new("track.up", "Move track up", "ArrowUp", Session, Shift: true, Alt: true);
+
+    /// <summary>Move the selected track down a step.</summary>
+    public static readonly Shortcut TrackDown = new("track.down", "Move track down", "ArrowDown", Session, Shift: true, Alt: true);
+
+    /// <summary>Ask to remove the selected track.</summary>
+    public static readonly Shortcut TrackRemove = new("track.remove", "Remove track", "Delete", Session, Alt: true);
 
     /// <summary>The keys of the section and group menu, in the order they are listed.</summary>
     public static readonly IReadOnlyList<Shortcut> Arrangement =
     [
-        SectionAdd, SectionRename, SectionDelete, GroupCreate, GroupRename, GroupLeave, GroupUngroup, ArrangementMenu,
+        TrackUp, TrackDown, TrackRemove, SectionAdd, SectionRename, SectionDelete, GroupCreate, GroupRename, GroupLeave, GroupUngroup, ArrangementMenu,
     ];
 
     /// <summary>Every shortcut of the effects panel, in the order they are listed.</summary>

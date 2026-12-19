@@ -338,6 +338,8 @@ public sealed partial class SessionPage
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
                 Timeline = TimelineActions.For(_editor!, ShowAsync),
                 RenameTrack = BeginRename,
+                MoveTrack = (track, direction) => ShowAsync(_editor!.MoveTrackAsync(track, direction)),
+                RemoveTrack = _editor!.RemoveTrackAsync,
                 ToggleMute = id => ToggleAsync(id, track => _editor!.SetMutedAsync(id, !track.Muted)),
                 ToggleSolo = id => ToggleAsync(id, track => _editor!.SetSoloedAsync(id, !track.Soloed)),
                 SetVolume = (track, gain) => ShowAsync(_editor!.SetVolumeAsync(track, gain)),
