@@ -191,6 +191,31 @@ public sealed class SessionEditor(LiveProject live)
         return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(new SetTempoBpm { Project = project, Bpm = bpm }, gesture));
     }
 
+    /// <summary>Starts a new tempo at a time in seconds without moving material on the timeline.</summary>
+    public Task<EditResult> AddTempoChangeAsync(double time, double bpm)
+    {
+        return EditRunner.RunInGestureAsync(live, (project, gesture) =>
+            live.SendAsync(new AddTempoChange { Project = project, Time = time, Bpm = bpm }, gesture));
+    }
+
+    /// <summary>Sets the tempo of a change after the project start.</summary>
+    public Task<EditResult> SetChangeBpmAsync(TempoChangeId change, double bpm)
+    {
+        return RunAsync(project => live.SendAsync(new SetTempoChangeBpm { Project = project, Change = change, Bpm = bpm }));
+    }
+
+    /// <summary>Moves one tempo change to a time in seconds.</summary>
+    public Task<EditResult> MoveTempoChangeAsync(TempoChangeId change, double time)
+    {
+        return RunAsync(project => live.SendAsync(new MoveTempoChange { Project = project, Change = change, Time = time }));
+    }
+
+    /// <summary>Deletes a tempo change, extending the preceding tempo.</summary>
+    public Task<EditResult> RemoveTempoChangeAsync(TempoChangeId change)
+    {
+        return RunAsync(project => live.SendAsync(new RemoveTempoChange { Project = project, Change = change }));
+    }
+
     /// <summary>Sets the project's time signature, as one gesture of one command.</summary>
     public Task<EditResult> SetTimeSignatureAsync(int numerator, int denominator)
     {

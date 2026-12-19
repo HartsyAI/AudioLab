@@ -34,6 +34,10 @@ public sealed partial class RulerRow
     [Parameter]
     public EventCallback<MouseEventArgs> OnSeek { get; set; }
 
+    /// <summary>Opens the editor for one tempo point.</summary>
+    [Parameter]
+    public EventCallback<TempoChange> OnTempo { get; set; }
+
     /// <summary>Maps a stored colour to the nearest track colour.</summary>
     [Parameter, EditorRequired]
     public TrackColorMap Colors { get; set; } = null!;

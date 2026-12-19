@@ -20,6 +20,62 @@ public sealed class MarkerTempoTests
 {
     private const string TempoCell = "counter-tempo";
 
+    /// <summary>A tempo change after the last clip remains reachable and has its exact time on the ruler.</summary>
+    [Fact]
+    public async Task ANewTempoChangeExtendsTheRulerAndAppearsAtItsAbsoluteTime()
+    {
+        (LiveProject live, SessionActions actions) = await OpenAsync();
+        await using (live)
+        {
+            TempoChange point = new(TempoChangeId.From("tc_1"), 500.25, 90.5);
+            AnswerWith(Song.Empty(changes: [point]));
+            await actions.Timeline.AddChange(point.Time, point.Bpm);
+            AddTempoChange sent = AssertOneCommandInOneGesture<AddTempoChange>("tempo_change_add");
+            Assert.Equal(point.Time, sent.Time);
+            Assert.Equal(point.Bpm, sent.Bpm);
+            double length = SessionExtent.LengthSeconds(live.Document!);
+            Assert.True(length > point.Time);
+            RenderedMarkup row = await RenderedMarkup.OfAsync<RulerRow>(new Dictionary<string, object?>
+            {
+                ["Kind"] = RulerRowKind.Tempo,
+                ["Document"] = live.Document,
+                ["Length"] = length,
+                ["Colors"] = new TrackColorMap([.. Enumerable.Repeat("#ee6d86", 12)]),
+            });
+            Assert.Contains("90.50 BPM at 0:08:20.250", row.Values("aria-label"));
+        }
+    }
+
+    /// <summary>Each confirmed tempo point edit addresses the same id without changing the project tempo.</summary>
+    [Theory]
+    [InlineData("tempo_change_move")]
+    [InlineData("tempo_change_set_bpm")]
+    [InlineData("tempo_change_remove")]
+    public async Task ATempoPointEditSendsOneTargetedCommand(string expected)
+    {
+        (LiveProject live, SessionActions actions) = await OpenAsync();
+        await using (live)
+        {
+            TempoChangeId id = TempoChangeId.From("tc_1");
+            await (expected switch
+            {
+                "tempo_change_move" => actions.Timeline.MoveChange(id, 8.5),
+                "tempo_change_set_bpm" => actions.Timeline.ChangeBpm(id, 142),
+                _ => actions.Timeline.DeleteChange(id),
+            });
+            (string name, string json, _) = Assert.Single(_hub.Sent);
+            Assert.Equal(expected, name);
+            Command? command = CoreCommands.CreateRegistry().Parse(name, json).Command;
+            Assert.True(command switch
+            {
+                MoveTempoChange move => move.Change == id && move.Time == 8.5,
+                SetTempoChangeBpm set => set.Change == id && set.Bpm == 142,
+                RemoveTempoChange remove => remove.Change == id,
+                _ => false,
+            });
+        }
+    }
+
     private const string TempoInput = "counter-input-tempo";
 
     private const string MeterCell = "counter-time-signature";

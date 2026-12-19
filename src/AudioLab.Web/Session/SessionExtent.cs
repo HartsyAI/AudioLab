@@ -32,6 +32,10 @@ public static class SessionExtent
         {
             end = Math.Max(end, marker.Time);
         }
+        foreach (TempoChange change in document.TempoMap)
+        {
+            end = Math.Max(end, change.Time);
+        }
         TempoMap tempo = TempoMap.From(document);
         double beatsPerBar = MeterRules.BeatsPerBar(document.TimeSignature);
         double bars = Math.Ceiling(tempo.BeatsAt(end) / beatsPerBar) + TrailingBars;

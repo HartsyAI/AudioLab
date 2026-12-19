@@ -52,6 +52,10 @@ public sealed partial class ArrangementMenu : IDisposable
     [Parameter, EditorRequired]
     public SessionActions Actions { get; set; } = null!;
 
+    /// <summary>Opens the tempo change dialog at the playhead.</summary>
+    [Parameter]
+    public EventCallback<double> OnAddTempo { get; set; }
+
     [Inject]
     private SessionSelection Selection { get; set; } = default!;
 
@@ -102,6 +106,7 @@ public sealed partial class ArrangementMenu : IDisposable
                 Item(Shortcuts.TrackUp, Shortcuts.TrackUp.Name, !CanMove(track, MoveDirection.Up)),
                 Item(Shortcuts.TrackDown, Shortcuts.TrackDown.Name, !CanMove(track, MoveDirection.Down)),
                 Item(Shortcuts.TrackDuplicate, Shortcuts.TrackDuplicate.Name, off || _busy || track is null),
+                new("tempo.add", "Add tempo change…", string.Empty, Disabled: off || _busy || !OnAddTempo.HasDelegate),
                 Item(Shortcuts.SectionAdd, Shortcuts.SectionAdd.Name, off || _busy || section is not null),
                 Item(Shortcuts.SectionRename, section is null ? "Rename section" : $"Rename section {section.Name}", off || section is null),
                 Item(Shortcuts.GroupCreate, track is null ? "New group from track" : $"New group from {track.Name}", off || _busy || track is null),
@@ -205,6 +210,11 @@ public sealed partial class ArrangementMenu : IDisposable
         if (id == Shortcuts.ClipSplit.Id || id == Shortcuts.ClipDuplicate.Id || id == Shortcuts.ClipDelete.Id)
         {
             await EditClipAsync(id);
+            return;
+        }
+        if (id == "tempo.add")
+        {
+            await OnAddTempo.InvokeAsync(Playback.Position);
             return;
         }
         if (id == Shortcuts.TrackDuplicate.Id && SelectedTrack is { } original)

@@ -9,14 +9,14 @@
                 <Button Name="Add instrument track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddInstrument">
                     <span>Instrument</span>
                 </Button>
-                <ArrangementMenu Document="Document" Actions="Actions" />
+                <ArrangementMenu Document="Document" Actions="Actions" OnAddTempo="AddTempoPoint" />
             </span>
         </div>
         <div id="@RulerId" class="ruler">
             @foreach (RulerRowKind kind in Kinds)
             {
                 <RulerRow @key="kind" Kind="kind" Document="Document" Geometry="Geometry" Bars="Bars" Length="Length" Colors="Colors"
-                          OnSeek="RulerSeek" OnContext="RulerContextAsync" OnMarkerKey="MarkerKeyAsync" />
+                          OnTempo="EditTempoPoint" OnSeek="RulerSeek" OnContext="RulerContextAsync" OnMarkerKey="MarkerKeyAsync" />
             }
         </div>
         <div class="headers" role="list" aria-label="Tracks">
@@ -64,6 +64,10 @@
     @if (InBrowser)
     {
         <Menu @ref="_rulerMenu" Context="true" Label="Ruler" Items="_rulerItems" OnSelect="RulerChosenAsync" />
+    }
+    @if (_tempoPoint is { } point)
+    {
+        <TempoPointEditor @key="point" Point="point" Actions="Actions" Document="Document" OnClose="() => _tempoPoint = null" />
     }
     @if (AppearanceTrack is { } target)
     {
