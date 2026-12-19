@@ -58,6 +58,22 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
             cancellationToken);
     }
 
+    /// <summary>Estimates the tempo of the visible source interval, without reading the audio into the browser.</summary>
+    public Task<TempoEstimate> EstimateTempoAsync(AudioClip clip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        double length = AudioLab.Core.Rules.ClipRules.VisibleLength(clip);
+        string url = FormattableString.Invariant($"{Address(clip.Media.Value)}/tempo?offset={clip.Offset:R}&length={length:R}");
+        return RunAsync(
+            async () =>
+            {
+                using HttpResponseMessage response = await http.GetAsync(url, cancellationToken);
+                await ApiAnswers.EnsureAsync(response, cancellationToken);
+                return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.TempoEstimate, cancellationToken);
+            },
+            cancellationToken);
+    }
+
     /// <summary>One media file's summary.</summary>
     public Task<MediaSummary> GetAsync(string id, CancellationToken cancellationToken = default)
     {

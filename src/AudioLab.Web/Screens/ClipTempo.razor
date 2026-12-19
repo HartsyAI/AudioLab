@@ -1,0 +1,7 @@
+<Button Name="Detect tempo" OnClick="DetectAsync" Disabled="_busy" DisabledReason="@(_busy ? "Listening for a pulse." : null)">
+    @(_busy ? "Analyzing…" : "Detect tempo")
+</Button>
+@if (_message is not null)
+{
+    <span role="status">@_message</span>
+}
