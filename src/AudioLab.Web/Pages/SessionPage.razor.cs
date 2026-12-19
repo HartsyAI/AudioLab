@@ -41,6 +41,8 @@ public sealed partial class SessionPage
 
     private TrackId? _renaming;
 
+    private bool _help;
+
     private string _name = string.Empty;
 
     private string? _renameError;
@@ -524,8 +526,24 @@ public sealed partial class SessionPage
         || Shortcuts.ToEnd.Matches(chord) || Shortcuts.SeekBack.Matches(chord) || Shortcuts.SeekForward.Matches(chord)
         || Shortcuts.ToggleLoop.Matches(chord) || Shortcuts.ToggleClick.Matches(chord);
 
+    private void ShowHelp() => _help = true;
+
     private bool Press(KeyChord chord)
     {
+        // The browser reports the printed question mark. Some layouts need Shift to type it.
+        if (Shortcuts.Help.Matches(chord with { Shift = false }))
+        {
+            if (!chord.Repeat)
+            {
+                _ = InvokeAsync(() =>
+                {
+                    ShowHelp();
+                    StateHasChanged();
+                });
+            }
+            return true;
+        }
+
         if (DrumKeys.Handle(chord))
         {
             return true;
