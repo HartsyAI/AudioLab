@@ -5,7 +5,12 @@ using AudioLab.Server.Media;
 namespace AudioLab.Server.Transcription;
 
 /// <summary>What a user can do with the transcription of a media file. Every method takes the user from the door.</summary>
-public sealed class TranscriptionService(MediaService media, TranscriptionJobs jobs, TranscriptionStore store, ISpeechModels models)
+public sealed class TranscriptionService(
+    MediaService media,
+    TranscriptionJobs jobs,
+    TranscriptionStore store,
+    ISpeechModels models,
+    IMediaAdded? automatic = null)
 {
     /// <summary>Starts a job for one of the user's media files, or returns the job already there.</summary>
     /// <exception cref="MediaNotFoundException">The user has no such file.</exception>
@@ -66,7 +71,8 @@ public sealed class TranscriptionService(MediaService media, TranscriptionJobs j
     public async Task<SpeechModelStatus> SpeechModelAsync(UserId user, CancellationToken cancellationToken)
     {
         string model = await store.ReadSpeechModelAsync(user, cancellationToken) ?? SpeechModelCatalog.DefaultSpeechModel;
-        return new SpeechModelStatus(model, models.Choosable);
+        bool? enabled = automatic is null ? null : await store.AutomaticAsync(user, cancellationToken);
+        return new SpeechModelStatus(model, models.Choosable, enabled);
     }
 
     /// <summary>Stores the speech model the user chooses; a job already running keeps the model it started with (D98).</summary>
@@ -78,6 +84,16 @@ public sealed class TranscriptionService(MediaService media, TranscriptionJobs j
             throw new SpeechModelChoiceException("That speech model is not installed on this server.");
         }
         await store.WriteSpeechModelAsync(user, model, cancellationToken);
-        return new SpeechModelStatus(model, models.Choosable);
+        return await SpeechModelAsync(user, cancellationToken);
+    }
+
+    internal async Task<SpeechModelStatus> ChooseAutomaticAsync(UserId user, AutomaticTranscription choice, CancellationToken cancellationToken)
+    {
+        if (automatic is null)
+        {
+            throw new TranscriptionConflictException("Automatic transcription is unavailable on this server.");
+        }
+        await store.WriteAutomaticAsync(user, choice, cancellationToken);
+        return await SpeechModelAsync(user, cancellationToken);
     }
 }

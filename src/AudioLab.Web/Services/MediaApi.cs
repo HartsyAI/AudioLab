@@ -62,22 +62,32 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
 
     /// <summary>Lists installed models and the user's saved choice, which may no longer be installed.</summary>
     public Task<SpeechModelStatus> SpeechModelAsync(CancellationToken cancellationToken)
-        => SpeechModelRequestAsync(null, cancellationToken);
+        => SpeechModelRequestAsync(null, null, cancellationToken);
 
     /// <summary>Changes the user's choice for future transcription jobs only.</summary>
     public Task<SpeechModelStatus> ChooseSpeechModelAsync(string model, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        return SpeechModelRequestAsync(new SpeechModelChoice(model), cancellationToken);
+        return SpeechModelRequestAsync(new SpeechModelChoice(model), null, cancellationToken);
     }
 
-    private Task<SpeechModelStatus> SpeechModelRequestAsync(SpeechModelChoice? choice, CancellationToken cancellationToken)
+    /// <summary>Enables or disables automatic transcription of future uploads without changing the speech model.</summary>
+    public Task<SpeechModelStatus> SetAutomaticAsync(bool enabled, CancellationToken cancellationToken) =>
+        SpeechModelRequestAsync(null, new AutomaticTranscription(enabled), cancellationToken);
+
+    private Task<SpeechModelStatus> SpeechModelRequestAsync(
+        SpeechModelChoice? choice, AutomaticTranscription? automatic, CancellationToken cancellationToken)
     {
         return RunAsync(
             async () =>
             {
-                using HttpRequestMessage request = new(choice is null ? HttpMethod.Get : HttpMethod.Put, "api/transcription/speech-model");
-                if (choice is not null)
+                string url = "api/transcription/speech-model" + (automatic is null ? string.Empty : "/automatic");
+                using HttpRequestMessage request = new(choice is null && automatic is null ? HttpMethod.Get : HttpMethod.Put, url);
+                if (automatic is not null)
+                {
+                    request.Content = JsonContent.Create(automatic, TranscriptJsonContext.Default.AutomaticTranscription);
+                }
+                else if (choice is not null)
                 {
                     request.Content = JsonContent.Create(choice, TranscriptJsonContext.Default.SpeechModelChoice);
                 }

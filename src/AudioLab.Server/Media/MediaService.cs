@@ -16,7 +16,8 @@ public sealed class MediaService(
     PeakRebuilder rebuilder,
     IMediaQuota quota,
     ILogger<MediaService> logger,
-    IMediaRemoval? removal = null)
+    IMediaRemoval? removal = null,
+    IMediaAdded? added = null)
 {
     private const int CopyBufferBytes = 80 * 1024;
 
@@ -69,7 +70,13 @@ public sealed class MediaService(
                 Sha256 = hash,
                 Created = time.GetUtcNow(),
             };
-            return await store.CommitAsync(record, temp, tempPeaks, cancellationToken);
+            MediaRecord saved = await store.CommitAsync(record, temp, tempPeaks, cancellationToken);
+            if (added is not null)
+            {
+                // The file now belongs to the user even if the HTTP caller disconnects.
+                await added.AddedAsync(saved, CancellationToken.None);
+            }
+            return saved;
         }
         finally
         {

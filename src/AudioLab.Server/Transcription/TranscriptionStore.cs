@@ -17,6 +17,34 @@ public sealed class TranscriptionStore(StoreRoot root, AtomicFile atomic, ILogge
     /// <summary>The store's paths.</summary>
     public StorePaths Paths => root.Paths;
 
+    // Missing means the default. An unreadable existing preference must never silently opt the user back in.
+    internal async Task<bool> AutomaticAsync(UserId user, CancellationToken cancellationToken)
+    {
+        try
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(AutomaticPath(user), cancellationToken);
+            return JsonSerializer.Deserialize(bytes, TranscriptJsonContext.Default.AutomaticTranscription)?.Enabled == true;
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            TranscriptionLog.FileFailed(logger, exception.GetType().Name);
+            return false;
+        }
+    }
+
+    internal Task WriteAutomaticAsync(UserId user, AutomaticTranscription choice, CancellationToken cancellationToken)
+    {
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(choice, TranscriptJsonContext.Default.AutomaticTranscription);
+        Directory.CreateDirectory(Paths.TranscriptsDirectory(user));
+        return atomic.WriteAsync(AutomaticPath(user), bytes, cancellationToken);
+    }
+
+    private string AutomaticPath(UserId user) => Path.Combine(Paths.TranscriptsDirectory(user), "automatic.json");
+
     /// <summary>Writes a job's state file, atomically.</summary>
     public Task WriteStateAsync(UserId user, MediaId id, TranscriptionJobFile file, CancellationToken cancellationToken)
     {

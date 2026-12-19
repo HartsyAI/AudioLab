@@ -21,4 +21,11 @@
             }
         </div>
     }
+    @if (!_busy && _error is null && _status?.Automatic is { } enabled)
+    {
+        <Toggle Label="@(enabled ? "Auto-transcribe on" : "Auto-transcribe off")" Name="Auto-transcribe" On="enabled" Tone="ToggleTone.Accent"
+                OnClick="() => RequestAsync(null, !enabled)" />
+        <p>Transcribe audio you upload or add to a project when the selected model is installed.
+            Each file uses about one model call per 30 seconds of audio. Turning this off leaves existing jobs in place.</p>
+    }
 </Dialog>

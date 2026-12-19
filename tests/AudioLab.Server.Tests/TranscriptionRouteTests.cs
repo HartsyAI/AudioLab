@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
+using AudioLab.Core.Model;
 using AudioLab.Core.Transcription;
 using AudioLab.Server.Transcription;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +37,7 @@ public sealed class TranscriptionRouteTests
         await using RunningServer server = await RunningServer.StartAsync(
             new Dictionary<string, string?> { ["AudioLab:Transcription:ModelTimeout"] = "00:00:05", ["AudioLab:Transcription:Retries"] = "0" },
             services => services.AddSingleton<ISpeechModel>(new HangingSpeechModel()));
+        await SetAutomaticAsync(server.Client, false);
         string id = await UploadAsync(server.Client, "clip.wav");
 
         HttpResponseMessage first = await server.Client.PostAsync($"/api/media/{id}/transcription", null);
@@ -170,6 +173,67 @@ public sealed class TranscriptionRouteTests
             "application/json");
         HttpResponseMessage refused = await server.Client.PutAsync("/api/transcription/speech-model", chosen);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task AProxyUploadCannotStartWorkWithoutProcessingPermission()
+    {
+        FakeSpeechModel model = new();
+        await using RunningServer server = await RunningServer.StartAsync(
+            ExportTestSupport.Swarm(), services => services.AddSingleton<ISpeechModel>(model));
+        MediaSummary file = await ExportTestSupport.UploadAsync(server, TranscriptionTestSupport.Wav(), "alice");
+        using HttpRequestMessage request = ExportTestSupport.Request(HttpMethod.Get, $"/api/media/{file.Id}/transcription", "alice");
+        using HttpResponseMessage response = await server.Client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(0, model.Calls);
+    }
+
+    [Fact]
+    public async Task AddingAnExistingUploadStartsOneJobAndReferencingItAgainNeverReplacesIt()
+    {
+        FakeSpeechModel model = new();
+        await using RunningServer server = await RunningServer.StartAsync(null, services => services.AddSingleton<ISpeechModel>(model));
+        await SetAutomaticAsync(server.Client, false);
+        MediaSummary media = await ExportTestSupport.UploadAsync(server, TranscriptionTestSupport.Wav());
+        ProjectId project = await ExportTestSupport.CreateProjectAsync(server);
+        await SetAutomaticAsync(server.Client, true);
+        await ExportTestSupport.AddClipAsync(server, UserId.Local, project, media);
+        await WaitForStateAsync(server.Client, media.Id, "done");
+        ProjectId other = await ExportTestSupport.CreateProjectAsync(server, "Other song");
+        await ExportTestSupport.AddClipAsync(server, UserId.Local, other, media);
+        await WaitForStateAsync(server.Client, media.Id, "done");
+        Assert.Equal(1, model.Calls);
+    }
+
+    [Fact]
+    public async Task UploadStartsOnlyWhenEnabledAndTheChosenModelIsInstalled()
+    {
+        FakeSpeechModel model = new() { ModelId = SpeechModelCatalog.DefaultSpeechModel };
+        await using RunningServer server = await RunningServer.StartAsync(null, services => services.AddSingleton<ISpeechModel>(model));
+        string first = await UploadAsync(server.Client, "automatic.wav");
+        await WaitForStateAsync(server.Client, first, "done");
+        await SetAutomaticAsync(server.Client, false);
+        string skipped = await UploadAsync(server.Client, "manual.wav");
+        using HttpResponseMessage missing = await server.Client.GetAsync($"/api/media/{skipped}/transcription");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        await SetAutomaticAsync(server.Client, true);
+        string last = await UploadAsync(server.Client, "next.wav");
+        await WaitForStateAsync(server.Client, last, "done");
+        Assert.Equal(2, model.Calls);
+
+        await using RunningServer empty = await RunningServer.StartAsync();
+        string id = await UploadAsync(empty.Client, "no-model.wav");
+        using HttpResponseMessage noModel = await empty.Client.GetAsync($"/api/media/{id}/transcription");
+        Assert.Equal(HttpStatusCode.NotFound, noModel.StatusCode);
+    }
+
+    private static async Task SetAutomaticAsync(HttpClient client, bool enabled)
+    {
+        using HttpResponseMessage response = await client.PutAsJsonAsync("/api/transcription/speech-model/automatic",
+            new AutomaticTranscription(enabled), TranscriptJsonContext.Default.AutomaticTranscription);
+        response.EnsureSuccessStatusCode();
+        SpeechModelStatus? status = await response.Content.ReadFromJsonAsync(TranscriptJsonContext.Default.SpeechModelStatus);
+        Assert.Equal(enabled, status?.Automatic);
     }
 
     private static async Task<string> UploadAsync(HttpClient client, string name)

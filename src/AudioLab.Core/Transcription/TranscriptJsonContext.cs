@@ -15,6 +15,7 @@ namespace AudioLab.Core.Transcription;
 [JsonSerializable(typeof(TranscriptionStatus))]
 [JsonSerializable(typeof(SpeechModelChoice))]
 [JsonSerializable(typeof(SpeechModelStatus))]
+[JsonSerializable(typeof(AutomaticTranscription))]
 public sealed partial class TranscriptJsonContext : JsonSerializerContext
 {
 }

@@ -10,7 +10,7 @@ namespace AudioLab.Server.Transcription;
 /// One lock (<see cref="_mutex"/>) guards the table and the rotation. Model calls and file reads of a chunk run outside it, so a route
 /// that asks for a status never waits for a model. Only <see cref="StepAsync"/> runs chunks, so there is one model call at a time.
 /// </remarks>
-public sealed class TranscriptionJobs : IMediaRemoval
+public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
 {
     private readonly TranscriptionStore _store;
     private readonly MediaStore _media;
@@ -72,11 +72,40 @@ public sealed class TranscriptionJobs : IMediaRemoval
     public async Task<StartOutcome> StartAsync(UserId user, MediaRecord record, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(record);
+        string model = await _store.ReadSpeechModelAsync(user, cancellationToken) ?? SpeechModelCatalog.DefaultSpeechModel;
+        return await StartCoreAsync(user, record, model, false, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task AddedAsync(MediaRecord record, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        try
+        {
+            if (_models.Choosable.Count == 0 || !await _store.AutomaticAsync(record.Owner, cancellationToken))
+            {
+                return;
+            }
+            string model = await _store.ReadSpeechModelAsync(record.Owner, cancellationToken) ?? SpeechModelCatalog.DefaultSpeechModel;
+            if (_models.Choosable.Contains(model, StringComparer.Ordinal))
+            {
+                await StartCoreAsync(record.Owner, record, model, true, cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is not (OutOfMemoryException or OperationCanceledException))
+        {
+            // The upload or edit has committed. Its owner can start manually once the job store recovers.
+            TranscriptionLog.StoreFailed(_logger, exception.GetType().Name);
+        }
+    }
+
+    private async Task<StartOutcome> StartCoreAsync(
+        UserId user, MediaRecord record, string model, bool automatic, CancellationToken cancellationToken)
+    {
         await WhenLoadedAsync();
         double duration = _source.DurationOf(record);
         int chunks = TranscriptionWindows.CountOf(duration);
         JobKey key = new(user, record.Id);
-        string model = await _store.ReadSpeechModelAsync(user, cancellationToken) ?? SpeechModelCatalog.DefaultSpeechModel;
         await _media.PrepareAsync(user, cancellationToken);
         await _mutex.WaitAsync(cancellationToken);
         try
@@ -87,12 +116,15 @@ public sealed class TranscriptionJobs : IMediaRemoval
                 throw new MediaNotFoundException();
             }
             TranscriptionJob? existing = _jobs.TryGetValue(key, out TranscriptionJob? found) ? found : null;
-            if (existing is not null && await AnswersStartAsync(existing, user, record, model, cancellationToken))
+            if (existing is not null && (automatic || existing.File.State != TranscriptionState.Waiting
+                && await AnswersStartAsync(existing, user, record, model, cancellationToken)))
             {
                 return new StartOutcome(StatusOf(existing), false);
             }
             int open = OpenCount(user);
-            if (open >= _options.MaxQueuedPerUser)
+            bool waiting = open >= _options.MaxQueuedPerUser || _jobs.Values.Any(job =>
+                job.Owner == user && job.File.State == TranscriptionState.Waiting);
+            if (waiting && !automatic)
             {
                 throw new TranscriptionLimitException(
                     $"You already have {open} transcriptions queued or running; the most is {_options.MaxQueuedPerUser}. "
@@ -101,7 +133,11 @@ public sealed class TranscriptionJobs : IMediaRemoval
             // The chunk log of the job being replaced is parked, never read, until the new state is written; a failed write puts it back (D92).
             _store.ParkChunks(user, record.Id);
             DateTimeOffset now = _time.GetUtcNow();
-            TranscriptionJobFile file = NewFile(user, record, chunks, duration, now, model);
+            TranscriptionJobFile file = NewFile(user, record, chunks, duration, now, model) with
+            {
+                State = waiting ? TranscriptionState.Waiting : TranscriptionState.Queued,
+                Order = ++_sequence,
+            };
             try
             {
                 await _store.WriteStateAsync(user, record.Id, file, cancellationToken);
@@ -116,7 +152,7 @@ public sealed class TranscriptionJobs : IMediaRemoval
             TranscriptionJob job = new(user, record.Id)
             {
                 File = file,
-                Sequence = ++_sequence,
+                Sequence = file.Order,
                 Duration = duration,
             };
             _jobs.Add(key, job);
@@ -162,9 +198,11 @@ public sealed class TranscriptionJobs : IMediaRemoval
             TranscriptionJob job = Find(user, id);
             switch (job.File.State)
             {
+                case TranscriptionState.Waiting:
                 case TranscriptionState.Queued:
                 case TranscriptionState.Paused:
                     await SetStateAsync(job, TranscriptionState.Cancelled, null, cancellationToken);
+                    Wake();
                     break;
                 case TranscriptionState.Running:
                     job.CancelRequested = true;
@@ -193,7 +231,7 @@ public sealed class TranscriptionJobs : IMediaRemoval
         try
         {
             TranscriptionJob job = Find(user, id);
-            if (job.File.State is TranscriptionState.Queued or TranscriptionState.Running or TranscriptionState.Done)
+            if (job.File.State is TranscriptionState.Waiting or TranscriptionState.Queued or TranscriptionState.Running or TranscriptionState.Done)
             {
                 throw new TranscriptionConflictException($"The transcription is {Describe(job.File.State)}; it cannot be resumed.");
             }
@@ -289,7 +327,8 @@ public sealed class TranscriptionJobs : IMediaRemoval
         try
         {
             if (_jobs.TryGetValue(new JobKey(user, id), out TranscriptionJob? job)
-                && job.File.State is TranscriptionState.Queued or TranscriptionState.Running or TranscriptionState.Paused)
+                && job.File.State is TranscriptionState.Waiting or TranscriptionState.Queued
+                    or TranscriptionState.Running or TranscriptionState.Paused)
             {
                 throw new MediaTranscriptionBusyException("A transcription of this file is queued or running; cancel it before deleting the file.");
             }
@@ -340,7 +379,8 @@ public sealed class TranscriptionJobs : IMediaRemoval
                 {
                     continue;
                 }
-                TranscriptionJob job = new(owner, media) { Sequence = ++_sequence, Duration = file.Duration };
+                _sequence = Math.Max(_sequence, file.Order);
+                TranscriptionJob job = new(owner, media) { Sequence = file.Order, Duration = file.Duration };
                 job.File = file;
                 if (file.State is TranscriptionState.Running or TranscriptionState.Paused)
                 {
@@ -375,11 +415,40 @@ public sealed class TranscriptionJobs : IMediaRemoval
         job.Reached = kept.Count == 0 ? 0 : TranscriptionWindows.At(kept.Count - 1, job.Duration).OwnedEndSeconds;
     }
 
+    // Under the jobs lock. Count each owner's available places once per turn, keeping admission in upload order.
+    private async Task AdmitWaitingAsync(CancellationToken cancellationToken)
+    {
+        Dictionary<UserId, int> places = [];
+        foreach (TranscriptionJob job in _jobs.Values.Where(job => job.File.State == TranscriptionState.Waiting).OrderBy(job => job.Sequence))
+        {
+            if (!places.TryGetValue(job.Owner, out int count))
+            {
+                count = _options.MaxQueuedPerUser - OpenCount(job.Owner);
+                places[job.Owner] = count;
+            }
+            if (count <= 0)
+            {
+                continue;
+            }
+            try
+            {
+                await SetStateAsync(job, TranscriptionState.Queued, null, cancellationToken);
+                places[job.Owner] = count - 1;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                TranscriptionLog.StoreFailed(_logger, exception.GetType().Name);
+                FailInMemory(job);
+            }
+        }
+    }
+
     private async Task<TranscriptionJob?> TakeTurnAsync(CancellationToken cancellationToken)
     {
         await _mutex.WaitAsync(cancellationToken);
         try
         {
+            await AdmitWaitingAsync(cancellationToken);
             foreach (TranscriptionJob queued in _jobs.Values.Where(job => job.File.State == TranscriptionState.Queued).OrderBy(job => job.Sequence))
             {
                 if (_turns.Count >= _options.MaxRunning)
@@ -399,6 +468,7 @@ public sealed class TranscriptionJobs : IMediaRemoval
                     // Any failure of the write fails this job, so one job's state file never stops the others. The file still says queued.
                     TranscriptionLog.StoreFailed(_logger, exception.GetType().Name);
                     FailInMemory(queued);
+                    Wake();
                     continue;
                 }
                 _turns.AddLast(queued);
@@ -814,6 +884,7 @@ public sealed class TranscriptionJobs : IMediaRemoval
 
     private static string Describe(TranscriptionState state) => state switch
     {
+        TranscriptionState.Waiting => "waiting",
         TranscriptionState.Done => "done",
         TranscriptionState.Failed => "failed",
         TranscriptionState.Cancelled => "cancelled",
