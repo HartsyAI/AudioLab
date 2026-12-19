@@ -62,6 +62,12 @@ public sealed class BeatEditor(LiveProject live)
         return EditRunner.RunAsync(live, project => live.SendAsync(new SetBeatLaneGain { Project = project, Lane = lane, Gain = gain }));
     }
 
+    /// <summary>Assigns stored audio to a pad, or clears its sample without changing its name, steps or gain.</summary>
+    public Task<EditResult> SetLaneMediaAsync(BeatLaneId lane, MediaId? media)
+    {
+        return EditRunner.RunAsync(live, project => live.SendAsync(new SetBeatLaneMedia { Project = project, Lane = lane, Media = media }));
+    }
+
     /// <summary>Opens a gesture for a paint drag; every command sent with it is one undo step once it ends.</summary>
     public string BeginStroke() => live.NewGesture();
 

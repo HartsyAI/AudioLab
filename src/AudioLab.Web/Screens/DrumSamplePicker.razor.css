@@ -1,0 +1,9 @@
+.pad-files {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    max-height: calc(var(--control-md) * 6);
+    overflow: auto;
+    padding: var(--space-4);
+}

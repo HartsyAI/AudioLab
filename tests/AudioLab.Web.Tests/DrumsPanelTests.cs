@@ -1,11 +1,14 @@
 using AudioLab.Core.Model;
 using AudioLab.Core.Rules;
+using AudioLab.Web.Components;
 using AudioLab.Web.Interop;
+using AudioLab.Web.Media;
 using AudioLab.Web.Screens;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AudioLab.Web.Tests;
 
@@ -63,10 +66,66 @@ public sealed class DrumsPanelTests
     private static void Services(IServiceCollection services, FakeFocus focus)
     {
         services.AddSingleton<IElementFocus>(focus);
+        services.AddSingleton(_ => Library());
         services.AddSingleton<INativeOverlay, NoOverlay>();
         services.AddSingleton<DrumKeys>();
         services.AddSingleton<DrumDrags>();
         services.AddSingleton<IElementMetrics>(new FakeMetrics());
+    }
+
+    private static MediaLibrary Library()
+    {
+        FakeMediaServer server = new(["m1", "m2"]);
+        HttpClient http = new(server) { BaseAddress = new Uri("http://audiolab.test/") };
+        MediaApi api = new(http, http);
+        return new MediaLibrary(api, new ToastService(TimeProvider.System), TimeProvider.System, NullLogger<MediaLibrary>.Instance);
+    }
+
+    /// <summary>Two files can share a name. A remote replacement blocks a pending local choice, even with the same label.</summary>
+    [Fact]
+    public async Task PadChoicesUseFileIdsAndRejectConcurrentReplacements()
+    {
+        MediaLibrary library = Library();
+        await library.LoadAsync();
+        BeatLane lane = Lane(_kick, "Kick");
+        List<(BeatLaneId Lane, MediaId? Media)> sent = [];
+        BeatActions beats = new()
+        {
+            SetLaneMedia = (id, file) =>
+            {
+                sent.Add((id, file));
+                return Task.FromResult(EditResult.Applied(true, []));
+            },
+        };
+        Dictionary<string, object?> values = new()
+        {
+            ["Lane"] = lane,
+            ["Actions"] = Editable(beats),
+            ["Library"] = library,
+        };
+        RenderedMarkup view = await RenderedMarkup.StartAsync<DrumSamplePicker>(
+            values, services => services.AddSingleton<INativeOverlay, NoOverlay>());
+        try
+        {
+            DrumSamplePicker picker = view.Component<DrumSamplePicker>();
+            picker.Pick("m2");
+            values["Lane"] = lane with { Media = MediaId.From("m1") };
+            await view.RenderAgainAsync(values);
+            await view.RunAsync(picker.ApplyAsync);
+            Assert.Empty(sent);
+            values["Lane"] = null;
+            await view.RenderAgainAsync(values);
+            values["Lane"] = lane with { Media = MediaId.From("m1") };
+            await view.RenderAgainAsync(values);
+            picker.Pick("m2");
+            await view.RunAsync(picker.ApplyAsync);
+            Assert.Equal((_kick, (MediaId?)MediaId.From("m2")), Assert.Single(sent));
+        }
+        finally
+        {
+            view.TakeDown();
+            await view.DisposeServicesAsync();
+        }
     }
 
     /// <summary>Renders the drums tab and keeps it, so that its events can be raised and its focus read.</summary>
