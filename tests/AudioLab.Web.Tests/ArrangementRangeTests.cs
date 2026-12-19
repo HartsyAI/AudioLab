@@ -1,6 +1,7 @@
 using AudioLab.Core.Commands;
 using AudioLab.Core.Model;
 using AudioLab.Core.Realtime;
+using AudioLab.Web.Screens;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
 
@@ -9,6 +10,33 @@ namespace AudioLab.Web.Tests;
 /// <summary>A time selection identifies the intended tracks even when the view or the project changes.</summary>
 public sealed class ArrangementRangeTests
 {
+    /// <summary>A backwards selection spanning a minute shows its bounds and elapsed time without changing edit precision.</summary>
+    [Fact]
+    public async Task SelectionCountersIncludeElapsedTimeAndDisappearWhenRowsChange()
+    {
+        Track first = Song.NewTrack("a");
+        Track last = Song.NewTrack("b");
+        ProjectDocument song = Song.Empty().With(first, last);
+        ArrangementRange? range = ArrangementRange.Between(song, 1, 0, 61.1251, 59.75);
+        using HttpClient http = new();
+        Task<RenderedMarkup> Draw(ProjectDocument document) => RenderedMarkup.OfAsync<RangeBar>(new Dictionary<string, object?>
+        {
+            ["Document"] = document,
+            ["Interval"] = range,
+            ["Actions"] = SessionActions.ReadOnly("Reconnecting."),
+        }, services => SessionServices.Add(services, http));
+
+        RenderedMarkup shown = await Draw(song);
+        Assert.Contains("Tracks 1–2", shown.Texts);
+        Assert.Contains("0:00:59.750", shown.Texts);
+        Assert.Contains("0:01:01.125", shown.Texts);
+        Assert.Contains("0:00:01.375", shown.Texts);
+        Assert.Contains("59.75–61.1251 s", shown.Values("title"));
+        RenderedMarkup stale = await Draw(Song.Empty().With(last, first));
+        Assert.DoesNotContain("Selection times", stale.Values("aria-label"));
+        Assert.DoesNotContain("0:00:01.375", stale.Texts);
+    }
+
     /// <summary>Reverse drags select in project order. Reordering within the selection invalidates it.</summary>
     [Fact]
     public void ReverseDragFollowsOnlyItsOriginalTracks()
