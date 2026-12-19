@@ -11,6 +11,8 @@ namespace AudioLab.Web.Screens;
 /// <summary>The arrangement: one scroll container of rulers, track headers and lanes, with the corner and the headers sticky.</summary>
 public sealed partial class Timeline : IDisposable
 {
+    private Task SetTrackPanAsync((TrackId Track, double Pan) change) => Actions.SetPan(change.Track, change.Pan);
+
     private const string ElementId = "timeline";
 
     /// <summary>Whether a pointer drag selects a range instead of moving a clip.</summary>
