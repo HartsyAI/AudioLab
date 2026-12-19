@@ -9,10 +9,18 @@ namespace AudioLab.Web.Screens;
 /// <summary>What the session screen can do to the project, handed down by the page that owns the connection, and why not when it cannot.</summary>
 public sealed class SessionActions
 {
-    /// <summary>A set of actions that does nothing, with the reason; what the screen shows before the project is live.</summary>
-    public static SessionActions ReadOnly(string reason, Func<Task>? reconnect = null)
+    /// <summary>Blocks project edits but keeps independent HTTP work visible and cancellable during a reconnect.</summary>
+    public static SessionActions ReadOnly(
+        string reason, Func<Task>? reconnect = null, string? separationStatus = null, Func<Task>? cancelSeparation = null)
     {
-        return new SessionActions { CanEdit = false, Reason = reason, Reconnect = reconnect };
+        return new SessionActions
+        {
+            CanEdit = false,
+            Reason = reason,
+            Reconnect = reconnect,
+            SeparationStatus = separationStatus,
+            CancelSeparation = cancelSeparation,
+        };
     }
 
     /// <summary>Whether the project may be edited from here now.</summary>
@@ -113,6 +121,15 @@ public sealed class SessionActions
 
     /// <summary>Conforms the selected audio from its measured or entered tempo to the tempo at the clip start.</summary>
     public Func<AudioClip, double, double, CancellationToken, Task<EditResult>>? Conform { get; init; }
+
+    /// <summary>Separates a clip into the chosen outputs, then places the new tracks.</summary>
+    public Func<AudioClip, string, IReadOnlyList<string>, Task>? Separate { get; init; }
+
+    /// <summary>The current separation's progress, even if the user switched tabs.</summary>
+    public string? SeparationStatus { get; init; }
+
+    /// <summary>Stops waiting for the current separation before track placement begins.</summary>
+    public Func<Task>? CancelSeparation { get; init; }
 
     /// <summary>Save the visible source interval in Media without editing the arrangement.</summary>
     public Func<AudioClip, Task<EditResult>>? SaveSample { get; init; }

@@ -33,6 +33,29 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
     /// <summary>The most bytes a file may have to be sent; a larger one is refused unread, since the browser holds all of it first.</summary>
     public long MaxUploadBytes { get; set; } = DefaultMaxUploadBytes;
 
+    /// <summary>Requests only the audible piece of a clip and waits for the selected outputs in Media.</summary>
+    public Task<StemFiles> SeparateAsync(AudioClip clip, string model, IReadOnlyList<string> outputs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        ArgumentNullException.ThrowIfNull(outputs);
+        StemRequest request = new(model, clip.Offset, AudioLab.Core.Rules.ClipRules.VisibleLength(clip), [.. outputs]);
+        return RunAsync(
+            async () =>
+            {
+                string url = $"{Address(clip.Media.Value)}/stems";
+                using HttpResponseMessage response = await uploads.PostAsJsonAsync(
+                    url, request, MediaJsonContext.Default.StemRequest, cancellationToken);
+                await ApiAnswers.EnsureAsync(response, cancellationToken);
+                StemFiles saved = await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.StemFiles, cancellationToken);
+                if (saved.Files.Count != request.Outputs.Count || request.Outputs.Any(name => !saved.Files.ContainsKey(name)))
+                {
+                    throw new IOException("The server did not return the selected stems. Check Media before retrying.");
+                }
+                return saved;
+            },
+            cancellationToken);
+    }
+
     /// <summary>Reads stem model availability without starting a separation or loading a model.</summary>
     public Task<StemModels> StemModelsAsync(CancellationToken cancellationToken = default)
     {

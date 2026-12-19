@@ -3,24 +3,58 @@
 <section class="stems-panel" aria-label="Stem separation">
     <div class="stems-heading">
         <strong>Stem separation</strong>
-        <Button OnClick="RefreshAsync" Disabled="_busy" DisabledReason="@BusyReason">Refresh models</Button>
+        @if (Actions.CancelSeparation is { } cancel)
+        {
+            <Button OnClick="cancel">Cancel separation</Button>
+        }
+        else
+        {
+            <Button OnClick="RefreshAsync" Disabled="@(BusyReason is not null)" DisabledReason="@BusyReason">Refresh models</Button>
+        }
     </div>
-    @if (_error is not null)
+    @if (_error is not null && Actions.SeparationStatus is null)
     {
         <span role="alert">@_error</span>
     }
     else
     {
         <span role="status">@Status</span>
-        @if (_inventory is { Models.Count: > 0 } inventory)
+        @if (Actions.SeparationStatus is null && Current is { } model)
+        {
+            <div class="stems-model" role="group" aria-label="Separation model">
+                <strong>Model</strong>
+                @foreach (StemModel option in Available)
+                {
+                    <Toggle Name="@option.Id" Label="@option.Id" Tone="ToggleTone.Accent" On="@(model.Id == option.Id)"
+                            OnClick="() => Choose(option)" />
+                }
+                <span class="stems-outputs">@model.Sources.Count stems · CPU</span>
+            </div>
+            <div class="stems-model" role="group" aria-label="Separation presets">
+                <strong>Outputs</strong>
+                <Button OnClick="() => Choose(model)">All stems</Button>
+                <Button OnClick="Karaoke">Karaoke</Button>
+                <span class="stems-outputs">Karaoke pairs vocals with one instrumental track.</span>
+            </div>
+            <div class="stems-choices" role="group" aria-label="Output tracks">
+                @foreach (string name in model.Sources.Append("instrumental"))
+                {
+                    <Toggle Label="@name" Name="@name" On="@_outputs.Contains(name)" Tone="ToggleTone.Accent" OnClick="() => ToggleOutput(name)" />
+                }
+                <Button Variant="ButtonVariant.Primary" OnClick="RunAsync" Disabled="@(Block is not null)" DisabledReason="@Block">
+                    Separate clip
+                </Button>
+            </div>
+        }
+        else if (Actions.SeparationStatus is null && _inventory is { Models.Count: > 0 } inventory)
         {
             <div class="stems-models">
-                @foreach (StemModel model in inventory.Models)
+                @foreach (StemModel entry in inventory.Models)
                 {
                     <div class="stems-model">
-                        <strong>@model.Id</strong>
-                        <span>@(model.CheckpointPresent ? "Checkpoint found" : "Missing checkpoint")</span>
-                        <span class="stems-outputs">@model.Sources.Count stems · @string.Join(", ", model.Sources)</span>
+                        <strong>@entry.Id</strong>
+                        <span>Missing checkpoint</span>
+                        <span class="stems-outputs">@entry.Sources.Count stems · @string.Join(", ", entry.Sources)</span>
                     </div>
                 }
             </div>

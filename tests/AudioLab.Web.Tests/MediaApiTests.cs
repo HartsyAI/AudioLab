@@ -101,6 +101,26 @@ public sealed class MediaApiTests
         Assert.Empty(status.Installed);
     }
 
+    /// <summary>The service receives the visible interval and the requested outputs under the current path base.</summary>
+    [Fact]
+    public async Task SeparateSendsTheSelectedPieceAndChecksTheReturnedParts()
+    {
+        AudioClip clip = Song.Audio("take", 88, 12) with { Offset = 1.25, TrimEnd = 3 };
+        StemFiles files = new(new Dictionary<string, MediaSummary> { ["vocals"] = Song.Media("m1", "vocals.wav", 7.75) });
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes(files, MediaJsonContext.Default.StemFiles);
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        StemFiles saved = await Api(handler).SeparateAsync(clip, "htdemucs", ["vocals"], CancellationToken.None);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("/audiolab/api/media/media-take/stems", sent.Path);
+        StemRequest? request = JsonSerializer.Deserialize(sent.Body, MediaJsonContext.Default.StemRequest);
+        Assert.NotNull(request);
+        Assert.Equal(("htdemucs", 1.25, 7.75), (request.Model, request.Offset, request.Length));
+        Assert.Equal(["vocals"], request.Outputs);
+        Assert.Equal("m1", saved.Files["vocals"].Id);
+        await Assert.ThrowsAsync<IOException>(() => Api(handler).SeparateAsync(clip, "htdemucs", ["vocals", "drums"], CancellationToken.None));
+    }
+
     /// <summary>Reads the stem catalog under the current path base without sending local filenames.</summary>
     [Fact]
     public async Task ReadsStemModels()

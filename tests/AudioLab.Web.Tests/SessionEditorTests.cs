@@ -21,6 +21,43 @@ public sealed class SessionEditorTests
 
     private string[] Applied() => [.. _hub.Sent.Select(sent => sent.Command)];
 
+    /// <summary>Reconnecting disables edits but leaves a running separation visible and cancellable.</summary>
+    [Fact]
+    public async Task SeparationSurvivesReadOnlyActions()
+    {
+        using CancellationTokenSource request = new();
+        Screens.SessionActions actions = Screens.SessionActions.ReadOnly("Connecting", null, "Separating", request.CancelAsync);
+        Assert.False(actions.CanEdit);
+        Assert.Null(actions.Separate);
+        Assert.Equal("Separating", actions.SeparationStatus);
+        await actions.CancelSeparation!();
+        Assert.True(request.IsCancellationRequested);
+    }
+
+    /// <summary>Karaoke placement uses the captured clip, even when the clip now playing differs.</summary>
+    [Fact]
+    public async Task SeparatedFilesGoToTheServerInOneEdit()
+    {
+        (LiveProject live, SessionEditor editor) = await OpenAsync();
+        await using (live)
+        {
+            _hub.Reply = new CommandReply(true, true, 1, [], []);
+            AudioClip clip = Song.Audio("source", 3, 12) with { Offset = 1, TrimEnd = 2 };
+            StemFiles files = new(new Dictionary<string, MediaSummary>
+            {
+                ["vocals"] = Song.Media("voice", "vocals.wav", 9),
+                ["instrumental"] = Song.Media("music", "instrumental.wav", 9),
+            });
+            await editor.AddStemsAsync(clip, files);
+            (string command, string json, string? gesture) = Assert.Single(_hub.Sent);
+            Assert.Equal("stems_add", command);
+            Assert.Null(gesture);
+            AddStemTracks sent = Assert.IsType<AddStemTracks>(CoreCommands.CreateRegistry().Parse(command, json).Command);
+            Assert.Equal((clip.Id, clip.Media, 1.0, 9.0), (sent.Clip, sent.Original, sent.Offset, sent.Length));
+            Assert.Equal([new StemOutput("vocals", MediaId.From("voice")), new StemOutput("instrumental", MediaId.From("music"))], sent.Outputs);
+        }
+    }
+
     /// <summary>Bus creation uses the existing track command without an implicit send.</summary>
     [Fact]
     public async Task AddBusSendsOneTrackCommandWithTheBusKind()
