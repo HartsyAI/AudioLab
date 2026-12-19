@@ -17,6 +17,7 @@ using AudioLab.Server.Realtime;
 using AudioLab.Server.Render;
 using AudioLab.Server.Routes;
 using AudioLab.Server.Services;
+using AudioLab.Server.Stems;
 using AudioLab.Server.Store;
 using AudioLab.Server.Transcription;
 using Microsoft.AspNetCore.Http.Connections;
@@ -125,7 +126,8 @@ public static class ServerHost
         {
             services.AddSingleton(SpeechGpuAdmission.Unverified);
         }
-        services.AddTranscription(options.Transcription);
+        services.AddTranscription(options.Transcription with { ModelsRoot = options.ModelsRoot });
+        services.AddSingleton<StemCatalog>();
         // Automatic work must not bypass a proxy's processing permission or a hosted account's model-time allowance.
         if (options.Door.Kind == DoorKind.Desktop)
         {
@@ -195,6 +197,7 @@ public static class ServerHost
         MediaRoutes.Map(api);
         DecoderRoutes.Map(api);
         TranscriptionRoutes.Map(api);
+        api.MapGet("/stems/models", (StemCatalog catalog) => Results.Json(catalog.List(), MediaJsonContext.Default.StemModels));
         MidiRoutes.Map(api);
         ExportRoutes.Map(api);
         app.MapHub<ProjectHub>(HubProtocol.Path, connection => connection.Transports = HttpTransportType.WebSockets).WithMetadata(new DoorRequired());

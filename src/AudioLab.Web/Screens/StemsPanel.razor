@@ -1,0 +1,29 @@
+@implements IDisposable
+
+<section class="stems-panel" aria-label="Stem separation">
+    <div class="stems-heading">
+        <strong>Stem separation</strong>
+        <Button OnClick="RefreshAsync" Disabled="_busy" DisabledReason="@BusyReason">Refresh models</Button>
+    </div>
+    @if (_error is not null)
+    {
+        <span role="alert">@_error</span>
+    }
+    else
+    {
+        <span role="status">@Status</span>
+        @if (_inventory is { Models.Count: > 0 } inventory)
+        {
+            <div class="stems-models">
+                @foreach (StemModel model in inventory.Models)
+                {
+                    <div class="stems-model">
+                        <strong>@model.Id</strong>
+                        <span>@(model.CheckpointPresent ? "Checkpoint found" : "Missing checkpoint")</span>
+                        <span class="stems-outputs">@model.Sources.Count stems · @string.Join(", ", model.Sources)</span>
+                    </div>
+                }
+            </div>
+        }
+    }
+</section>

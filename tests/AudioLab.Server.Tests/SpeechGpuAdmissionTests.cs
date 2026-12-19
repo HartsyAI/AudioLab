@@ -27,7 +27,7 @@ public sealed class SpeechGpuAdmissionTests
             ["AudioLab:Door:Kind"] = door,
             ["AudioLab:Door:ProxySecret"] = new string('a', 32),
             ["AudioLab:Child:Secret"] = ChildControlTests.ControlSecret,
-            ["AudioLab:Transcription:ModelsRoot"] = folder.Path,
+            ["AudioLab:ModelsRoot"] = folder.Path,
             ["AudioLab:Transcription:Device"] = device,
         };
         string path = Path.Combine(folder.Path, "Audio", "stt", _model.Folder);

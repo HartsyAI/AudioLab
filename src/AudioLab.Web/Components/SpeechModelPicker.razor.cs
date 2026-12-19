@@ -28,7 +28,7 @@ public sealed partial class SpeechModelPicker : IDisposable
             }
             if (_status.Installed.Count == 0)
             {
-                return "No speech models are installed. Set AudioLab:Transcription:ModelsRoot on the server to the folder "
+                return "No speech models are installed. Set AudioLab:ModelsRoot on the server to the folder "
                     + "containing Audio/stt and restart AudioLab.";
             }
             if (!_status.Installed.Contains(_status.Model))

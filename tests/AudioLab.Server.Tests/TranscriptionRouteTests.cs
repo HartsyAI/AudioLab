@@ -160,7 +160,7 @@ public sealed class TranscriptionRouteTests
     {
         using TempFolder models = new();
         await using RunningServer server = await RunningServer.StartAsync(
-            new Dictionary<string, string?> { ["AudioLab:Transcription:ModelsRoot"] = models.Path },
+            new Dictionary<string, string?> { ["AudioLab:ModelsRoot"] = models.Path },
             null);
 
         HttpResponseMessage read = await server.Client.GetAsync("/api/transcription/speech-model");

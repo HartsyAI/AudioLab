@@ -1,0 +1,39 @@
+.stems-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-12);
+    padding: var(--space-12);
+    min-height: 0;
+    overflow: auto;
+    color: var(--text-soft);
+    font-size: var(--font-size-body);
+}
+
+.stems-heading,
+.stems-model {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-12);
+}
+
+.stems-heading {
+    justify-content: space-between;
+    color: var(--text);
+}
+
+.stems-model {
+    border-top: 1px solid var(--line);
+    padding: var(--space-10) 0;
+}
+
+.stems-model strong {
+    color: var(--text);
+    min-width: 8rem;
+}
+
+.stems-outputs {
+    margin-left: auto;
+    font-size: var(--font-size-label);
+}
