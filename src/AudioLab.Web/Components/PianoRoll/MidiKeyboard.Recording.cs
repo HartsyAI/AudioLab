@@ -17,6 +17,7 @@ public sealed partial class MidiKeyboard
     private bool _startedPlayback;
     private bool _saving;
     private bool _disposed;
+    private (TransportState Transport, bool Loop, bool Ready) _lastPlayback;
 
     /// <summary>The project and tempo map for the take.</summary>
     [Parameter, EditorRequired]
@@ -47,6 +48,16 @@ public sealed partial class MidiKeyboard
     ];
 
     private void SetBars(string bars) => _bars = bars;
+
+    private void PlaybackChanged()
+    {
+        (TransportState, bool, bool) current = (Playback.Transport, Playback.Looping, Playback.EngineRunning);
+        if (!_disposed && current != _lastPlayback)
+        {
+            _lastPlayback = current;
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
 
     private async Task StartRecordingAsync()
     {

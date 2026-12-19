@@ -67,6 +67,23 @@ public sealed class LiveHostTests
     private static ProjectDocument Keys(Instrument instrument) => SynthProject.Project(SynthProject.InstrumentTrack("keys", instrument));
 
     [Fact]
+    public async Task AQueuedChunkRetainsItsOwnPassUntilTheAudioThreadConsumesIt()
+    {
+        LiveHost host = HostOf(Clips());
+        await Send(host, Keys(InstrumentPresets.CreateSynth("Soft Keys")), 1);
+        PlaybackRing ring = new(Chunk, 2);
+        ring.Connect();
+        host.Play(1, 7);
+        ring.Push(host.RenderChunk());
+        host.Stop();
+        host.Play(1, 8);
+        ring.Push(host.RenderChunk());
+        Assert.Equal(7, ring.Pass);
+        ring.Process(Chunk);
+        Assert.Equal(8, ring.Pass);
+    }
+
+    [Fact]
     public async Task CountInAdvancesTheOutputClockButKeepsTheProjectAtTheCue()
     {
         LiveHost host = HostOf(Clips());

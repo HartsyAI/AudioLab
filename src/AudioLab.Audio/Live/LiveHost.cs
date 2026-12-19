@@ -21,8 +21,8 @@ namespace AudioLab.Audio.Live;
 /// </remarks>
 public sealed class LiveHost
 {
-    /// <summary>Bytes before the samples of a chunk: two little-endian doubles, the frame of its first sample and its state (<see cref="Audible"/>, <see cref="PlanNotPlaying"/> or <see cref="NoPlan"/>).</summary>
-    public const int HeaderBytes = 16;
+    /// <summary>Three little-endian doubles precede the samples of each chunk: output frame, playback state and recording pass.</summary>
+    public const int HeaderBytes = 24;
 
     /// <summary>The state of a chunk the listener is due: playing, with a plan.</summary>
     internal const byte Audible = 1;
@@ -46,6 +46,7 @@ public sealed class LiveHost
     private readonly MediaCache _cache;
     private readonly BeatMonitor _beats;
     private readonly NoteMonitor _notes;
+    private int _pass;
     private CancellationTokenSource? _loadCancellation;
     private CancellationTokenSource? _buildCancellation;
     private ProjectDocument? _buildingKey;
@@ -152,7 +153,11 @@ public sealed class LiveHost
     public void NoteOff() => _notes.Stop();
 
     /// <summary>Starts playing from the playhead.</summary>
-    public void Play(int countInBars = 0) => _engine.Play(countInBars);
+    public void Play(int countInBars = 0, int pass = 0)
+    {
+        _engine.Play(countInBars);
+        _pass = pass;
+    }
 
     /// <summary>Stops playing and leaves the playhead where it is.</summary>
     public void Pause() => _engine.Pause();
@@ -182,6 +187,7 @@ public sealed class LiveHost
         preview |= _notes.Mix(samples[.._chunkFrames], samples[_chunkFrames..]);
         double state = _engine.Audible || preview ? Audible : _engine.HasPlan ? PlanNotPlaying : NoPlan;
         BinaryPrimitives.WriteDoubleLittleEndian(_chunk.AsSpan(8), state);
+        BinaryPrimitives.WriteDoubleLittleEndian(_chunk.AsSpan(16), _engine.HasPlan ? _pass : 0);
         return _chunk;
     }
 

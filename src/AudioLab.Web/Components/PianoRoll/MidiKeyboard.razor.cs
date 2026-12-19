@@ -103,6 +103,8 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
             if (ReferenceEquals(_ports, ports))
             {
                 _connected = ports.Names[index];
+                _lastPlayback = (Playback.Transport, Playback.Looping, Playback.EngineRunning);
+                Playback.Changed += PlaybackChanged;
                 _open = false;
                 _busy = false;
             }
@@ -149,6 +151,7 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
         _open = false;
         _busy = false;
         _connected = null;
+        Playback.Changed -= PlaybackChanged;
         if (_ports is { } ports)
         {
             _ports = null;

@@ -10,4 +10,6 @@ namespace AudioLab.Core.Playback;
 /// <param name="Primed">Whether the ring has filled once; nothing is counted before.</param>
 /// <param name="Frames">The frames the audio thread has played since the context started (its <c>currentFrame</c>), whatever the ring held.</param>
 /// <param name="Overflows">Chunks the worker sent while the ring was full, which were dropped; the ring never holds more than it was sized for.</param>
-public sealed record WorkletStats(double Position, int Fill, int MinFill, long Events, long Missed, bool Primed, double Frames, long Overflows = 0);
+/// <param name="Pass">The recording pass of the chunk at the read head, or zero for ordinary playback.</param>
+public sealed record WorkletStats(
+    double Position, int Fill, int MinFill, long Events, long Missed, bool Primed, double Frames, long Overflows = 0, int Pass = 0);

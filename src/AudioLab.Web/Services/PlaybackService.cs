@@ -75,7 +75,8 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>The playhead in seconds: what the audio thread is about to play, or where the playhead was last put.</summary>
     public double Position =>
         _worklet is { Primed: true } worklet && _status is { State: TransportState.Playing } status
-            ? Math.Max(_countCue ?? 0, Folded(worklet.Position / status.SampleRate)) : _requested;
+            ? _countCue is { } cue && worklet.Pass != _countPass ? cue : Math.Max(_countCue ?? 0, Folded(worklet.Position / status.SampleRate))
+            : _requested;
 
     /// <summary>Whether the loop is on.</summary>
     public bool Looping => _loopOn;
@@ -419,12 +420,6 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     {
         _reportedAt = _time.GetTimestamp();
         _worklet = stats;
-        if (_countCue is { } cue && stats.Primed && _status is { State: TransportState.Playing } status)
-        {
-            double offset = stats.Position - (cue * status.SampleRate);
-            // A queued stopped chunk still reports the cue plus the read offset within that chunk.
-            _countReported |= offset < -0.5 || offset >= PlaybackFormat.ChunkFrames;
-        }
         _health.Observe(stats);
     }
 

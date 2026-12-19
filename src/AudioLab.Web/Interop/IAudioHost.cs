@@ -57,7 +57,7 @@ public interface IAudioHost : IDisposable
     public void NoteOff();
 
     /// <summary>Starts playing; nothing happens when the engine is not running.</summary>
-    public void Play(int countInBars = 0);
+    public void Play(int countInBars = 0, int pass = 0);
 
     /// <summary>Pauses; nothing happens when the engine is not running.</summary>
     public void Pause();

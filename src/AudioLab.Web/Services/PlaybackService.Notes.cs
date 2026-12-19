@@ -11,7 +11,7 @@ public sealed partial class PlaybackService : IAuditionSink
     private Task<bool>? _noteStartup;
     private int _keyTurn;
     private double? _countCue;
-    private bool _countReported;
+    private int _countPass;
 
     /// <inheritdoc />
     public string? Unavailable => Available ? null : "This browser cannot start the audio engine.";
@@ -25,9 +25,9 @@ public sealed partial class PlaybackService : IAuditionSink
         ArgumentOutOfRangeException.ThrowIfLessThan(bars, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(bars, 2);
         _countCue = Position;
-        _countReported = false;
+        _countPass = _countPass == int.MaxValue ? 1 : _countPass + 1;
         _commandedPlaying = true;
-        _host.Play(bars);
+        _host.Play(bars, _countPass);
     }
 
     /// <summary>Returns no time for a key received before the cue, even if its callback arrived during playback.</summary>
@@ -35,11 +35,12 @@ public sealed partial class PlaybackService : IAuditionSink
     {
         if (_countCue is { } cue)
         {
-            if (!_countReported || _worklet is null || _status is not { State: TransportState.Playing } status)
+            if (_worklet is not { Primed: true, Fill: > 0 } worklet || worklet.Pass != _countPass
+                || _status is not { State: TransportState.Playing } status)
             {
                 return null;
             }
-            double heard = (_worklet.Position / status.SampleRate) + TimingCorrection(messageAge);
+            double heard = (worklet.Position / status.SampleRate) + TimingCorrection(messageAge);
             return heard >= cue ? heard : null;
         }
         return MidiTime(messageAge);
