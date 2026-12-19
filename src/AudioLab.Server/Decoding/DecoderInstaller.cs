@@ -212,8 +212,7 @@ public sealed class DecoderInstaller
         string archive = Path.Combine(_location.TempFolder, $"{Guid.NewGuid():N}.zip");
         string binary = Path.Combine(_location.TempFolder, $"{Guid.NewGuid():N}.exe");
         using CancellationTokenSource limit = new(_options.InstallTimeout);
-        bool completed = false;
-        bool reported = false;
+        string? failure = "The install stopped unexpectedly, so nothing was installed.";
         try
         {
             await using (FileStream file = new(archive, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferBytes, FileOptions.Asynchronous))
@@ -240,14 +239,13 @@ public sealed class DecoderInstaller
             string target = _location.Binary(build.Package.Version, build.BinaryName);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Move(binary, target, overwrite: true);
-            completed = true;
-            SetPhase(DecoderPhases.Installed);
+            failure = null;
             DecoderLog.Installed(_logger, build.Package.Version);
         }
         catch (Exception exception) when (exception is DecoderInstallFailedException or IOException or HttpRequestException or InvalidDataException
             or UnauthorizedAccessException or OperationCanceledException)
         {
-            string reason = exception switch
+            failure = exception switch
             {
                 DecoderInstallFailedException failed => failed.Message,
                 OperationCanceledException when limit.IsCancellationRequested =>
@@ -255,8 +253,6 @@ public sealed class DecoderInstaller
                 _ => "The download or the extraction failed, so nothing was installed.",
             };
             DecoderLog.InstallFailed(_logger, exception.GetType().Name);
-            Fail(reason);
-            reported = true;
         }
         catch (Exception exception)
         {
@@ -266,15 +262,21 @@ public sealed class DecoderInstaller
         }
         finally
         {
-            if (!completed && !reported)
+            // A terminal status lets the caller inspect the folder or retry the install immediately.
+            try
             {
-                // Any other exception ends the run here as a failure, so the phase never stays at downloading.
-                Fail("The install stopped unexpectedly, so nothing was installed.");
+                TryDelete(archive);
+                TryDelete(binary);
             }
-            // The gate is given back first: an unexpected exception from the deletes below must not leave every later install refused.
-            _running.Release();
-            TryDelete(archive);
-            TryDelete(binary);
+            finally
+            {
+                lock (_lock)
+                {
+                    _phase = failure is null ? DecoderPhases.Installed : DecoderPhases.Failed;
+                    _reason = failure;
+                    _running.Release();
+                }
+            }
         }
     }
 
@@ -327,15 +329,6 @@ public sealed class DecoderInstaller
         lock (_lock)
         {
             _phase = phase;
-        }
-    }
-
-    private void Fail(string reason)
-    {
-        lock (_lock)
-        {
-            _phase = DecoderPhases.Failed;
-            _reason = reason;
         }
     }
 
