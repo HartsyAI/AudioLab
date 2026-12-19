@@ -20,6 +20,59 @@ public sealed class ArrangementMenuTests
 
     private static readonly TrackId _two = TrackId.From("t2");
 
+    /// <summary>Split is inactive on either edge and selects the new right piece when the cut succeeds.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task SplitOnlySendsInsideTheSelectedAudio(double at)
+    {
+        AudioClip audio = Song.Audio("a1", 0, 2);
+        ProjectDocument song = Song.Empty().With(Song.NewTrack("t1", 64, audio));
+        await using Opened opened = await OpenAsync(song, _one, clip: audio.Id, at: at);
+        Assert.Equal(at != 1, opened.Item(Shortcuts.ClipSplit.Id).Disabled);
+        await opened.RunAsync(Shortcuts.ClipSplit.Id);
+        if (at != 1)
+        {
+            Assert.Empty(opened.Hub.Sent);
+            return;
+        }
+        Assert.Equal(at, opened.SentOnce<SplitClip>("clip_split").At);
+        Track track = opened.Live.Document!.Tracks[0];
+        Assert.Equal(2, track.Clips.Count);
+        Assert.Equal(audio.Id, track.Clips[0].Id);
+        Assert.Equal(track.Clips[1].Id, opened.Selection.Clip);
+    }
+
+    /// <summary>Duplicating MIDI selects the copy; the audio split command is never available.</summary>
+    [Fact]
+    public async Task DuplicateMidiSelectsTheNewClip()
+    {
+        MidiClip midi = Song.Midi("m1", 0, 2);
+        await using Opened opened = await OpenAsync(Song.Empty().With(Song.WithMidi("t1", midi)), _one, clip: midi.Id, at: 1);
+        Assert.True(opened.Item(Shortcuts.ClipSplit.Id).Disabled);
+        await opened.RunAsync(Shortcuts.ClipSplit.Id);
+        await opened.RunAsync(Shortcuts.ClipDuplicate.Id);
+        Assert.Equal(midi.Id, opened.SentOnce<DuplicateClip>("clip_duplicate").Clip);
+        Assert.Equal(opened.Live.Document!.Tracks[0].MidiClips[1].Id, opened.Selection.Clip);
+    }
+
+    /// <summary>Shuffle delete closes the gap on the selected track without changing the other track.</summary>
+    [Fact]
+    public async Task DeleteMidiInShuffleClosesJustItsOwnGap()
+    {
+        MidiClip midi = Song.Midi("m1", 0, 2);
+        ProjectDocument song = Song.Empty().With(
+            Song.WithMidi("t1", midi, Song.Midi("m2", 3, 1)), Song.WithMidi("t2", Song.Midi("m3", 3, 1)));
+        song = song with { View = song.View with { EditMode = EditMode.Shuffle } };
+        await using Opened opened = await OpenAsync(song, _one, clip: midi.Id);
+        await opened.RunAsync(Shortcuts.ClipDelete.Id);
+        Assert.Equal(midi.Id, opened.SentOnce<DeleteClip>("clip_delete").Clip);
+        Assert.Equal(1, Assert.Single(opened.Live.Document!.Tracks[0].MidiClips).Start);
+        Assert.Equal(song.Tracks[1], opened.Live.Document.Tracks[1]);
+        Assert.True(opened.Item(Shortcuts.ClipDelete.Id).Disabled);
+    }
+
     /// <summary>The menu sends one command to copy the selected track.</summary>
     [Fact]
     public async Task DuplicateTrackKeepsTheOriginalAndAddsTheCopyAfterIt()
@@ -294,7 +347,8 @@ public sealed class ArrangementMenuTests
     }
 
     // A page of one menu over a hub that, as the server does, applies each command and sends the new revision before it answers.
-    private static async Task<Opened> OpenAsync(ProjectDocument document, TrackId? selected = null, bool editable = true, bool serve = true)
+    private static async Task<Opened> OpenAsync(
+        ProjectDocument document, TrackId? selected = null, bool editable = true, bool serve = true, ClipId? clip = null, double at = 0)
     {
         FakeProjectHub hub = new() { JoinDocument = ProjectJson.Write(document) };
         LiveProject live = new(new FakeHubFactory(hub), new CommandSender(_registry));
@@ -305,9 +359,10 @@ public sealed class ArrangementMenuTests
             {
                 (string name, string json, string? _) = hub.Sent[^1];
                 Command command = _registry.Parse(name, json).Command!;
-                ProjectDocument next = Apply(live.Document!, command);
+                CommandResult result = _registry.Execute(live.Document!, command, new IdService());
+                ProjectDocument next = result.Document ?? throw new InvalidOperationException("The menu sent a refused command.");
                 hub.Push(new ProjectChange("song", live.Revision + 1, ProjectJson.Write(next), name));
-                hub.Reply = new CommandReply(true, true, live.Revision, [], []);
+                hub.Reply = new CommandReply(true, true, live.Revision, [], [.. result.Created]);
                 return Task.CompletedTask;
             };
         }
@@ -320,10 +375,17 @@ public sealed class ArrangementMenuTests
                 MoveTrack = new SessionEditor(live).MoveTrackAsync,
                 RemoveTrack = new SessionEditor(live).RemoveTrackAsync,
                 DuplicateTrack = new SessionEditor(live).DuplicateTrackAsync,
+                SplitClip = new SessionEditor(live).SplitClipAsync,
+                DuplicateClip = new SessionEditor(live).DuplicateClipAsync,
+                DeleteClip = new SessionEditor(live).DeleteClipAsync,
             }
             : SessionActions.ReadOnly("Reconnecting to the server.");
         SessionSelection selection = new();
-        if (selected is { } track)
+        if (selected is { } owner && clip is { } chosen)
+        {
+            selection.SelectClip(owner, chosen);
+        }
+        else if (selected is { } track)
         {
             selection.SelectTrack(track);
         }
@@ -334,8 +396,14 @@ public sealed class ArrangementMenuTests
             {
                 services.AddSingleton(selection);
                 SessionServices.Add(services, http);
+                services.AddSingleton(_ =>
+                {
+                    PlaybackService playback = new(new FakeAudioHost(), http, TimeProvider.System);
+                    playback.Seek(at);
+                    return playback;
+                });
             });
-        return new Opened(hub, live, render, actions);
+        return new Opened(hub, live, render, actions, selection);
     }
 
     private static Dictionary<string, object?> Parameters(ProjectDocument document, SessionActions actions) => new()
@@ -344,8 +412,11 @@ public sealed class ArrangementMenuTests
         ["Actions"] = actions,
     };
 
-    private sealed class Opened(FakeProjectHub hub, LiveProject live, RenderedMarkup render, SessionActions actions) : IAsyncDisposable
+    private sealed class Opened(
+        FakeProjectHub hub, LiveProject live, RenderedMarkup render, SessionActions actions, SessionSelection selection) : IAsyncDisposable
     {
+        public SessionSelection Selection => selection;
+
         public FakeProjectHub Hub => hub;
 
         public LiveProject Live => live;

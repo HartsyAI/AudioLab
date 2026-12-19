@@ -404,7 +404,16 @@ public static class Shortcuts
     public static readonly Shortcut GroupUngroup = new("group.ungroup", "Ungroup", "u", Session, Shift: true);
 
     /// <summary>Move the focus to the section and group menu, where a track is moved into a group by choosing it.</summary>
-    public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Tracks, sections and groups", "m", Session);
+    public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Tracks, clips, sections and groups", "m", Session);
+
+    /// <summary>Split the selected audio clip.</summary>
+    public static readonly Shortcut ClipSplit = new("clip.split", "Split audio at playhead", "b", Session, Shift: true);
+
+    /// <summary>Duplicate the selected clip.</summary>
+    public static readonly Shortcut ClipDuplicate = new("clip.duplicate", "Duplicate clip", "c", Session);
+
+    /// <summary>Delete the selected clip.</summary>
+    public static readonly Shortcut ClipDelete = new("clip.delete", "Delete clip", "x", Session, Alt: true);
 
     /// <summary>Move the selected track up a step.</summary>
     public static readonly Shortcut TrackUp = new("track.up", "Move track up", "ArrowUp", Session, Shift: true, Alt: true);
@@ -421,6 +430,7 @@ public static class Shortcuts
     /// <summary>The keys of the section and group menu, in the order they are listed.</summary>
     public static readonly IReadOnlyList<Shortcut> Arrangement =
     [
+        ClipSplit, ClipDuplicate, ClipDelete,
         TrackUp, TrackDown, TrackDuplicate, TrackRemove, SectionAdd, SectionRename, SectionDelete,
         GroupCreate, GroupRename, GroupLeave, GroupUngroup, ArrangementMenu,
     ];

@@ -73,6 +73,18 @@ public sealed class SessionEditor(LiveProject live)
         return RunAsync(project => live.SendAsync(new SetMetronome { Project = project, Enabled = on }));
     }
 
+    /// <summary>Copies an audio or MIDI clip with the placement chosen by Core.</summary>
+    public Task<EditResult> DuplicateClipAsync(ClipId clip) => EditRunner.RunInGestureAsync(
+        live, (project, gesture) => live.SendAsync(new DuplicateClip { Project = project, Clip = clip }, gesture));
+
+    /// <summary>Splits an audio clip at the playhead in seconds.</summary>
+    public Task<EditResult> SplitClipAsync(ClipId clip, double at) => EditRunner.RunInGestureAsync(
+        live, (project, gesture) => live.SendAsync(new SplitClip { Project = project, Clip = clip, At = at }, gesture));
+
+    /// <summary>Deletes a clip using the project's edit mode.</summary>
+    public Task<EditResult> DeleteClipAsync(ClipId clip) => EditRunner.RunInGestureAsync(
+        live, (project, gesture) => live.SendAsync(new DeleteClip { Project = project, Clip = clip }, gesture));
+
     /// <summary>Moves a clip to an absolute start, and to another track when one is given: one gesture, one command, one undo step.</summary>
     public Task<EditResult> MoveClipAsync(ClipId clip, double start, TrackId? track)
     {
