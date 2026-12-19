@@ -1,4 +1,5 @@
 using AudioLab.Core.Transcription;
+using AudioLab.Engine;
 using AudioLab.Server.Transcription;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -144,6 +145,91 @@ public sealed class HartsyInferenceSpeechModelTests
         Assert.Equal("The speech model failed.", error.Message);
         Assert.False(error.Retryable);
         Assert.IsType<InvalidOperationException>(error.InnerException);
+    }
+
+    [Fact]
+    public async Task ReleaseIsExclusiveWithOpeningAndWithANativeCallEvenWhenItsCallerHasGone()
+    {
+        using TempFolder folder = new();
+        WriteInstalledFiles(folder.Path);
+        TimeProvider clock = TimeProvider.System;
+        TaskCompletionSource probing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource admit = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim finish = new(false);
+        int attempts = 0;
+        SwarmVramCoordinator coordinator = new(
+            async (device, token) =>
+            {
+                Interlocked.Increment(ref attempts);
+                probing.TrySetResult();
+                await admit.Task.WaitAsync(_wait, token);
+                return new VramReading(device, 512, true, clock.GetTimestamp());
+            },
+            clock,
+            TimeSpan.FromSeconds(5));
+        SpeechGpuAdmission admission = new(coordinator, (entry, _) => new VramRequest(entry.Id, "gpu0", 512));
+        await using HartsyInferenceSpeechModel model = new(
+            new TranscriptionOptions { ModelsRoot = folder.Path },
+            _custom,
+            NullLogger<HartsyInferenceSpeechModel>.Instance,
+            native: (_, _) =>
+            {
+                entered.TrySetResult();
+                if (!finish.Wait(_wait))
+                {
+                    throw new TimeoutException();
+                }
+                return "ok";
+            },
+            admission: admission);
+
+        using CancellationTokenSource giveUp = new();
+        Task first = model.TranscribeAsync(Window, giveUp.Token);
+        try
+        {
+            await probing.Task.WaitAsync(_wait);
+            Assert.True(model.IsBusy);
+            Assert.False(model.TryReleaseIdle("gpu0"));
+            admit.SetResult();
+            await entered.Task.WaitAsync(_wait);
+            giveUp.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(_wait));
+            Assert.True(model.IsBusy);
+            Assert.False(model.TryReleaseIdle("gpu0"));
+            await Assert.ThrowsAsync<VramRefusal>(() => admission.AcquireAsync(_custom, "auto", CancellationToken.None));
+        }
+        finally
+        {
+            admit.TrySetResult();
+            finish.Set();
+        }
+        await model.TranscribeAsync(Window, CancellationToken.None).WaitAsync(_wait);
+        Assert.False(model.TryReleaseIdle("gpu1"));
+        Assert.True(model.TryReleaseIdle("GPU0"));
+        Assert.False(model.TryReleaseIdle("gpu0"));
+        Assert.Equal(1, attempts);
+        await model.TranscribeAsync(Window, CancellationToken.None).WaitAsync(_wait);
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task ARefusedLoadLeavesTheModelIdleAndShutdownPreventsAnotherOpen()
+    {
+        using TempFolder folder = new();
+        WriteInstalledFiles(folder.Path);
+        HartsyInferenceSpeechModel model = new(
+            new TranscriptionOptions { ModelsRoot = folder.Path },
+            _custom,
+            NullLogger<HartsyInferenceSpeechModel>.Instance,
+            native: (_, _) => throw new InvalidOperationException(),
+            admission: SpeechGpuAdmission.Unverified);
+        SpeechModelException failure = await Assert.ThrowsAsync<SpeechModelException>(() => model.TranscribeAsync(Window, CancellationToken.None));
+        Assert.IsType<VramRefusal>(failure.InnerException);
+        Assert.False(model.IsBusy);
+        Assert.False(model.TryReleaseIdle("gpu0"));
+        await model.DisposeAsync();
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => model.TranscribeAsync(Window, CancellationToken.None));
     }
 
     [Fact]

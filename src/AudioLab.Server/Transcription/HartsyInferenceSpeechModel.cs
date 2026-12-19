@@ -12,7 +12,7 @@ namespace AudioLab.Server.Transcription;
 /// <summary>One speech model, served by HartsyInference's Whisper pipeline on the machine's GPU when there is one (D98).</summary>
 /// <remarks>
 /// The model is read from its folder under <see cref="TranscriptionOptions.ModelsRoot"/>, the folder the registry entry names, and never
-/// downloaded here; the engine is given that same folder. It is opened on the first window and stays resident until the server stops. The
+/// downloaded here; the engine is given that same folder. It is opened on the first window and stays resident until an idle release or shutdown. The
 /// text comes back without times, so each window's text is one segment spanning the audio the window was given. Only one native call runs
 /// at a time: a call still running after its caller gave up holds the model, and a later call waits for it, inside its own model timeout.
 /// </remarks>
@@ -30,7 +30,7 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
     private readonly SpeechModelEntry _entry;
     private readonly ILogger<HartsyInferenceSpeechModel> _logger;
     private readonly Func<float[], AudioRequest, string>? _native;
-    private readonly SemaphoreSlim _open = new(1, 1);
+    private volatile bool _stopped;
     private readonly SemaphoreSlim _busy = new(1, 1);
     private readonly SpeechGpuAdmission? _admission;
     private VramLease? _reservation;
@@ -99,21 +99,32 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
             Audio = new AudioClip { Data = [], Format = "wav" },
             Language = _entry.Language,
         };
-        Func<float[], AudioRequest, string> call = _native ?? await LeaseCallAsync(cancellationToken);
-        // A call the caller gave up on may still hold the model; this one waits for it, inside the model timeout (D93).
+        // Own the model before looking up a cached lease. Release must never land between that lookup and native dispatch.
         await _busy.WaitAsync(cancellationToken);
-        // The native call is not given the token: it cannot be stopped, so the gate is released only when it returns.
-        Task<string> spoken = Task.Run(() =>
+        Task<string> spoken;
+        try
         {
-            try
+            ObjectDisposedException.ThrowIf(_stopped, this);
+            Func<float[], AudioRequest, string> call = await LeaseCallAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            // The caller can stop waiting. Only the native task can return its lease.
+            spoken = Task.Run(() =>
             {
-                return call(samples, request);
-            }
-            finally
-            {
-                _busy.Release();
-            }
-        });
+                try
+                {
+                    return call(samples, request);
+                }
+                finally
+                {
+                    _busy.Release();
+                }
+            });
+        }
+        catch
+        {
+            _busy.Release();
+            throw;
+        }
         string text;
         try
         {
@@ -136,39 +147,58 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        // A native call or a model open still running keeps the lease. Both waits share one deadline of one second, so the stop's total stays
-        // within the host's shutdown timeout (D93); a lease still in use is left to the process.
-        using CancellationTokenSource bound = new(_disposeWait);
-        bool holdsBusy = false;
-        try
+        _stopped = true;
+        if (!await _busy.WaitAsync(_disposeWait))
         {
-            await _busy.WaitAsync(bound.Token);
-            holdsBusy = true;
-            await _open.WaitAsync(bound.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            if (holdsBusy)
-            {
-                _busy.Release();
-            }
             TranscriptionLog.ModelStillBusy(_logger);
             return;
         }
         try
         {
-            _lease?.Dispose();
-            _engine?.Dispose();
-            _reservation?.Dispose();
-            _reservation = null;
-            _lease = null;
-            _engine = null;
+            Unload();
         }
         finally
         {
-            _open.Release();
             _busy.Release();
         }
+    }
+
+    // Only a child GPU reservation names a device. Never wait for an active call or evict a CPU model.
+    internal bool TryReleaseIdle(string device)
+    {
+        if (!_busy.Wait(0))
+        {
+            return false;
+        }
+        try
+        {
+            if (_stopped || _reservation is not { } lease || !string.Equals(lease.Request.Device, device, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            Unload();
+            return true;
+        }
+        catch
+        {
+            // A partially disposed native lease cannot be reused. Keep its reservation until shutdown.
+            _stopped = true;
+            throw;
+        }
+        finally
+        {
+            _busy.Release();
+        }
+    }
+
+    private void Unload()
+    {
+        _lease?.Dispose();
+        _lease = null;
+        _engine?.Dispose();
+        _engine = null;
+        _reservation?.Dispose();
+        _reservation = null;
     }
 
     private static SpeechModelException Map(Exception exception)
@@ -180,28 +210,27 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
 
     private async Task<Func<float[], AudioRequest, string>> LeaseCallAsync(CancellationToken cancellationToken)
     {
-        ITranscriberLease lease = await OpenAsync(cancellationToken);
-        return (samples, request) => lease.Transcribe(samples, TranscriptionWindows.SampleRate, request);
-    }
-
-    private async Task<ITranscriberLease> OpenAsync(CancellationToken cancellationToken)
-    {
-        if (_lease is not null)
+        if (_lease is { } existing)
         {
-            return _lease;
+            return (samples, request) => existing.Transcribe(samples, TranscriptionWindows.SampleRate, request);
         }
-        await _open.WaitAsync(cancellationToken);
+        if (_native is not null && (_admission is null || _reservation is not null))
+        {
+            return _native;
+        }
         try
         {
-            if (_lease is not null)
-            {
-                return _lease;
-            }
             VramLease? reservation = _admission is null ? null : await _admission.AcquireAsync(_entry, _options.Device, cancellationToken);
             InferenceEngine? engine = null;
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (_native is not null)
+                {
+                    reservation?.MarkLoaded();
+                    _reservation = reservation;
+                    return _native;
+                }
                 KnobStore.Set(EngineKnobs.ModelsRoot, _options.ModelsRoot!);
                 engine = new InferenceEngine(_options.Device);
                 // The engine is given the folder the entry names, the same one IsInstalled checked.
@@ -211,7 +240,7 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
                 _reservation = reservation;
                 _engine = engine;
                 _lease = lease;
-                return lease;
+                return (samples, request) => lease.Transcribe(samples, TranscriptionWindows.SampleRate, request);
             }
             catch
             {
@@ -229,10 +258,6 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
         {
             TranscriptionLog.ModelOpenFailed(_logger, exception);
             throw new SpeechModelException(CouldNotOpen, retryable: false, exception);
-        }
-        finally
-        {
-            _open.Release();
         }
     }
 }
