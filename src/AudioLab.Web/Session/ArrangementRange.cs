@@ -18,7 +18,12 @@ public sealed record ArrangementRange(double Start, double End, ValueList<TrackI
         {
             return null;
         }
-        return new ArrangementRange(start, end, [.. document.Tracks.Skip(top).Take(bottom - top + 1).Select(track => track.Id)]);
+        int count = bottom - top + 1;
+        if (document.Tracks.Skip(top).Take(count).Any(track => TrackLayout.Hidden(document, track)))
+        {
+            return null;
+        }
+        return new ArrangementRange(start, end, [.. document.Tracks.Skip(top).Take(count).Select(track => track.Id)]);
     }
 
     /// <summary>The range split command only cuts audio. A boundary must fall inside a clip and leave two usable pieces.</summary>
@@ -64,7 +69,8 @@ public sealed record ArrangementRange(double Start, double End, ValueList<TrackI
         {
             if (document.Tracks[i].Id == Tracks[0])
             {
-                return document.Tracks.Skip(i).Take(Tracks.Count).Select(track => track.Id).SequenceEqual(Tracks) ? i : null;
+                return document.Tracks.Skip(i).Take(Tracks.Count).Where(track => !TrackLayout.Hidden(document, track))
+                    .Select(track => track.Id).SequenceEqual(Tracks) ? i : null;
             }
         }
         return null;

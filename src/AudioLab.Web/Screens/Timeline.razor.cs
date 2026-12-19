@@ -199,6 +199,11 @@ public sealed partial class Timeline : IDisposable
         }
         _laidOut = Document;
         _layout = TrackLayout.Of(Document);
+        if (_drag is { Landing: false } drag && !drag.MatchesRows(Document, _layout))
+        {
+            Pointer.Stop();
+            Finish(drag);
+        }
         _length = SessionExtent.LengthSeconds(Document);
         Zoom.Limit(_length);
         _bars = BarGrid.Lines(Document, _length);
@@ -590,12 +595,19 @@ public sealed partial class Timeline : IDisposable
 
     private void Finish(ClipDrag drag)
     {
-        _drag = null;
+        if (ReferenceEquals(_drag, drag))
+        {
+            _drag = null;
+        }
         Drags.End(drag);
     }
 
     private async Task ReleaseAsync(ClipDrag drag)
     {
+        if (!ReferenceEquals(_drag, drag))
+        {
+            return;
+        }
         ClipMove? move = drag.Commit();
         if (move is not { } send)
         {
@@ -623,6 +635,7 @@ public sealed partial class Timeline : IDisposable
 
     private TrackId? TrackOf(ClipId clip)
     {
-        return Document.Tracks.FirstOrDefault(track => track.Clips.Any(c => c.Id == clip) || track.MidiClips.Any(c => c.Id == clip))?.Id;
+        return Document.Tracks.FirstOrDefault(track => !TrackLayout.Hidden(Document, track)
+            && (track.Clips.Any(c => c.Id == clip) || track.MidiClips.Any(c => c.Id == clip)))?.Id;
     }
 }
