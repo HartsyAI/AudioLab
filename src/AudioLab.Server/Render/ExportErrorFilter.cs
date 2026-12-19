@@ -1,4 +1,5 @@
 using AudioLab.Audio;
+using Microsoft.AspNetCore.Connections;
 
 namespace AudioLab.Server.Render;
 
@@ -20,7 +21,9 @@ public sealed class ExportErrorFilter(ILogger<ExportErrorFilter> logger) : IEndp
         {
             return await next(context);
         }
-        catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
+        // A reset can reach the response writer before Kestrel signals RequestAborted.
+        catch (Exception exception) when (exception is ConnectionResetException
+            || (exception is OperationCanceledException or IOException && http.RequestAborted.IsCancellationRequested))
         {
             RenderLog.ExportAborted(logger, "the client went away");
             return Cut(http);

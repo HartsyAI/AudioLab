@@ -1,4 +1,5 @@
 using AudioLab.Core.Model;
+using AudioLab.Core.Rules;
 using AudioLab.Web.Media;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
@@ -28,6 +29,9 @@ public sealed class SessionActions
 
     /// <summary>Adds an instrument track, which holds MIDI clips.</summary>
     public Func<Task> AddInstrumentTrack { get; init; } = () => Task.CompletedTask;
+
+    /// <summary>Adds a bus without moving the selection away from the track that will send to it.</summary>
+    public Func<Task> AddBus { get; init; } = () => Task.CompletedTask;
 
     /// <summary>What can be done to MIDI clips.</summary>
     public MidiActions Midi { get; init; } = new();
@@ -60,6 +64,18 @@ public sealed class SessionActions
     /// <summary>Asks for the new name of a track.</summary>
     public Func<TrackId, Task> RenameTrack { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>Edits one visual property of a track at a time.</summary>
+    public AppearanceActions Appearance { get; init; } = new();
+
+    /// <summary>Moves a track one step within the list or its group.</summary>
+    public Func<TrackId, MoveDirection, Task<EditResult>> MoveTrack { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Removes a track after confirmation.</summary>
+    public Func<TrackId, Task<EditResult>> RemoveTrack { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Copies a track beside the original in the same group.</summary>
+    public Func<TrackId, Task<EditResult>> DuplicateTrack { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Toggles the mute of a track.</summary>
     public Func<TrackId, Task> ToggleMute { get; init; } = _ => Task.CompletedTask;
 
@@ -71,6 +87,15 @@ public sealed class SessionActions
 
     /// <summary>Sets the pan of a track, from -1 (left) to 1 (right).</summary>
     public Func<TrackId, double, Task<EditResult>> SetPan { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Copies a clip on its track.</summary>
+    public Func<ClipId, Task<EditResult>> DuplicateClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Splits an audio clip at a time on the timeline.</summary>
+    public Func<ClipId, double, Task<EditResult>> SplitClip { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Deletes a clip.</summary>
+    public Func<ClipId, Task<EditResult>> DeleteClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
     /// <summary>Moves a clip.</summary>
     public Func<ClipMove, Task> MoveClip { get; init; } = _ => Task.CompletedTask;

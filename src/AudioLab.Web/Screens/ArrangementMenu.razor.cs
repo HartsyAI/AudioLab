@@ -25,6 +25,10 @@ public sealed partial class ArrangementMenu : IDisposable
 
     private SectionId? _shownSection;
 
+    private AudioClip? _selectedAudio;
+
+    private bool _canSplit;
+
     private SectionId? _renamingSection;
 
     private GroupId? _renamingGroup;
@@ -36,6 +40,10 @@ public sealed partial class ArrangementMenu : IDisposable
     // A second press while an add or a rename is on its way would send a second command.
     private bool _busy;
 
+    private TrackId? _removing;
+
+    private string? _removeError;
+
     /// <summary>The document.</summary>
     [Parameter, EditorRequired]
     public ProjectDocument Document { get; set; } = null!;
@@ -46,6 +54,9 @@ public sealed partial class ArrangementMenu : IDisposable
 
     [Inject]
     private SessionSelection Selection { get; set; } = default!;
+
+    [Inject]
+    private ClipDragState Drags { get; set; } = default!;
 
     [Inject]
     private PlaybackService Playback { get; set; } = default!;
@@ -83,12 +94,20 @@ public sealed partial class ArrangementMenu : IDisposable
             Section? section = CurrentSection;
             Track? track = SelectedTrack;
             TrackGroup? group = SelectedGroup;
+            bool clipOff = off || _busy || Drags.Current is not null || SelectedClip is null;
             List<MenuItem> items =
             [
+                Item(Shortcuts.ClipSplit, Shortcuts.ClipSplit.Name, clipOff || !CanSplit(Playback.Position)),
+                Item(Shortcuts.ClipDuplicate, Shortcuts.ClipDuplicate.Name, clipOff),
+                Item(Shortcuts.TrackUp, Shortcuts.TrackUp.Name, !CanMove(track, MoveDirection.Up)),
+                Item(Shortcuts.TrackDown, Shortcuts.TrackDown.Name, !CanMove(track, MoveDirection.Down)),
+                Item(Shortcuts.TrackDuplicate, Shortcuts.TrackDuplicate.Name, off || _busy || track is null),
                 Item(Shortcuts.SectionAdd, Shortcuts.SectionAdd.Name, off || _busy || section is not null),
                 Item(Shortcuts.SectionRename, section is null ? "Rename section" : $"Rename section {section.Name}", off || section is null),
                 Item(Shortcuts.GroupCreate, track is null ? "New group from track" : $"New group from {track.Name}", off || _busy || track is null),
                 Item(Shortcuts.GroupRename, group is null ? "Rename group" : $"Rename group {group.Name}", off || group is null),
+                Item(Shortcuts.GroupUp, Shortcuts.GroupUp.Name, !CanMoveGroup(group, MoveDirection.Up)),
+                Item(Shortcuts.GroupDown, Shortcuts.GroupDown.Name, !CanMoveGroup(group, MoveDirection.Down)),
                 Item(
                     Shortcuts.GroupLeave,
                     track is not null && group is not null ? $"Take {track.Name} out of {group.Name}" : "Take track out of group",
@@ -101,11 +120,37 @@ public sealed partial class ArrangementMenu : IDisposable
                     items.Add(new MenuItem(MovePrefix + other.Id.Value, $"Move {track.Name} into {other.Name}", string.Empty, Disabled: off));
                 }
             }
+            items.Add(Item(Shortcuts.ClipDelete, Shortcuts.ClipDelete.Name, clipOff, true));
             items.Add(Item(Shortcuts.SectionDelete, section is null ? "Delete section" : $"Delete section {section.Name}", off || section is null, true));
             items.Add(Item(Shortcuts.GroupUngroup, group is null ? "Ungroup" : $"Ungroup {group.Name}", off || group is null, true));
+            items.Add(Item(Shortcuts.TrackRemove, "Remove track", off || _busy || track is null, true));
             return items;
         }
     }
+
+    private bool CanMove(Track? track, MoveDirection direction) => Actions.CanEdit && !_busy && track is not null
+        && GroupRules.MoveTrack(Document.Tracks, track.Id, direction) is not null;
+
+    private bool CanMoveGroup(TrackGroup? group, MoveDirection direction) => Actions.CanEdit && !_busy && group is not null
+        && GroupRules.MoveGroup(Document.Tracks, group.Id, direction) is not null;
+
+    internal bool Removing => _removing is not null;
+
+    private ClipId? SelectedClip => Selection.Clip is { } clip && SelectedTrack is { } track
+        && (_selectedAudio?.Id == clip || track.MidiClips.Any(midi => midi.Id == clip)) ? clip : null;
+
+    private bool CanSplit(double at) => _selectedAudio is { } audio && ClipRules.CanSplit(audio, at);
+
+    private Track? RemovalTarget => _removing is { } id ? Document.Tracks.FirstOrDefault(track => track.Id == id) : null;
+
+    private string? RemovalError => !Actions.CanEdit ? Actions.Reason : _removeError;
+
+    private string RemovalText => RemovalTarget switch
+    {
+        { Kind: TrackKind.Bus } bus => $"Remove {bus.Name} and all sends to this bus? You can undo this.",
+        { } track => $"Remove {track.Name} and all its clips? Media files stay in the library. You can undo this.",
+        _ => "This track has already been removed.",
+    };
 
     private string RenameTitle => _renamingGroup is not null ? "Rename group" : "Rename section";
 
@@ -155,6 +200,48 @@ public sealed partial class ArrangementMenu : IDisposable
     {
         if (!Actions.CanEdit)
         {
+            return;
+        }
+        if (id == Shortcuts.ClipSplit.Id || id == Shortcuts.ClipDuplicate.Id || id == Shortcuts.ClipDelete.Id)
+        {
+            await EditClipAsync(id);
+            return;
+        }
+        if (id == Shortcuts.TrackDuplicate.Id && SelectedTrack is { } original)
+        {
+            await OnceAsync(async () =>
+            {
+                EditResult result = await Actions.DuplicateTrack(original.Id);
+                if (result.Succeeded && result.Created.Count > 0 && Selection.Track == original.Id)
+                {
+                    Selection.SelectTrack(TrackId.From(result.Created[0]));
+                }
+                return result;
+            });
+            return;
+        }
+        if (id == Shortcuts.TrackRemove.Id && SelectedTrack is { } target && !_busy)
+        {
+            _removing = target.Id;
+            _removeError = null;
+            return;
+        }
+        if (id == Shortcuts.TrackUp.Id || id == Shortcuts.TrackDown.Id)
+        {
+            MoveDirection direction = id == Shortcuts.TrackUp.Id ? MoveDirection.Up : MoveDirection.Down;
+            if (SelectedTrack is { } moving && CanMove(moving, direction))
+            {
+                await OnceAsync(() => Actions.MoveTrack(moving.Id, direction));
+            }
+            return;
+        }
+        if (id == Shortcuts.GroupUp.Id || id == Shortcuts.GroupDown.Id)
+        {
+            MoveDirection direction = id == Shortcuts.GroupUp.Id ? MoveDirection.Up : MoveDirection.Down;
+            if (SelectedGroup is { } movingGroup && CanMoveGroup(movingGroup, direction))
+            {
+                await OnceAsync(() => Actions.Groups.Move(movingGroup.Id, direction));
+            }
             return;
         }
         if (id.StartsWith(MovePrefix, StringComparison.Ordinal))
@@ -246,10 +333,45 @@ public sealed partial class ArrangementMenu : IDisposable
     }
 
     /// <inheritdoc />
-    protected override void OnAfterRender(bool firstRender) => _shownSection = CurrentSection?.Id;
+    protected override void OnParametersSet() => ReadSelection();
+
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender)
+    {
+        _shownSection = CurrentSection?.Id;
+        _canSplit = CanSplit(Playback.Position);
+    }
 
     private static MenuItem Item(Shortcut shortcut, string label, bool disabled, bool destructive = false) =>
         new(shortcut.Id, label, shortcut.Display, destructive, disabled);
+
+    private async Task EditClipAsync(string id)
+    {
+        if (Drags.Current is not null || SelectedClip is not { } clip || Selection.Track is not { } track)
+        {
+            return;
+        }
+        if (id == Shortcuts.ClipDelete.Id)
+        {
+            await OnceAsync(() => Actions.DeleteClip(clip));
+            return;
+        }
+        bool split = id == Shortcuts.ClipSplit.Id;
+        double at = Playback.Position;
+        if (split && !CanSplit(at))
+        {
+            return;
+        }
+        await OnceAsync(async () =>
+        {
+            EditResult result = await (split ? Actions.SplitClip(clip, at) : Actions.DuplicateClip(clip));
+            if (result.Succeeded && result.Created.Count > 0 && Selection.Track == track && Selection.Clip == clip)
+            {
+                Selection.SelectClip(track, ClipId.From(result.Created[0]));
+            }
+            return result;
+        });
+    }
 
     private async Task AddSectionAsync()
     {
@@ -286,6 +408,40 @@ public sealed partial class ArrangementMenu : IDisposable
         _renameError = null;
     }
 
+    internal async Task RemoveAsync()
+    {
+        if (!Actions.CanEdit || _busy || RemovalTarget is not { } track)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            EditResult result = await Actions.RemoveTrack(track.Id);
+            if (result.Succeeded)
+            {
+                RemovalOpenChanged(false);
+            }
+            else
+            {
+                _removeError = result.Refusal;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    internal void RemovalOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            _removing = null;
+            _removeError = null;
+        }
+    }
+
     private void CloseRename()
     {
         _renamingSection = null;
@@ -304,14 +460,24 @@ public sealed partial class ArrangementMenu : IDisposable
     // The dialog has closed, so the focus goes back to the menu's button it was opened from.
     private void RestoreFocus() => Focus.FocusIn(MenuId, "button");
 
-    private void OnSelectionChanged() => _ = InvokeAsync(StateHasChanged);
+    private void ReadSelection()
+    {
+        _selectedAudio = Selection.Clip is { } id ? SelectedTrack?.Clips.FirstOrDefault(clip => clip.Id == id) : null;
+    }
 
-    // The playhead moves many times a second; the menu is drawn again only when it crosses into another section.
+    private void OnSelectionChanged()
+    {
+        ReadSelection();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // Redraw only on section changes and when crossing a split boundary, without scanning clips on each tick.
     private void OnPlaybackChanged()
     {
-        if (CurrentSection?.Id != _shownSection)
+        if (CurrentSection?.Id != _shownSection || CanSplit(Playback.Position) != _canSplit)
         {
             _shownSection = CurrentSection?.Id;
+            _canSplit = CanSplit(Playback.Position);
             _ = InvokeAsync(StateHasChanged);
         }
     }

@@ -326,6 +326,7 @@ public sealed partial class SessionPage
                 CanEdit = true,
                 AddTrack = () => AddTrackAsync(TrackKind.Audio),
                 AddInstrumentTrack = () => AddTrackAsync(TrackKind.Instrument),
+                AddBus = () => AddTrackAsync(TrackKind.Bus),
                 Midi = MidiActions.For(_midi!, ShowAsync),
                 Effects = EffectActions.For(_effects!, ShowAsync),
                 Sends = SendActions.For(_sends!, ShowAsync),
@@ -336,13 +337,20 @@ public sealed partial class SessionPage
                 Beats = BeatActions.For(_beats!, ShowAsync),
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
                 Timeline = TimelineActions.For(_editor!, ShowAsync),
+                Appearance = AppearanceActions.For(_live!),
                 RenameTrack = BeginRename,
+                MoveTrack = (track, direction) => ShowAsync(_editor!.MoveTrackAsync(track, direction)),
+                DuplicateTrack = track => ShowAsync(_editor!.DuplicateTrackAsync(track)),
+                RemoveTrack = _editor!.RemoveTrackAsync,
                 ToggleMute = id => ToggleAsync(id, track => _editor!.SetMutedAsync(id, !track.Muted)),
                 ToggleSolo = id => ToggleAsync(id, track => _editor!.SetSoloedAsync(id, !track.Soloed)),
                 SetVolume = (track, gain) => ShowAsync(_editor!.SetVolumeAsync(track, gain)),
                 SetPan = (track, pan) => ShowAsync(_editor!.SetPanAsync(track, pan)),
                 AddClip = AddClipAsync,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
+                DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
+                SplitClip = (clip, at) => ShowAsync(_editor!.SplitClipAsync(clip, at)),
+                DeleteClip = clip => ShowAsync(_editor!.DeleteClipAsync(clip)),
                 SetMetronome = on => ShowAsync(_editor!.SetMetronomeAsync(on)),
                 Undo = () => HistoryAsync(_editor!.UndoAsync(), "undo"),
                 Redo = () => HistoryAsync(_editor!.RedoAsync(), "redo"),
@@ -360,7 +368,8 @@ public sealed partial class SessionPage
         try
         {
             EditResult result = await ShowAsync(_editor!.AddTrackAsync(kind));
-            if (result.Succeeded && result.Created.Count > 0)
+            // Keep the source selected so Add send is immediately available in the mixer.
+            if (kind != TrackKind.Bus && result.Succeeded && result.Created.Count > 0)
             {
                 Selection.SelectTrack(TrackId.From(result.Created[0]));
             }

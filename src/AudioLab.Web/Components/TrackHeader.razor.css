@@ -12,11 +12,48 @@
 }
 
 .number {
-    padding-top: var(--space-14);
+    align-self: center;
+    min-width: 0;
     color: var(--text-faint);
     font-size: var(--font-size-label);
     font-weight: var(--font-weight-medium);
     text-align: center;
+}
+
+.number ::deep .appearance {
+    display: block;
+    width: 100%;
+    padding: 0;
+    height: var(--control-xs);
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: inherit;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.number ::deep .appearance:hover {
+    background: var(--surface-raised-active);
+    color: var(--text);
+}
+
+.number ::deep .appearance:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.track-image {
+    width: var(--control-xs);
+    height: var(--control-xs);
+    object-fit: contain;
+}
+
+.main[data-compact="true"] .row:last-child {
+    display: none;
 }
 
 .main {

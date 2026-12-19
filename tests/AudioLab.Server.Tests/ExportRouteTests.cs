@@ -5,7 +5,10 @@ using System.Text.Json;
 using AudioLab.Audio.Tests.Support;
 using AudioLab.Core.Model;
 using AudioLab.Server.Doors;
+using AudioLab.Server.Render;
 using AudioLab.Server.Services;
+using Microsoft.AspNetCore.Connections;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using static AudioLab.Server.Tests.ExportTestSupport;
@@ -488,6 +491,22 @@ public sealed class ExportRouteTests
         Assert.Equal(JsonValueKind.Array, details.ValueKind);
         Assert.Equal(["track ghost is not in the project"], details.EnumerateArray().Select(item => item.GetString()));
         Assert.False((await ProblemAsync(plain)).TryGetProperty("details", out _));
+    }
+
+    [Fact]
+    public async Task AConnectionResetBeforeRequestCancellationIsLoggedAsAnInterruptedExport()
+    {
+        using CapturedLogs logs = new();
+        using ILoggerFactory factory = LoggerFactory.Create(builder => builder.AddProvider(logs));
+        ExportErrorFilter filter = new(factory.CreateLogger<ExportErrorFilter>());
+        DefaultHttpContext http = new();
+        using CancellationTokenSource request = new();
+        http.RequestAborted = request.Token;
+        DefaultEndpointFilterInvocationContext context = new(http);
+
+        await filter.InvokeAsync(context, _ => throw new ConnectionResetException("The client disconnected."));
+
+        Assert.Contains(logs.Messages, message => message.Contains("the client went away", StringComparison.Ordinal));
     }
 
     [Fact]
