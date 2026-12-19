@@ -1,0 +1,29 @@
+@implements IAsyncDisposable
+
+@if (_connected is { } name)
+{
+    <Button Name="@($"Disconnect MIDI input {name}")" OnClick="CloseAsync">Disconnect MIDI</Button>
+}
+else
+{
+    <Button Name="MIDI input" Disabled="@(Reason is not null)" DisabledReason="@Reason" OnClick="Show">MIDI input</Button>
+}
+<Dialog Title="MIDI input" Description="Play the selected track one note at a time. Changing clips or leaving the window disconnects the input."
+        Open="_open" OpenChanged="ChangedAsync" ShowCancel="false" ConfirmText="Close" OnConfirm="CloseAsync" Error="@_error">
+    @if (_busy)
+    {
+        <span role="status">Waiting for MIDI input.</span>
+    }
+    else if (_ports is { } ports)
+    {
+        @for (int i = 0; i < ports.Names.Count; i++)
+        {
+            int index = i;
+            <Button OnClick="() => ListenAsync(ports, index)">Listen to @ports.Names[index]</Button>
+        }
+    }
+    else
+    {
+        <Button OnClick="ListAsync">List MIDI inputs</Button>
+    }
+</Dialog>

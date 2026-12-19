@@ -24,6 +24,50 @@ public sealed class NoteAuditionTests
 
     private static MidiNote Note(int pitch, double duration, int velocity = 90) => new(new NoteId(pitch), pitch, 0, duration, velocity);
 
+    /// <summary>Only the last held key owns the audition voice, even with a repeated pitch on another channel.</summary>
+    [Fact]
+    public async Task MidiReleaseFollowsThePortChannelAndPitch()
+    {
+        _sink.Reason = null;
+        NoteAudition sound = new(_sink, _clock);
+        object input = new();
+        await sound.MidiAsync(input, _track, 0x90, 60, 52);
+        await sound.MidiAsync(input, _track, 0x92, 60, 84);
+        await sound.MidiAsync(input, _track, 0x80, 60, 0);
+        await sound.MidiAsync(input, _track, 0x82, 62, 0);
+        await sound.MidiAsync(new object(), _track, 0x82, 60, 0);
+        Assert.True(sound.Sounding);
+        await sound.MidiAsync(input, _track, 0x92, 60, 0);
+        Assert.False(sound.Sounding);
+        Assert.Equal(["on keys 60 52", "off keys 60", "on keys 60 84", "off keys 60"], _sink.Calls);
+    }
+
+    /// <summary>Leaving the input or receiving a delayed release never steals a replacement press from the screen.</summary>
+    [Fact]
+    public async Task MidiDisconnectionOnlyReleasesItsOwnKey()
+    {
+        _sink.Reason = null;
+        NoteAudition sound = new(_sink, _clock);
+        object input = new();
+        await sound.MidiAsync(input, _track, 0x90, 71, 200);
+        await sound.MidiAsync(input, _track, 0xe0, 60, 1);
+        Assert.Empty(_sink.Calls);
+        await sound.MidiAsync(input, _track, 0x9f, 71, 90);
+        await sound.MidiAsync(input, _track, 0xb0, 123, 0);
+        Assert.True(sound.Sounding);
+        await sound.MidiAsync(input, _track, 0xbf, 123, 0);
+        Assert.False(sound.Sounding);
+        await sound.MidiAsync(input, _track, 0x90, 62, 72);
+        await sound.ReleaseMidiAsync(input);
+        Assert.False(sound.Sounding);
+        await sound.MidiAsync(input, _track, 0x90, 62, 72);
+        await sound.PressKeyAsync(_track, 62, 100);
+        await sound.MidiAsync(input, _track, 0x80, 62, 0);
+        await sound.ReleaseMidiAsync(input);
+        Assert.True(sound.Sounding);
+        await sound.StopAsync();
+    }
+
     /// <summary>With a sink that cannot play, the roll sends it nothing at all and reports the sink's reason.</summary>
     [Fact]
     public async Task WhenTheSinkCannotPlayNothingIsSentAndItsReasonIsReported()

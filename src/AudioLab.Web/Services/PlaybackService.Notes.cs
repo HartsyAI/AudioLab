@@ -13,6 +13,9 @@ public sealed partial class PlaybackService : IAuditionSink
     /// <inheritdoc />
     public string? Unavailable => Available ? null : "This browser cannot start the audio engine.";
 
+    // Start from the user's input selection. An arriving MIDI message is not a browser activation gesture.
+    internal Task<bool> PrepareMidiAsync() => _host.Running ? Task.FromResult(true) : StartAsync();
+
     /// <inheritdoc />
     public async Task NoteOnAsync(TrackId track, int pitch, int velocity)
     {
