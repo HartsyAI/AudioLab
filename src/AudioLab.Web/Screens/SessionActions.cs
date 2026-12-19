@@ -109,6 +109,9 @@ public sealed class SessionActions
     /// <summary>Moves a clip.</summary>
     public Func<ClipMove, Task> MoveClip { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>Replaces audio on an existing clip without changing the source file.</summary>
+    public Func<MediaReplacement, Task<EditResult>> ReplaceClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Adds a media file as a clip at a place on an audio track.</summary>
     public Func<MediaPlacement, Task> AddClip { get; init; } = _ => Task.CompletedTask;
 

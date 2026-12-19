@@ -28,6 +28,10 @@ public sealed partial class MediaPanel : IDisposable
 
     private ITimer? _tick;
 
+    private MediaReplacement? _replacement;
+    private string? _replaceError;
+    private bool _replacing;
+
     private string? _selected;
 
     private string? _focus;
@@ -148,6 +152,7 @@ public sealed partial class MediaPanel : IDisposable
     public void Dispose()
     {
         Library.Changed -= OnChanged;
+        Selection.Changed -= OnChanged;
         Decoder.Changed -= OnDecoderChanged;
         Dragger.Cancel();
         _tick?.Dispose();
@@ -160,6 +165,7 @@ public sealed partial class MediaPanel : IDisposable
     protected override async Task OnInitializedAsync()
     {
         Library.Changed += OnChanged;
+        Selection.Changed += OnChanged;
         Decoder.Changed += OnDecoderChanged;
         _tick = Time.CreateTimer(_ => OnTick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         // Opening the tab reads the list again, so a file added or deleted from another window is there.
@@ -207,6 +213,56 @@ public sealed partial class MediaPanel : IDisposable
         if (Library.Uploads.Any(job => job.State == UploadState.Sending))
         {
             OnChanged();
+        }
+    }
+
+    private (MediaReplacement? Plan, string? Reason) Replacement =>
+        MediaReplacement.Choose(Document, Selection.Clip, Library.Files, _selected);
+
+    private string? ReplaceReason => _replacing ? "Waiting for the server."
+        : Actions.CanEdit ? Replacement.Reason : Actions.Reason ?? "Editing is unavailable.";
+
+    private string? ConfirmReason => ReplaceReason ?? (_replacement == Replacement.Plan ? null : "The selection changed. Choose the clip again.");
+
+    private void BeginReplace()
+    {
+        if (ReplaceReason is null)
+        {
+            _replaceError = null;
+            _replacement = Replacement.Plan;
+        }
+    }
+
+    private void EndReplace(bool open)
+    {
+        if (!open)
+        {
+            _replacement = null;
+        }
+    }
+
+    private async Task ReplaceAsync()
+    {
+        if (_replacement is not { } change || ConfirmReason is not null)
+        {
+            return;
+        }
+        _replacing = true;
+        try
+        {
+            EditResult result = await Actions.ReplaceClip(change);
+            if (result.Succeeded)
+            {
+                _replacement = null;
+            }
+            else
+            {
+                _replaceError = result.Refusal ?? "The audio could not be replaced.";
+            }
+        }
+        finally
+        {
+            _replacing = false;
         }
     }
 

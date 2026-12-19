@@ -349,6 +349,7 @@ public sealed partial class SessionPage
                 ToggleSolo = id => ToggleAsync(id, track => _editor!.SetSoloedAsync(id, !track.Soloed)),
                 SetVolume = (track, gain) => ShowAsync(_editor!.SetVolumeAsync(track, gain)),
                 SetPan = (track, pan) => ShowAsync(_editor!.SetPanAsync(track, pan)),
+                ReplaceClip = change => ShowAsync(_editor!.ReplaceClipAsync(change)),
                 AddClip = AddClipAsync,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
                 DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
