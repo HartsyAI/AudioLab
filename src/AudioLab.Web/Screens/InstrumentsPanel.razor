@@ -1,0 +1,70 @@
+@using AudioLab.Core.Rules
+
+@if (Current is not { Instrument: { } sound } track)
+{
+    <EmptyState Heading="No instrument selected" Message="Select an instrument track or add one to choose its sound.">
+        <Button OnClick="Actions.AddInstrumentTrack" Disabled="!Actions.CanEdit" DisabledReason="@Actions.Reason">Add instrument track</Button>
+    </EmptyState>
+}
+else
+{
+    Instrument defaults = Defaults(sound);
+    <section class="instruments" aria-label="Instrument settings" @key="track.Id">
+        <header class="sound-bar">
+            <strong>@track.Name</strong>
+            @if (Actions.CanEdit)
+            {
+                <Menu Id="instrument-presets" Label="Presets" Items="_presets" OnSelect="item => PresetAsync(track.Id, item)" />
+            }
+            <span>@Title(sound)</span>
+            @if (sound is SynthInstrument synth)
+            {
+                @if (Actions.CanEdit)
+                {
+                    <Menu Id="osc-one" Label="@($"Osc 1 · {synth.Osc1}")" Items="_waves" OnSelect="item => WaveAsync(track.Id, 1, item)" />
+                    <Menu Id="osc-two" Label="@($"Osc 2 · {synth.Osc2}")" Items="_waves" OnSelect="item => WaveAsync(track.Id, 2, item)" />
+                }
+                else
+                {
+                    <span>Osc 1 · @synth.Osc1</span>
+                    <span>Osc 2 · @synth.Osc2</span>
+                }
+            }
+            else if (sound is SamplerInstrument sampler)
+            {
+                <span>@SampleName(sampler)</span>
+                <Toggle Label="One shot" Name="One shot" On="sampler.OneShot" Disabled="!Actions.CanEdit" Reason="@Actions.Reason"
+                        OnClick="() => Actions.Instruments.OneShot(track.Id, !sampler.OneShot)" />
+                @if (sampler.Sample is not null)
+                {
+                    <Button OnClick="() => Actions.Instruments.Sample(track.Id, null, null)" Disabled="!Actions.CanEdit" DisabledReason="@Actions.Reason">
+                        Clear sample
+                    </Button>
+                }
+            }
+        </header>
+        <div class="sound-dials" @key="Title(sound)">
+            @if (sound is SamplerInstrument sample)
+            {
+                <div class="sound-setting">
+                    <span>Root note</span>
+                    <Knob Label="Root note" Position="RootPosition(sample.RootNote)" Text="@NoteRules.Name(sample.RootNote)" Format="RootName"
+                          DefaultPosition="RootPosition(((SamplerInstrument)defaults).RootNote)" ResetShortcut="@Shortcuts.ControlReset.Display"
+                          Disabled="!Actions.CanEdit" Reason="@Actions.Reason" OnCommit="value => Actions.Instruments.Root(track.Id, Root(value))" />
+                </div>
+            }
+            @foreach (InstrumentParameter setting in InstrumentRules.Parameters(sound))
+            {
+                InstrumentDial dial = new(setting);
+                double position = dial.Position(sound);
+                <div class="sound-setting" @key="setting.Name">
+                    <span>@dial.Label</span>
+                    <Knob Label="@dial.Label" Position="position" Text="@dial.Display(position)" Format="dial.Display"
+                          DefaultPosition="dial.Position(defaults)" ResetShortcut="@Shortcuts.ControlReset.Display"
+                          Disabled="!Actions.CanEdit" Reason="@Actions.Reason"
+                          OnCommit="value => Actions.Instruments.Parameter(track.Id, setting.Name, dial.Value(value))" />
+                </div>
+            }
+        </div>
+    </section>
+}
