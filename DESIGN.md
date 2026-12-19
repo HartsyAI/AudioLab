@@ -1139,6 +1139,11 @@ that the scan under `src` and `tests` does not find (for example one inside a `b
 - The hub is WebSockets only, so a proxy of the Swarm or hosted door must forward the WebSocket upgrade of `/api/hub` with the
   secret and user headers, as it does for a route; the door checks the upgrade once, when the connection is made.
 - The child process listens on loopback only, takes a per-launch secret (D107), and exits when its parent dies.
+  The extension launches the executable with redirected standard input and keeps the sole writer open for its lifetime.
+  Closing the writer requests graceful shutdown. EOF, a broken pipe or unexpected input also stops the child.
+  The pipe carries no secrets. Desktop and hosted processes leave standard input alone.
+  The extension asks Kestrel to bind `http://127.0.0.1:0`. Once startup completes, the child writes a single JSON line
+  such as `{"audioLabPort":5280}` on standard output for its parent. This removes the gap between choosing and binding a port.
 - Showing a hosted instance inside another site's iframe (a different origin) is out of scope for now. It needs
   `frame-ancestors`, a token handoff and a microphone and MIDI permissions policy, and nothing requires it yet.
 
@@ -1352,6 +1357,7 @@ Each phase ships on its own. SwarmUI users stay on the extension's DAW until the
 | 2026-12-19 | D79 adds group headers, folding and tint to the arrangement. D21, D32 and D79 remain Proposed. |
 | 2026-12-19 | D25 records the pad sample picker and its use of stored media. D25 and D37 remain Proposed. |
 | 2026-12-19 | D120 adds subsequent tempo changes and the tempo ruler. D19, D32 and D120 remain Proposed. |
+| 2026-12-19 | D107. The Swarm executable watches a dedicated standard input pipe to follow the parent lifetime. |
 | 2026-12-19 | The range bar shows the selection start, end and elapsed time with the existing Counter. |
 | 2026-12-19 | D37 documents saving a clip’s visible source interval in Media as an independent WAV. It remains Proposed. |
 | 2026-12-19 | D25 (Proposed) adds loop and pad audition through the D60 worker. A stationary transport keeps the engine frame during preview. |
