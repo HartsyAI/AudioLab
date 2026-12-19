@@ -74,6 +74,14 @@
     font-variant-numeric: tabular-nums;
 }
 
+.sample-name {
+    display: block;
+    max-width: calc(3 * var(--strip-width));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .drums-name {
     flex: 1;
     min-width: 0;

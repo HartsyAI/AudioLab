@@ -1,0 +1,37 @@
+<Dialog Title="Choose drum sample" Description="@Description" Open="Lane is not null" OpenChanged="CancelAsync"
+        OnClosed="OnClosed" ConfirmText="Apply" OnConfirm="ApplyAsync" ConfirmDisabled="Block is not null" ConfirmDisabledReason="@Block"
+        Error="@_error">
+    @if (Lane is not null)
+    {
+        <Field Label="Find audio" Value="@_search" ValueChanged="Search" />
+        <div class="pad-files">
+            <Toggle Label="No sample" Name="No sample" On="_chosen is null" OnClick="() => Pick(null)" Disabled="_busy" Reason="@Waiting" />
+            @foreach (MediaSummary file in Files)
+            {
+                <Toggle @key="file.Id" Label="@file.Name" Name="@FileName(file)" On="@(_chosen == file.Id)"
+                        OnClick="() => Pick(file.Id)" Disabled="_busy" Reason="@Waiting" />
+            }
+            @if (More)
+            {
+                <Button OnClick="ShowMore">Show more</Button>
+            }
+        </div>
+        @if (Library.State == LibraryState.Failed)
+        {
+            <span role="alert">@Library.Failure</span>
+        }
+        else if (Library.State != LibraryState.Ready)
+        {
+            <span role="status">Loading media…</span>
+        }
+        else if (Library.Files.Count == 0)
+        {
+            <span>Add a file in Media or save a sample from the Clip editor.</span>
+        }
+        else if (!Files.Any())
+        {
+            <span>No files match the search.</span>
+        }
+        <span role="status">@Selected</span>
+    }
+</Dialog>
