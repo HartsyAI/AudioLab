@@ -25,6 +25,36 @@ public sealed class PlaybackServiceTests
         Steps = [true, false],
     };
 
+    /// <summary>Play applies after a preview starts the engine, unless a later Pause or Stop replaces the request.</summary>
+    [Theory]
+    [InlineData("play", true)]
+    [InlineData("pause", false)]
+    [InlineData("stop", false)]
+    [InlineData("close preview", true)]
+    public async Task ATransportRequestDuringPreviewStartupIsAppliedOnce(string last, bool play)
+    {
+        using PlaybackService playback = Service();
+        _host.StartGate = new TaskCompletionSource();
+        Task preview = playback.AuditionBeatAsync(Song.Empty(), Pad);
+        await playback.PlayAsync();
+        if (last == "pause")
+        {
+            playback.Pause();
+        }
+        if (last == "stop")
+        {
+            playback.Stop();
+        }
+        if (last == "close preview")
+        {
+            playback.StopBeat();
+        }
+        _host.StartGate.SetResult();
+        await preview;
+        Assert.Equal(play ? 1 : 0, _host.Calls.Count(call => call == "play"));
+        Assert.Equal(last is "stop" or "close preview" ? 0 : 1, _host.Previews.Count);
+    }
+
     /// <summary>Preview locks to the playhead tempo and excludes arrangement tracks. Stop still ends the preview.</summary>
     [Fact]
     public async Task LoopPreviewKeepsThePlayheadAndStartsNoTransport()

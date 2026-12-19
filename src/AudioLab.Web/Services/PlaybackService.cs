@@ -166,14 +166,16 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     {
         // The ask is recorded before the engine starts, so a press made meanwhile (a pause, a second play) decides what happens after it.
         _commandedPlaying = true;
-        if (!_host.Running && !await StartAsync())
+        if (Phase == PlaybackPhase.Starting)
         {
             return;
         }
-        if (_commandedPlaying)
+        if (_host.Running)
         {
             _host.Play();
+            return;
         }
+        await StartAsync();
     }
 
     /// <summary>Pauses; the playhead stays.</summary>
@@ -271,11 +273,16 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
             return false;
         }
         Phase = PlaybackPhase.Ready;
-        PreviewChanged?.Invoke();
         _host.Seek(_requested);
         _sentLoop = null;
         SyncLoop();
         Push();
+        // A preview may have started the worker before the user pressed Play.
+        if (_commandedPlaying)
+        {
+            _host.Play();
+        }
+        PreviewChanged?.Invoke();
         Changed?.Invoke();
         return true;
     }
