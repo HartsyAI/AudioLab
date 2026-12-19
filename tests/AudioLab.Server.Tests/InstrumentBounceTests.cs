@@ -45,7 +45,7 @@ public sealed class InstrumentBounceTests
         byte[] actual = await server.Client.GetByteArrayAsync($"/api/media/{file.Id}/content");
         WavInfo wave = WavInfo.Parse(actual);
         Assert.Equal(0, wave.Sample(23999, 0));
-        Assert.True(Enumerable.Range(48000, 4800).Any(i => Math.Abs(wave.Sample(i, 0)) > 0.0001));
+        Assert.Contains(Enumerable.Range(48000, 4800), i => Math.Abs(wave.Sample(i, 0)) > 0.0001);
 
         string json = $"{{\"format\":\"float32\",\"end\":1,\"tracks\":[\"{track}\"]}}";
         using HttpResponseMessage stems = await ExportAsync(server, project, "stems", json);
