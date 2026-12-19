@@ -40,14 +40,16 @@ public sealed class NoteAuditionTests
         Assert.Empty(_sink.Calls);
     }
 
-    /// <summary>The sink the page has says what is missing: a single note outside a clip, not that the engine is absent.</summary>
+    /// <summary>A browser without audio support exposes a concrete reason to the piano roll.</summary>
     [Fact]
-    public void ThePageSinkSaysWhatIsMissing()
+    public void TheReasonFollowsTheBrowser()
     {
-        UnavailableAudition none = new();
-
-        Assert.Contains("a single note outside one", none.Unavailable, StringComparison.Ordinal);
-        Assert.DoesNotContain("not running", none.Unavailable, StringComparison.Ordinal);
+        FakeAudioHost host = new() { Available = false };
+        using PlaybackService playback = new(host, new HttpClient(), _clock);
+        NoteAudition audition = new(playback, _clock);
+        Assert.Contains("browser", audition.Unavailable, StringComparison.Ordinal);
+        host.Available = true;
+        Assert.True(audition.Available);
     }
 
     /// <summary>A key is on while it is held and off when it is let go, with the pitch and velocity kept in range.</summary>
@@ -143,8 +145,32 @@ public sealed class NoteAuditionTests
         Assert.Equal(["on keys 60 100", "off keys 60", "on keys 62 90", "off keys 62"], _sink.Calls);
     }
 
+    /// <summary>Letting go while the worker loads must not wait for the note to begin or release a newer note.</summary>
+    [Fact]
+    public async Task AReleaseReachesTheSinkDuringStartup()
+    {
+        TaskCompletionSource loading = new();
+        _sink.Reason = null;
+        _sink.Loading = loading.Task;
+        NoteAudition audition = new(_sink, _clock);
+        Task first = audition.HearNoteAsync(_track, Note(64, 0.5));
+        Assert.False(first.IsCompleted);
+        await audition.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        _sink.Loading = Task.CompletedTask;
+        await audition.HearNoteAsync(_track, Note(65, 1, 0));
+        await audition.PressKeyAsync(_track, 65, 90);
+        loading.SetResult();
+        await first;
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(audition.Sounding);
+        Assert.Equal(["on keys 64 90", "off keys 64", "on keys 65 90"], _sink.Calls);
+        await audition.StopAsync();
+    }
+
     private sealed class RecordingSink : IAuditionSink
     {
+        public Task Loading { get; set; } = Task.CompletedTask;
+
         public string? Reason { get; set; } = "no engine";
 
         public List<string> Calls { get; } = [];
@@ -154,7 +180,7 @@ public sealed class NoteAuditionTests
         public Task NoteOnAsync(TrackId track, int pitch, int velocity)
         {
             Calls.Add($"on {track.Value} {pitch} {velocity}");
-            return Task.CompletedTask;
+            return Loading;
         }
 
         public Task NoteOffAsync(TrackId track, int pitch)

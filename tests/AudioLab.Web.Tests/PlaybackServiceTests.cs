@@ -142,6 +142,42 @@ public sealed class PlaybackServiceTests
     private static ProjectChange Change(long revision, ProjectDocument document) =>
         new("song", revision, ProjectJson.Write(document), "track_add");
 
+    /// <summary>The latest key wins during startup. Releasing the earlier key again cannot stop its replacement.</summary>
+    [Fact]
+    public async Task OnlyTheLastHeldKeyIsSentWhenTheWorkerStarts()
+    {
+        using PlaybackService service = Service();
+        await using LiveProject live = await OpenAsync();
+        service.Follow(live);
+        Track keys = Song.WithMidi("keys");
+        _hub.Push(Change(5, Song.Empty().With(keys)));
+        _host.StartGate = new TaskCompletionSource();
+        Task first = service.NoteOnAsync(keys.Id, 60, 70);
+        await service.NoteOffAsync(keys.Id, 60);
+        Task second = service.NoteOnAsync(keys.Id, 64, 90);
+        _host.StartGate.SetResult();
+        await Task.WhenAll(first, second);
+        await service.NoteOffAsync(keys.Id, 60);
+        Assert.Equal(["start http://example.test/audiolab/ 100", "seek 0", "on keys 64 90"], _host.Calls);
+        service.Stop();
+        Assert.Equal(["off", "stop"], _host.Calls.TakeLast(2));
+        Assert.Equal(TransportState.Stopped, service.Transport);
+    }
+
+    /// <summary>An empty sampler has an actionable explanation and does not launch the worker.</summary>
+    [Fact]
+    public async Task AnUnassignedSamplerCannotStartANote()
+    {
+        using PlaybackService service = Service();
+        await using LiveProject live = await OpenAsync();
+        service.Follow(live);
+        Track keys = Song.WithMidi("keys") with { Instrument = InstrumentPresets.CreateSampler() };
+        _hub.Push(Change(5, Song.Empty().With(keys)));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.NoteOnAsync(keys.Id, 60, 90));
+        Assert.Contains("assign a sample", error.Message, StringComparison.Ordinal);
+        Assert.Empty(_host.Calls);
+    }
+
     /// <summary>The engine starts on the play that asks for it and not before.</summary>
     [Fact]
     public async Task TheEngineStartsOnThePlayThatAsksForItAndNotBefore()
