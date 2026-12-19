@@ -1,0 +1,60 @@
+@using AudioLab.Core.Transcription
+@implements IDisposable
+
+<Button Disabled="@(File is null)" DisabledReason="@(File is null ? SelectFile : null)" OnClick="OpenAsync">Transcript</Button>
+<Dialog Title="Speech transcript" Description="@_target?.Name" Open="@(_target is not null)" OpenChanged="SetOpen"
+        ShowCancel="false" ConfirmText="Close" OnConfirm="Close" Error="@_error">
+    <div class="transcription" role="status">@Message</div>
+    @if (!_busy)
+    {
+        <div class="job-actions">
+            @if (_error is not null)
+            {
+                <Button OnClick="RefreshAsync">Refresh status</Button>
+            }
+            @if (Active)
+            {
+                @if (_status?.CancelRequested == false)
+                {
+                    <Button OnClick="CancelAsync">Cancel transcription</Button>
+                }
+            }
+            else
+            {
+                @if (_status?.State is TranscriptionState.Cancelled or TranscriptionState.Failed or TranscriptionState.Paused)
+                {
+                    <Button OnClick="ResumeAsync">Resume transcription</Button>
+                }
+                @if (CanStart)
+                {
+                    <Button OnClick="StartAsync">@StartLabel</Button>
+                }
+            }
+        </div>
+    }
+    @if (_document is { } document)
+    {
+        <span class="transcription">Model @document.Model</span>
+        @if (document.Segments.Count == 0)
+        {
+            <span class="transcription">No speech was found.</span>
+        }
+        else
+        {
+            <ol @key="_first" class="segments" aria-label="Transcript in file seconds" tabindex="0">
+                @foreach (TranscriptSegment segment in document.Segments.Skip(_first).Take(PageSize))
+                {
+                    <li><span class="stamp">@Stamp(segment)</span> @segment.Text</li>
+                }
+            </ol>
+            @if (document.Segments.Count > PageSize)
+            {
+                <div class="job-actions">
+                    <Button Disabled="@(_first == 0)" DisabledReason="@(_first == 0 ? "First page." : null)" OnClick="Previous">Previous</Button>
+                    <span class="transcription">@PageText</span>
+                    <Button Disabled="@LastPage" DisabledReason="@(LastPage ? "Last page." : null)" OnClick="Next">Next</Button>
+                </div>
+            }
+        }
+    }
+</Dialog>

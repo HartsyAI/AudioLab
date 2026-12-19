@@ -1,0 +1,35 @@
+.transcription,
+.segments {
+    color: var(--text-soft);
+    font-size: var(--font-size-body);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.job-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+}
+
+.segments {
+    margin: 0;
+    padding: var(--space-8);
+    list-style: none;
+    max-height: 16rem;
+    overflow: auto;
+    background: var(--surface-well);
+    border-radius: var(--radius-md);
+    user-select: text;
+}
+
+.segments:focus-visible {
+    outline: none;
+    box-shadow: inset var(--focus-ring);
+}
+
+.stamp {
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
