@@ -53,12 +53,14 @@ public sealed class HubResilienceTests
             }
         }
         Assert.Equal(Edits + 1, last);
-        Assert.True(await stalled.ServerClosedAsync(TimeSpan.FromSeconds(30)), "the server kept a client that took nothing");
+        // Reading the close frame also drains queued changes, which can unblock the very send under test.
+        // Wait for the server to evict the stalled connection before reading from it again.
         for (int i = 0; i < 100 && members.Of(UserId.Local, ProjectId.From(project)).Count > 2; i++)
         {
             await Task.Delay(100);
         }
         Assert.Equal(2, members.Of(UserId.Local, ProjectId.From(project)).Count);
+        Assert.True(await stalled.ServerClosedAsync(TimeSpan.FromSeconds(30)), "the server kept a client that took nothing");
         Assert.True((await editor.ApplyAsync(project, "set_bpm", Json(project, "\"bpm\":77"))).Changed);
     }
 
