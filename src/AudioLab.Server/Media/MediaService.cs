@@ -118,7 +118,8 @@ public sealed class MediaService(
     {
         MediaRecord record = store.Get(user, id);
         string peaks = root.Paths.MediaPeaksFile(user, id);
-        if (!PeaksAreWhole(peaks, record))
+        long frames = (long)Math.Round(record.Duration * record.SampleRate);
+        if (!PeakRebuilder.PeaksAreWhole(peaks, record.Channels, record.SampleRate, frames))
         {
             Task rebuild = rebuilder.EnsureAsync(root.Paths.MediaDataFile(user, id), peaks);
             Task first = await Task.WhenAny(rebuild, Task.Delay(options.PeaksRebuildWait, time, cancellationToken));
@@ -246,25 +247,6 @@ public sealed class MediaService(
         await using FileStream file = new(path, fileOptions);
         await file.WriteAsync(PeakFile.Write(peaks), cancellationToken);
         file.Flush(flushToDisk: true);
-    }
-
-    // Whole means a peak file whose header, table and length are what this very file needs; damage inside the values is not seen.
-    private static bool PeaksAreWhole(string path, MediaRecord record)
-    {
-        try
-        {
-            using FileStream stream = MediaStore.OpenForReading(path);
-            byte[] head = new byte[Math.Min(stream.Length, PeakFile.HeaderBytes + (PeakFile.LevelEntryBytes * PeakFile.MaxLevels))];
-            stream.ReadExactly(head);
-            PeakHeader header = PeakFile.ReadHeader(head);
-            long frames = (long)Math.Round(record.Duration * record.SampleRate);
-            return header.Channels == record.Channels && header.SampleRate == record.SampleRate
-                && header.Frames == frames && header.TotalBytes == stream.Length;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            return false;
-        }
     }
 
     private static async Task<(WavHeader Format, PeakData Peaks)> CheckAsync(string path, CancellationToken cancellationToken)
