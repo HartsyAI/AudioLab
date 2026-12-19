@@ -33,6 +33,9 @@ public sealed class SessionActions
     /// <summary>Adds a bus without moving the selection away from the track that will send to it.</summary>
     public Func<Task> AddBus { get; init; } = () => Task.CompletedTask;
 
+    /// <summary>The selected instrument's sound and sample.</summary>
+    public InstrumentActions Instruments { get; init; } = new();
+
     /// <summary>What can be done to MIDI clips.</summary>
     public MidiActions Midi { get; init; } = new();
 

@@ -13,9 +13,16 @@
             <Icon Name="IconName.Plus" Size="10" />
             <span>Add audio</span>
         </Button>
-        <Button Name="Replace clip audio" OnClick="BeginReplace" Disabled="@(replaceReason is not null)" DisabledReason="@replaceReason">
-            Replace clip audio
-        </Button>
+        @if (SamplerTrack is { } track)
+        {
+            <Button OnClick="() => AssignAsync(track)" Disabled="@(SampleReason is not null)" DisabledReason="@SampleReason">Use as sample</Button>
+        }
+        else
+        {
+            <Button Name="Replace clip audio" OnClick="BeginReplace" Disabled="@(replaceReason is not null)" DisabledReason="@replaceReason">
+                Replace clip audio
+            </Button>
+        }
         <DecoderInstall />
     </header>
     @if (Loading && Library.Uploads.Count == 0)
