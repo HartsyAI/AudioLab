@@ -12,6 +12,10 @@
             <Field Label="Start (seconds)" @bind-Value="_start" inputmode="decimal" />
             <Field Label="End (seconds)" @bind-Value="_end" inputmode="decimal" />
         }
+        else if (_range == "selection" && Selection is { } span)
+        {
+            <p>Use the selected time across all tracks (@span.Start.ToString("0.###")–@span.End.ToString("0.###") s).</p>
+        }
         <Toggle Name="Include effect tails" Label="Include effect tails" On="_tail" OnClick="() => _tail = !_tail" />
     }
     else

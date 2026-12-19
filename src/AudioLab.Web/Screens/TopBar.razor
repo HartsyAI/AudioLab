@@ -24,7 +24,7 @@
         <Toggle Label="Follow" Name="Follow" On="Zoom.Follow" OnClick="() => Zoom.Follow = !Zoom.Follow" />
     </div>
     <div class="spacer"></div>
-    <Segmented Label="Tool" Items="ToolItems" Value="pointer" />
+    <Segmented Label="Tool" Items="ToolItems" Value="@(RangeTool ? "range" : "pointer")" ValueChanged="ToolChangedAsync" />
     <Button Name="@PlacementName" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="OpenPlacement">
         <span class="grid-label">@Document.View.EditMode</span>
         @if (Document.View.EditMode != EditMode.Slip)
@@ -43,5 +43,5 @@
 }
 @if (_export)
 {
-    <ExportDialog @key="Document.Id" Project="Document.Id" Loop="Playback.LoopRange" OnClose="() => _export = false" />
+    <ExportDialog @key="Document.Id" Project="Document.Id" Loop="Playback.LoopRange" Selection="Bounds" OnClose="() => _export = false" />
 }

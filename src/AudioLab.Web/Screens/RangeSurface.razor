@@ -1,0 +1,7 @@
+<div id="range-surface" class="range-surface" aria-hidden="true" style="height: @Css.Px(Layout.Total)"
+     @onpointerdown="Begin" @onpointerdown:preventDefault>
+    @if (Highlight is { } style)
+    {
+        <div class="highlight" style="@style"></div>
+    }
+</div>
