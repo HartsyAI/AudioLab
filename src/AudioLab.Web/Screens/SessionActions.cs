@@ -110,8 +110,14 @@ public sealed class SessionActions
     /// <summary>Splits clips at the selected interval's edges.</summary>
     public Func<ArrangementRange, Task<EditResult>> SplitRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
+    /// <summary>Crossfades the facing edges of a pair of audio clips on each selected track.</summary>
+    public Func<ArrangementRange, Task<EditResult>> CrossfadeRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Moves a clip.</summary>
     public Func<ClipMove, Task> MoveClip { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Replaces audio on an existing clip without changing the source file.</summary>
+    public Func<MediaReplacement, Task<EditResult>> ReplaceClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
     /// <summary>Adds a media file as a clip at a place on an audio track.</summary>
     public Func<MediaPlacement, Task> AddClip { get; init; } = _ => Task.CompletedTask;

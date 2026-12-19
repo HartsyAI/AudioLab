@@ -90,6 +90,14 @@ public sealed class SessionEditor(LiveProject live)
     public Task<EditResult> DeleteClipAsync(ClipId clip) => EditRunner.RunInGestureAsync(
         live, (project, gesture) => live.SendAsync(new DeleteClip { Project = project, Clip = clip }, gesture));
 
+    /// <summary>Crossfades the selected tracks in one undo step.</summary>
+    public Task<EditResult> CrossfadeRangeAsync(ArrangementRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
+            new CrossfadeRange { Project = project, Start = range.Start, End = range.End, Tracks = range.Tracks }, gesture));
+    }
+
     /// <summary>Removes one interval on the selected tracks, using the project's gap rule.</summary>
     public Task<EditResult> DeleteRangeAsync(ArrangementRange range)
     {
@@ -129,6 +137,24 @@ public sealed class SessionEditor(LiveProject live)
                 await live.EndGestureAsync(gesture);
             }
         });
+    }
+
+    /// <summary>Replaces one clip's media with the duration measured by the library.</summary>
+    public Task<EditResult> ReplaceClipAsync(MediaReplacement change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        if (live.Document?.Id != change.Project)
+        {
+            return Task.FromResult(EditResult.Refused("The project changed. Select the clip again."));
+        }
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
+            new ReplaceClipMedia
+            {
+                Project = project,
+                Clip = change.Clip.Id,
+                Media = MediaId.From(change.File.Id),
+                Duration = change.File.Duration,
+            }, gesture));
     }
 
     /// <summary>Adds a media file as a clip: one gesture of one command, one undo step, with the duration the server measured.</summary>

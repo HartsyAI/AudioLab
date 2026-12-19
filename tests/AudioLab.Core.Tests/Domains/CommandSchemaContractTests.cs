@@ -423,7 +423,7 @@ public sealed class CommandSchemaContractTests
     [Fact]
     public void TheRangeCommandsBoundTheirTimesAndTracksAndTheNamingCommandNeedsNoSection()
     {
-        foreach (string command in new[] { "range_delete", "range_split" })
+        foreach (string command in new[] { "range_delete", "range_split", "range_crossfade" })
         {
             JsonElement start = Property(command, "start");
             JsonElement end = Property(command, "end");

@@ -415,6 +415,9 @@ public static class Shortcuts
     /// <summary>Move the focus to the section and group menu, where a track is moved into a group by choosing it.</summary>
     public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Tracks, clips, sections and groups", "m", Session);
 
+    /// <summary>Crossfade the audio clips meeting in a selection.</summary>
+    public static readonly Shortcut RangeCrossfade = new("range.crossfade", "Crossfade selected audio", "f", Session);
+
     /// <summary>Split the selected audio clip.</summary>
     public static readonly Shortcut ClipSplit = new("clip.split", "Split audio at playhead", "b", Session, Shift: true);
 
@@ -464,7 +467,7 @@ public static class Shortcuts
     public static readonly IReadOnlyList<Shortcut> All =
     [
         RenameProject, DeleteProject, Help, Undo, Redo, RedoAlternate, RenameTrack, NudgeLeft, NudgeRight, NudgeUp, NudgeDown,
-        OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle, .. Arrangement,
+        OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle, RangeCrossfade, .. Arrangement,
         PlayPause, Stop, ToStart, ToEnd, SeekBack, SeekForward, ToggleLoop, ToggleClick, AddMarker, MarkerRename, MarkerDelete,
         DeleteMedia, AddMedia, MediaNext, MediaPrevious, MediaFirst, MediaLast, .. Roll, .. EffectChain, .. DrumLane, .. DrumStep,
         ControlReset, FaderGrab,

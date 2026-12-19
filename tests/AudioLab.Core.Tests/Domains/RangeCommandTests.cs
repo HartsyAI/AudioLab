@@ -473,6 +473,61 @@ public sealed class RangeCommandTests
         }
     }
 
+    // ----- range_crossfade
+
+    [Fact]
+    public void CrossfadeExtendsOnlyTheFacingEdgesAndUndoRestoresBothClips()
+    {
+        AudioClip left = Clip("l", 0, 4) with { FadeIn = 0.2 };
+        AudioClip right = Clip("r", 4, 4) with { Offset = 2, TrimEnd = 4, FadeOut = 0.3 };
+        Track drums = Track(_drums) with { Clips = [left, right] };
+        ProjectDocument before = _rig.Project with { Tracks = [drums, Track(_keys)] };
+        CommandRig rig = new(before);
+        CrossfadeRange command = new() { Project = rig.Id, Tracks = [_drums, _keys], Start = 3, End = 5 };
+
+        Assert.Empty(rig.Created(command));
+        ProjectDocument after = rig.Project;
+        Assert.Equal(left with { TrimEnd = 5, FadeOut = 2 }, after.Tracks[0].Clips[0]);
+        Assert.Equal(right with { Start = 3, Offset = 1, FadeIn = 2 }, after.Tracks[0].Clips[1]);
+        Assert.Equal(before.Tracks[1], after.Tracks[1]);
+        rig.Ok(command);
+        Assert.Equal(1, rig.History.UndoCount);
+        rig.History.Undo();
+        Assert.Equal(before, rig.Project);
+        rig.Ok(command with { Start = 1, End = 2 });
+        Assert.Equal(1, rig.History.RedoCount);
+        rig.History.Redo();
+        Assert.Equal(after, rig.Project);
+    }
+
+    [Fact]
+    public void AGapWithoutSpareMediaFadesBothSidesWithoutMovingEitherClip()
+    {
+        AudioClip left = Clip("l", 0, 10);
+        AudioClip right = Clip("r", 10.25, 4);
+        Track drums = Track(_drums) with { Clips = [left, right] };
+        (AudioClip Left, AudioClip Right, bool Separate)? pair = CrossfadeRules.Pair(drums, 9.5, 10.5);
+
+        Assert.True(pair.HasValue);
+        Assert.True(pair.Value.Separate);
+        Assert.Equal(left with { FadeOut = 0.5 }, pair.Value.Left);
+        Assert.Equal(right with { FadeIn = 0.5 }, pair.Value.Right);
+        Assert.Null(CrossfadeRules.Pair(drums with { Clips = [left, right with { Muted = true }] }, 9.5, 10.5));
+    }
+
+    [Fact]
+    public void ExistingOverlapIsUsedEvenWhenTheClipsHaveNoSpareAudio()
+    {
+        AudioClip left = Clip("l", 0, 10) with { FadeIn = 10 };
+        AudioClip right = Clip("r", 9.75, 4) with { FadeOut = 4 };
+        Track drums = Track(_drums) with { Clips = [right, left] };
+        CommandRig rig = new(_rig.Project with { Tracks = [drums] });
+        ProjectDocument result = rig.Ok(new CrossfadeRange { Project = rig.Id, Tracks = [_drums], Start = 9, End = 11 });
+
+        Assert.Equal(right with { FadeIn = 0.25, FadeOut = 3.75 }, result.Tracks[0].Clips[0]);
+        Assert.Equal(left with { FadeIn = 9.75, FadeOut = 0.25 }, result.Tracks[0].Clips[1]);
+    }
+
     // ----- range_split
 
     [Fact]

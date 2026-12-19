@@ -54,11 +54,25 @@ public sealed class ArrangementRangeTests
         Assert.NotNull(ArrangementRange.Between(song, 0, 0, 4, 4.001));
     }
 
+    /// <summary>The preview counts only selected pairs and flags where the command will apply separate fades.</summary>
+    [Fact]
+    public void CrossfadeNeedsTwoFacingEdgesOnTheSameTrack()
+    {
+        Track first = Song.NewTrack("a", 64, Song.Audio("left", 0, 2), Song.Audio("right", 2, 3));
+        Track second = Song.NewTrack("b", 64, Song.Audio("solo", 1, 4));
+        Track third = Song.NewTrack("c", 64, Song.Audio("tail", 0, 2.25), Song.Audio("head", 2, 2));
+        ProjectDocument song = Song.Empty().With(first, second, third);
+        Assert.Equal((2, 1), ArrangementRange.Between(song, 0, 2, 1, 3)!.Crossfades(song));
+        Assert.Equal((0, 0), ArrangementRange.Between(song, 1, 1, 1, 3)!.Crossfades(song));
+        Assert.Equal((1, 0), ArrangementRange.Between(song, 2, 2, 1, 3)!.Crossfades(song));
+    }
+
     /// <summary>Each operation sends the same track ids and bounds in one gesture, without expanding to the rest of the project.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SendsOneCommandForTheSelectedRows(bool split)
+    [InlineData("split")]
+    [InlineData("delete")]
+    [InlineData("crossfade")]
+    public async Task SendsOneCommandForTheSelectedRows(string operation)
     {
         FakeProjectHub hub = new() { Reply = new CommandReply(true, true, 1, [], []) };
         CommandRegistry registry = CoreCommands.CreateRegistry();
@@ -67,13 +81,24 @@ public sealed class ArrangementRangeTests
         SessionEditor editor = new(live);
         ProjectDocument song = Song.Empty().With(Song.NewTrack("a"), Song.WithMidi("b"), Song.NewTrack("c"));
         ArrangementRange range = Assert.IsType<ArrangementRange>(ArrangementRange.Between(song, 1, 0, 1.23, 4.56));
-        EditResult result = split ? await editor.SplitRangeAsync(range) : await editor.DeleteRangeAsync(range);
+        EditResult result = operation switch
+        {
+            "split" => await editor.SplitRangeAsync(range),
+            "crossfade" => await editor.CrossfadeRangeAsync(range),
+            _ => await editor.DeleteRangeAsync(range),
+        };
         Assert.True(result.Succeeded);
         (string name, string json, string? gesture) = Assert.Single(hub.Sent);
         Assert.NotNull(gesture);
         Command? command = registry.Parse(name, json).Command;
         ValueList<TrackId> tracks;
-        if (split)
+        if (operation == "crossfade")
+        {
+            CrossfadeRange sent = Assert.IsType<CrossfadeRange>(command);
+            Assert.Equal((1.23, 4.56), (sent.Start, sent.End));
+            tracks = sent.Tracks;
+        }
+        else if (operation == "split")
         {
             SplitAtRange sent = Assert.IsType<SplitAtRange>(command);
             Assert.Equal((1.23, 4.56), (sent.Start, sent.End));
