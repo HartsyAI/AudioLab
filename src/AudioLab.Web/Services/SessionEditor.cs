@@ -90,20 +90,20 @@ public sealed class SessionEditor(LiveProject live)
     public Task<EditResult> DeleteClipAsync(ClipId clip) => EditRunner.RunInGestureAsync(
         live, (project, gesture) => live.SendAsync(new DeleteClip { Project = project, Clip = clip }, gesture));
 
-    /// <summary>Removes one interval on the selected tracks, using the project's gap rule.</summary>
-    public Task<EditResult> DeleteRangeAsync(ArrangementRange range)
-    {
-        ArgumentNullException.ThrowIfNull(range);
-        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
-            new DeleteRange { Project = project, Start = range.Start, End = range.End, Tracks = range.Tracks }, gesture));
-    }
-
     /// <summary>Crossfades the selected tracks in one undo step.</summary>
     public Task<EditResult> CrossfadeRangeAsync(ArrangementRange range)
     {
         ArgumentNullException.ThrowIfNull(range);
         return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
             new CrossfadeRange { Project = project, Start = range.Start, End = range.End, Tracks = range.Tracks }, gesture));
+    }
+
+    /// <summary>Removes one interval on the selected tracks, using the project's gap rule.</summary>
+    public Task<EditResult> DeleteRangeAsync(ArrangementRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
+            new DeleteRange { Project = project, Start = range.Start, End = range.End, Tracks = range.Tracks }, gesture));
     }
 
     /// <summary>Splits the selected tracks at the two edges as a single edit.</summary>

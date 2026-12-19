@@ -1,7 +1,6 @@
 using System.Globalization;
 using AudioLab.Core.Model;
 using AudioLab.Web.Components;
-using AudioLab.Web.Interop;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
 using Microsoft.AspNetCore.Components;
@@ -79,7 +78,7 @@ public sealed partial class RangeBar : IDisposable
         }
     }
 
-    private bool Handle(KeyChord chord)
+    private bool Handle(Interop.KeyChord chord)
     {
         if (_editing || !Shortcuts.RangeCrossfade.Matches(chord) || CrossfadeReason is not null)
         {
