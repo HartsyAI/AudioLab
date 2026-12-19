@@ -49,7 +49,7 @@ public sealed partial class GeneratePanel : IDisposable
         : Speech ? string.IsNullOrWhiteSpace(_text) ? "Enter some text to speak." : null
         : Pad && Actions.AddPad is null ? "Pad creation is unavailable."
         : Pad && Document.BeatPattern.Lanes.Count >= ProjectLimits.MaxBeatLanes ? "The drum pattern is full."
-        : string.IsNullOrWhiteSpace(Description) ? "Enter a description." : Settings.Error(_maxSeconds));
+        : string.IsNullOrWhiteSpace(Description) ? "Enter a description." : Settings.Error(_maxSeconds, StepLimit));
 
     /// <inheritdoc />
     protected override Task OnInitializedAsync() => RefreshAsync();
