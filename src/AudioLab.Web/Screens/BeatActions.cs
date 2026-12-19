@@ -32,6 +32,9 @@ public sealed class BeatActions
     public Func<BeatLaneId, IReadOnlyList<int>, bool, string?, Task<EditResult>> SetLaneSteps { get; init; } =
         (_, _, _, _) => Task.FromResult(EditResult.Refused(NotAvailable));
 
+    /// <summary>Replaces or clears the chosen pad's sample.</summary>
+    public Func<BeatLaneId, MediaId?, Task<EditResult>> SetLaneMedia { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
     /// <summary>Sets the gain of a lane to an absolute value.</summary>
     public Func<BeatLaneId, double, Task<EditResult>> SetLaneGain { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
 
@@ -56,6 +59,7 @@ public sealed class BeatActions
             SetSteps = steps => show(editor.SetStepsAsync(steps)),
             SetLaneSteps = (lane, steps, on, gesture) => show(editor.SetLaneStepsAsync(lane, steps, on, gesture)),
             SetLaneGain = (lane, gain) => show(editor.SetLaneGainAsync(lane, gain)),
+            SetLaneMedia = (lane, media) => show(editor.SetLaneMediaAsync(lane, media)),
             BeginStroke = editor.BeginStroke,
             EndStroke = editor.EndStrokeAsync,
         };

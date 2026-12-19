@@ -35,6 +35,10 @@
                     <div class="drums-lane-head">
                         <span class="drums-index">@(index + 1)</span>
                         <span class="drums-name">@lane.Name</span>
+                        <Button Name="@($"Choose sample for {lane.Name}")" OnClick="() => ChooseSample(lane)"
+                                Disabled="!Actions.CanEdit" DisabledReason="@Block" Attributes="@IdAttribute(SampleId(lane.Id))">
+                            <span class="sample-name">@SampleText(lane)</span>
+                        </Button>
                         <Button OnClick="() => MoveAsync(lane, MoveDirection.Up)" Name="@BeatLaneText.MoveName(lane.Name, MoveDirection.Up)"
                                 Shortcut="@Shortcuts.DrumEarlier.Display" Attributes="@IdAttribute(BeatLaneText.MoveId(lane.Id, MoveDirection.Up))"
                                 Disabled="!Actions.CanEdit || first" DisabledReason="@(first ? "It is the first lane." : Block)">Up</Button>
@@ -61,6 +65,7 @@
             }
         </ol>
     }
+    <DrumSamplePicker Lane="SampleLane" Actions="Actions" Library="Library" Close="CloseSample" OnClosed="RestoreSampleFocus" />
     <Dialog Title="Rename drum lane" ConfirmText="Rename lane" Open="_renaming is not null" OpenChanged="CloseRename"
             OnClosed="RestoreRenameFocusAsync" OnConfirm="RenameAsync" ConfirmDisabled="RenameBlock is not null"
             ConfirmDisabledReason="@RenameBlock" Error="@_renameError">

@@ -20,6 +20,28 @@ public sealed class BeatEditorTests
         return new BeatEditor(live);
     }
 
+    /// <summary>Changing a pad's file and clearing it each send one absolute edit, with no change to the step pattern.</summary>
+    [Fact]
+    public async Task SetAndClearSampleOnlySendTheLaneAndMedia()
+    {
+        BeatEditor editor = await OpenAsync();
+        _hub.Reply = FakeProjectHub.Refused(CommandErrorCode.NotFound, "File missing.");
+        BeatLaneId lane = BeatLaneId.From("bln_kick");
+        MediaId file = MediaId.From("med_sample");
+        EditResult answer = await editor.SetLaneMediaAsync(lane, file);
+        Assert.Equal("File missing.", answer.Refusal);
+        await editor.SetLaneMediaAsync(lane, null);
+        Assert.Equal(2, _hub.Sent.Count);
+        for (int i = 0; i < _hub.Sent.Count; i++)
+        {
+            (string command, string json, _) = _hub.Sent[i];
+            Assert.Equal("beat_lane_set_media", command);
+            SetBeatLaneMedia sent = Assert.IsType<SetBeatLaneMedia>(CoreCommands.CreateRegistry().Parse(command, json).Command);
+            Assert.Equal(lane, sent.Lane);
+            Assert.Equal(i == 0 ? file : null, sent.Media);
+        }
+    }
+
     /// <summary>A lane the server does not have is refused with the server's own words, and the edit is not applied.</summary>
     [Fact]
     public async Task ARefusedRenameShowsTheServersWords()

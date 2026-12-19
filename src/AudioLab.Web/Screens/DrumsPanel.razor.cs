@@ -121,6 +121,13 @@ public sealed partial class DrumsPanel : IDisposable
     /// <inheritdoc />
     protected override void OnInitialized() => Claim();
 
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Library.Changed += LibraryChanged;
+        await Library.RefreshAsync();
+    }
+
     /// <summary>Hands the page the keys the grid takes first, while this tab is open.</summary>
     internal void Claim()
     {
@@ -136,6 +143,10 @@ public sealed partial class DrumsPanel : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        if (Library is not null)
+        {
+            Library.Changed -= LibraryChanged;
+        }
         if (GridKeys is not null)
         {
             GridKeys.Handler = null;
@@ -154,6 +165,10 @@ public sealed partial class DrumsPanel : IDisposable
     /// drafts of lanes that are gone are let go.</summary>
     internal void FollowPattern()
     {
+        if (_sampleId is not null && SampleLane is null)
+        {
+            CloseSample();
+        }
         foreach (BeatLaneId gone in _gainDrafts.Keys.Where(id => !Pattern.Lanes.Any(lane => lane.Id == id)).ToList())
         {
             _gainDrafts.Remove(gone);
