@@ -44,6 +44,7 @@ public sealed class LiveHost
     private readonly int _rate;
     private readonly bool _compiledAhead;
     private readonly MediaCache _cache;
+    private readonly BeatMonitor _beats;
     private CancellationTokenSource? _loadCancellation;
     private CancellationTokenSource? _buildCancellation;
     private ProjectDocument? _buildingKey;
@@ -73,6 +74,7 @@ public sealed class LiveHost
         _chunkFrames = chunkFrames;
         _engine = new LiveEngine(sampleRate, chunkFrames);
         _cache = new MediaCache(NoMedia.Instance, sampleRate);
+        _beats = new BeatMonitor(clips, _cache, chunkFrames, pause);
         _chunk = new byte[HeaderBytes + (chunkFrames * 2 * sizeof(float))];
     }
 
@@ -133,6 +135,12 @@ public sealed class LiveHost
         }
     }
 
+    /// <summary>Starts an isolated loop or one-shot pad, replacing any pending or playing preview.</summary>
+    public Task AuditionBeatAsync(string json, bool loop) => _beats.StartAsync(json, loop);
+
+    /// <summary>Ends a preview without moving the arrangement playhead.</summary>
+    public void StopBeat() => _beats.Stop();
+
     /// <summary>Starts playing from the playhead.</summary>
     public void Play() => _engine.Play();
 
@@ -160,7 +168,9 @@ public sealed class LiveHost
         BinaryPrimitives.WriteDoubleLittleEndian(_chunk, _engine.Position);
         Span<float> samples = MemoryMarshal.Cast<byte, float>(_chunk.AsSpan(HeaderBytes));
         _engine.Render(samples[.._chunkFrames], samples[_chunkFrames..]);
-        BinaryPrimitives.WriteDoubleLittleEndian(_chunk.AsSpan(8), (double)(_engine.Audible ? Audible : _engine.HasPlan ? PlanNotPlaying : NoPlan));
+        bool preview = _beats.Mix(samples[.._chunkFrames], samples[_chunkFrames..]);
+        double state = _engine.Audible || preview ? Audible : _engine.HasPlan ? PlanNotPlaying : NoPlan;
+        BinaryPrimitives.WriteDoubleLittleEndian(_chunk.AsSpan(8), state);
         return _chunk;
     }
 

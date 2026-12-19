@@ -41,6 +41,12 @@ public interface IAudioHost : IDisposable
     /// <exception cref="AudioHostException">The engine is not running, or it refused the document.</exception>
     public Task SetDocumentAsync(string json, long revision);
 
+    /// <summary>Auditions a pattern or a pad at the preview document's tempo, independently of transport.</summary>
+    public Task AuditionBeatAsync(string json, bool loop);
+
+    /// <summary>Stops playing or preparing the current drum preview.</summary>
+    public void StopBeat();
+
     /// <summary>Starts playing; nothing happens when the engine is not running.</summary>
     public void Play();
 

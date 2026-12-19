@@ -51,6 +51,18 @@ internal sealed class FakeAudioHost : IAudioHost
         return Task.CompletedTask;
     }
 
+    public List<(string Json, bool Loop)> Previews { get; } = [];
+
+    public Exception? PreviewFailure { get; set; }
+
+    public Task AuditionBeatAsync(string json, bool loop)
+    {
+        Previews.Add((json, loop));
+        return PreviewFailure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
+    }
+
+    public void StopBeat() => Record("stop beat");
+
     public void Play() => Record("play");
 
     public void Pause() => Record("pause");

@@ -64,6 +64,120 @@ public sealed class LiveHostTests
         return clips;
     }
 
+    private static string Preview(string id)
+    {
+        BeatLane lane = new() { Id = BeatLaneId.From("pad"), Media = MediaId.From(id), Name = "Kick", Gain = 0.5, Steps = [true] };
+        ProjectDocument document = Document("beat") with { Bpm = 120, BeatPattern = new BeatPattern { Steps = 1, Swing = 0, Lanes = [lane] } };
+        return ProjectJson.Write(document);
+    }
+
+    private static float Left(byte[] chunk, int frame) => BinaryPrimitives.ReadSingleLittleEndian(chunk.AsSpan(LiveHost.HeaderBytes + frame * 4));
+
+    [Fact]
+    public async Task ABeatCanLoopInsideAChunkWithoutMovingTheTransport()
+    {
+        FakeClips clips = Clips("kick");
+        clips.Audio[MediaId.From("kick")] = new PcmAudio(Rate, [[0.5f]]);
+        LiveHost host = HostOf(clips);
+        await Send(host, Document("song"), 1);
+        host.Seek(2);
+        await host.AuditionBeatAsync(Preview("kick"), true);
+        byte[] chunk = host.RenderChunk();
+        Assert.Equal(0.25f, Left(chunk, 0));
+        Assert.Equal(0, Left(chunk, 1));
+        Assert.Equal(LiveHost.Audible, BinaryPrimitives.ReadDoubleLittleEndian(chunk.AsSpan(8)));
+        for (int i = 1; i < 8; i++)
+        {
+            chunk = host.RenderChunk();
+        }
+        Assert.Equal(Rate * 2, BinaryPrimitives.ReadDoubleLittleEndian(chunk));
+        Assert.Equal(0.25f, Left(chunk, 1000 - 7 * Chunk));
+        host.StopBeat();
+        Assert.Equal(LiveHost.PlanNotPlaying, BinaryPrimitives.ReadDoubleLittleEndian(host.RenderChunk().AsSpan(8)));
+        Assert.Single(clips.Fetched);
+    }
+
+    [Fact]
+    public async Task ALoopKeepsEveryHitThatIsStillRinging()
+    {
+        FakeClips clips = Clips("tone");
+        clips.Audio[MediaId.From("tone")] = Signals.Constant(0.2f, 0.5, Rate);
+        LiveHost host = HostOf(clips);
+        await host.AuditionBeatAsync(Preview("tone"), true);
+        for (int offset = 0; offset < Rate; offset += Chunk)
+        {
+            byte[] chunk = host.RenderChunk();
+            for (int i = 0; i < Chunk; i++)
+            {
+                int ringing = Math.Min(4, 1 + (offset + i) / 1000);
+                Assert.Equal(0.1f * ringing, Left(chunk, i), 5);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(120, false)]
+    [InlineData(138, false)]
+    [InlineData(120, true)]
+    public async Task FullSwingSoundsTheLastHitOnEveryFollowingDownbeat(double bpm, bool first)
+    {
+        FakeClips clips = Clips("kick");
+        clips.Audio[MediaId.From("kick")] = new PcmAudio(Rate, [[0.5f, 0.3f]]);
+        LiveHost host = HostOf(clips);
+        ProjectDocument drum = ProjectJson.Read(Preview("kick"));
+        BeatLane lane = drum.BeatPattern.Lanes[0] with { Steps = [first, true] };
+        BeatPattern pattern = drum.BeatPattern with { Steps = 2, Swing = 1, Lanes = [lane] };
+        await host.AuditionBeatAsync(ProjectJson.Write(drum with { Bpm = bpm, BeatPattern = pattern }), true);
+        double period = 30 / bpm;
+        long end = RenderPlan.Frames(6 * period, Rate);
+        int pass = 0;
+        float downbeat = first ? 0.5f : 0.25f;
+        for (int offset = 0; offset < end; offset += Chunk)
+        {
+            byte[] chunk = host.RenderChunk();
+            for (int i = 0; i < Chunk; i++)
+            {
+                long frame = offset + i;
+                if (frame == RenderPlan.Frames((pass + 1) * period, Rate))
+                {
+                    pass++;
+                }
+                long phase = frame - RenderPlan.Frames(pass * period, Rate);
+                float hit = pass > 0 ? downbeat : first ? 0.25f : 0;
+                Assert.Equal(phase == 0 ? hit : phase == 1 ? hit * 0.6f : 0, Left(chunk, i), 5);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AOneShotEndsAtTheSampleBoundaryAndReusesTheArrangementsDecodedFile()
+    {
+        FakeClips clips = Clips("kick");
+        LiveHost host = HostOf(clips);
+        await Send(host, Document("song", ("track", "kick", false)), 1);
+        await host.AuditionBeatAsync(Preview("kick"), false);
+        for (int i = 0; i < 125; i++)
+        {
+            Assert.Equal(0.25f, Left(host.RenderChunk(), 0));
+        }
+        Assert.Equal(0, Left(host.RenderChunk(), 0));
+        Assert.Single(clips.Fetched);
+    }
+
+    [Fact]
+    public async Task APreviewStoppedDuringLoadingCannotComeBack()
+    {
+        FakeClips clips = Clips("kick");
+        clips.Gate = new TaskCompletionSource();
+        LiveHost host = HostOf(clips);
+        Task loading = host.AuditionBeatAsync(Preview("kick"), true);
+        Assert.False(loading.IsCompleted);
+        host.StopBeat();
+        clips.Gate.SetResult();
+        await loading;
+        Assert.Equal(0, Left(host.RenderChunk(), 0));
+    }
+
     [Fact]
     public async Task OnlyTheClipsThatWillBeHeardAreFetchedAndTheChunksCarryTheirTimelinePosition()
     {

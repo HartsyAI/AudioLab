@@ -2,6 +2,7 @@ using System.Globalization;
 using AudioLab.Core.Model;
 using AudioLab.Core.Rules;
 using AudioLab.Web.Components;
+using AudioLab.Web.Services;
 using Microsoft.AspNetCore.Components;
 
 namespace AudioLab.Web.Screens;
@@ -19,6 +20,9 @@ public sealed partial class BeatPrint
 
     private string _repeats = "4";
     private bool _busy;
+
+    [Inject]
+    private PlaybackService Playback { get; set; } = default!;
 
     /// <summary>Current drum pattern.</summary>
     [Parameter, EditorRequired]
@@ -42,6 +46,7 @@ public sealed partial class BeatPrint
             return;
         }
         _busy = true;
+        Playback.StopBeat();
         try
         {
             await render(int.Parse(_repeats, CultureInfo.InvariantCulture));

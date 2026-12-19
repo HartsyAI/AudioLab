@@ -119,7 +119,11 @@ public sealed partial class DrumsPanel : IDisposable
     private string? RenameBlock => string.IsNullOrWhiteSpace(_nameDraft) ? "Enter a name for the lane." : null;
 
     /// <inheritdoc />
-    protected override void OnInitialized() => Claim();
+    protected override void OnInitialized()
+    {
+        Claim();
+        Playback.PreviewChanged += PreviewChanged;
+    }
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -143,6 +147,11 @@ public sealed partial class DrumsPanel : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        if (Playback is not null)
+        {
+            Playback.PreviewChanged -= PreviewChanged;
+            Playback.StopBeat();
+        }
         if (Library is not null)
         {
             Library.Changed -= LibraryChanged;

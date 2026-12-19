@@ -3,7 +3,7 @@
 @using AudioLab.Web.Services
 @using AudioLab.Web.Session
 <div id="@PanelId" class="drums-panel" tabindex="-1">
-    <p class="drums-status" role="status">@_announcement</p>
+    <p class="drums-status" role="status">@(Playback.PreviewProblem ?? _announcement)</p>
     <div class="drums-bar">
         <div class="drums-setting">
             <Slider Position="Pattern.Swing" Text="@SwingText" Label="Swing" Unit="" />
@@ -15,6 +15,8 @@
             <Button OnClick="ApplyStepsAsync" Disabled="!CanApplySteps" DisabledReason="@StepsBlock">Set steps</Button>
         </div>
         <Button Variant="ButtonVariant.Primary" OnClick="AddLaneAsync" Disabled="!Actions.CanEdit" DisabledReason="@Block">Add lane</Button>
+        <Button Name="@LoopCaption" Disabled="@(LoopBlock is not null)" DisabledReason="@LoopBlock"
+                aria-pressed="@(Playback.PreviewLoop ? "true" : "false")" OnClick="ToggleBeatAsync">@LoopCaption</Button>
         <BeatPrint Pattern="Pattern" Actions="Actions" />
     </div>
     @if (Pattern.Lanes.Count == 0)
@@ -35,6 +37,8 @@
                     <div class="drums-lane-head">
                         <span class="drums-index">@(index + 1)</span>
                         <span class="drums-name">@lane.Name</span>
+                        <Button Name="@($"Preview {lane.Name}")" Disabled="@(PadBlock(lane) is not null)" DisabledReason="@PadBlock(lane)"
+                                OnClick="() => Playback.AuditionBeatAsync(Document, lane)">Preview</Button>
                         <Button Name="@($"Choose sample for {lane.Name}")" OnClick="() => ChooseSample(lane)"
                                 Disabled="!Actions.CanEdit" DisabledReason="@Block" Attributes="@IdAttribute(SampleId(lane.Id))">
                             <span class="sample-name">@SampleText(lane)</span>
