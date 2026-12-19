@@ -29,9 +29,11 @@ public sealed partial class Playhead : IDisposable
     /// <inheritdoc />
     protected override void OnInitialized()
     {
-        _left = Place();
         Playback.Changed += OnChanged;
     }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet() => _left = Place();
 
     // Only a move of a whole pixel is drawn: the status arrives 25 times a second, and most of them are the same pixel.
     private void OnChanged()

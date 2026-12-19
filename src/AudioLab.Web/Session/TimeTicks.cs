@@ -23,10 +23,16 @@ public static class TimeTicks
     /// <summary>The times that carry a label, from 0 up to <paramref name="endSeconds"/>.</summary>
     public static IEnumerable<double> Times(TimelineGeometry geometry, double endSeconds)
     {
-        double step = Step(geometry);
-        for (double time = 0; time <= endSeconds; time += step)
+        // A distant marker can extend a song far past the bar grid. Keep the same budget on both rulers.
+        double minimum = Math.Max(endSeconds / (BarGrid.MaximumBars - 1), Math.Max(Step(geometry), geometry.Seconds(MinimumLabelSpacing)));
+        double step = _steps.FirstOrDefault(value => value >= minimum);
+        if (step == 0)
         {
-            yield return time;
+            step = Math.Ceiling(minimum / _steps[^1]) * _steps[^1];
+        }
+        for (int index = 0; index < BarGrid.MaximumBars && index * step <= endSeconds; index++)
+        {
+            yield return index * step;
         }
     }
 }
