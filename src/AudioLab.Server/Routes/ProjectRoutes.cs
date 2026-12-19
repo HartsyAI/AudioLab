@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using AudioLab.Core;
 using AudioLab.Core.Api;
 using AudioLab.Core.Model;
@@ -22,9 +23,34 @@ public static class ProjectRoutes
         projects.MapPost("/", CreateAsync);
         projects.MapGet("/{id}", OpenAsync);
         projects.MapGet("/{id}/clips/{clip}/lyrics/{format}", LyricsAsync);
+        projects.MapGet("/{id}/clips/{clip}/score.abc", ScoreAsync);
         projects.MapPost("/{id}/save", SaveAsync);
         projects.MapDelete("/{id}", DeleteAsync);
         projects.MapPost("/{id}/duplicate", DuplicateAsync);
+    }
+
+    private static async Task<IResult> ScoreAsync(HttpContext http, string id, string clip, ProjectReader reader, CancellationToken cancellationToken)
+    {
+        if (!TryParse(id, out ProjectId project) || !IdRules.IsValid(clip))
+        {
+            return NotAnId();
+        }
+        ProjectDocument document = await reader.CurrentAsync(http.RequireUser(), project, cancellationToken);
+        ClipId target = ClipId.From(clip);
+        AudioClip? found = document.Tracks.SelectMany(track => track.Clips).FirstOrDefault(item => item.Id == target);
+        if (found is null)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "That audio clip was not found.");
+        }
+        string? abc = found.Meta?.Score?.Abc;
+        if (string.IsNullOrWhiteSpace(abc))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "This clip has no ABC score.");
+        }
+        const string Content = "text/plain; charset=utf-8";
+        byte[] bytes = Encoding.UTF8.GetBytes(abc);
+        AttachmentResponse.Apply(http.Response, Content, AttachmentResponse.FileName(found.Name, "Score", ".abc"), bytes.Length);
+        return Results.Bytes(bytes, Content);
     }
 
     private static async Task<IResult> LyricsAsync(

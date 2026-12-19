@@ -1,0 +1,45 @@
+.score-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+    flex: 1;
+    min-height: 0;
+}
+
+.score-text,
+.score-details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+    padding: var(--space-12);
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+}
+
+.score-details {
+    border-left: 1px solid var(--line);
+}
+
+.score-text ::deep .field,
+.score-text ::deep .field-multiline {
+    flex: 1;
+    min-height: 6rem;
+}
+
+.score-title {
+    color: var(--text);
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-strong);
+    overflow-wrap: anywhere;
+}
+
+.score-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+}
+
+.score-status {
+    color: var(--text-soft);
+    font-size: var(--font-size-label);
+}
