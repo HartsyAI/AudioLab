@@ -68,7 +68,7 @@ public sealed class ChannelStripPanTests
         await strip.DisposeServicesAsync();
     }
 
-    /// <summary>Without a handler for the pan the knob is shown only, as the master's is.</summary>
+    /// <summary>Without a handler the track's pan knob is shown only.</summary>
     [Fact]
     public async Task WithoutAHandlerTheKnobIsShownOnly()
     {

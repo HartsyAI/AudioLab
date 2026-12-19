@@ -4,8 +4,29 @@ using AudioLab.Web.Interop;
 namespace AudioLab.Web.Tests;
 
 /// <summary>An engine host that records what the page asks of it and says what a test makes it say.</summary>
-internal sealed class FakeAudioHost : IAudioHost
+internal sealed class FakeAudioHost : IAudioHost, IAudioOutputs
 {
+    public bool CanRoute { get; set; }
+
+    public bool CanPrompt => false;
+
+    public TaskCompletionSource? OutputGate { get; set; }
+
+    public List<string> Outputs { get; } = [];
+
+    public Task<IReadOnlyList<AudioOutput>> ListAsync() => Task.FromResult<IReadOnlyList<AudioOutput>>([]);
+
+    public Task<AudioOutput> PromptAsync() => throw new NotSupportedException();
+
+    public async Task RouteAsync(string id)
+    {
+        if (OutputGate is not null)
+        {
+            await OutputGate.Task;
+        }
+        Outputs.Add(id);
+    }
+
     public event Action<HostStatus>? StatusReceived;
 
     public event Action<WorkletStats>? WorkletReported;
