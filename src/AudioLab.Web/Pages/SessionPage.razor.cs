@@ -353,6 +353,8 @@ public sealed partial class SessionPage
                 DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
                 SplitClip = (clip, at) => ShowAsync(_editor!.SplitClipAsync(clip, at)),
                 DeleteClip = clip => ShowAsync(_editor!.DeleteClipAsync(clip)),
+                DeleteRange = range => ShowAsync(_editor!.DeleteRangeAsync(range)),
+                SplitRange = range => ShowAsync(_editor!.SplitRangeAsync(range)),
                 SetMetronome = on => ShowAsync(_editor!.SetMetronomeAsync(on)),
                 Undo = () => HistoryAsync(_editor!.UndoAsync(), "undo"),
                 Redo = () => HistoryAsync(_editor!.RedoAsync(), "redo"),

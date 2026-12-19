@@ -1,6 +1,11 @@
 <div class="session">
-    <TopBar Document="Document" Actions="Actions" />
-    <Timeline @ref="_timeline" Document="Document" Actions="Actions" />
+    <TopBar Document="Document" Actions="Actions" RangeTool="_rangeTool" RangeToolChanged="SetTool" Interval="_interval" />
+    @if (_rangeTool)
+    {
+        <RangeBar @key="Document.Id" Document="Document" Actions="Actions" Selected="Selection.Track" Interval="_interval"
+                  IntervalChanged="SetInterval" Done="() => SetTool(false)" />
+    }
+    <Timeline @ref="_timeline" Document="Document" Actions="Actions" RangeTool="_rangeTool" Interval="_interval" IntervalChanged="SetInterval" />
     <BottomPanel Document="Document" Selected="Selection.Track" Actions="Actions" />
     <StatusBar Document="Document" Revision="Revision" Dot="Dot" State="@State" Retry="Actions.Reconnect"
                ShowHelp="ShowHelp" ChangeZoom="ChangeZoom" />

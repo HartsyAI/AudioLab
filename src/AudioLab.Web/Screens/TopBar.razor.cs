@@ -17,6 +17,22 @@ public sealed partial class TopBar : IDisposable
 
     private bool _export;
 
+    /// <summary>Whether a drag selects a range.</summary>
+    [Parameter]
+    public bool RangeTool { get; set; }
+
+    /// <summary>Raised when the user changes arrangement tools.</summary>
+    [Parameter]
+    public EventCallback<bool> RangeToolChanged { get; set; }
+
+    /// <summary>The interval offered for export.</summary>
+    [Parameter]
+    public ArrangementRange? Interval { get; set; }
+
+    private (double Start, double End)? Bounds => Interval is { } range ? (range.Start, range.End) : null;
+
+    private Task ToolChangedAsync(string tool) => RangeToolChanged.InvokeAsync(tool == "range");
+
     /// <summary>The document.</summary>
     [Parameter, EditorRequired]
     public ProjectDocument Document { get; set; } = null!;
@@ -47,7 +63,7 @@ public sealed partial class TopBar : IDisposable
     private static IReadOnlyList<SegmentItem> ToolItems { get; } =
     [
         new("pointer", "Pointer tool", IconName.Pointer),
-        new("range", "Range tool", IconName.Range, Reason: "The range tool arrives with range editing."),
+        new("range", "Range tool", IconName.Range),
     ];
 
     private static IReadOnlyList<PresenceMember> People { get; } = [new("You", "You")];

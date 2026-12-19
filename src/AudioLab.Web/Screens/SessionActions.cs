@@ -97,6 +97,12 @@ public sealed class SessionActions
     /// <summary>Deletes a clip.</summary>
     public Func<ClipId, Task<EditResult>> DeleteClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
+    /// <summary>Deletes the selected interval.</summary>
+    public Func<ArrangementRange, Task<EditResult>> DeleteRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Splits clips at the selected interval's edges.</summary>
+    public Func<ArrangementRange, Task<EditResult>> SplitRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Moves a clip.</summary>
     public Func<ClipMove, Task> MoveClip { get; init; } = _ => Task.CompletedTask;
 

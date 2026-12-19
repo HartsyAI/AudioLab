@@ -3,6 +3,7 @@ using AudioLab.Core.Model;
 using AudioLab.Core.Realtime;
 using AudioLab.Core.Rules;
 using AudioLab.Web.Media;
+using AudioLab.Web.Session;
 
 namespace AudioLab.Web.Services;
 
@@ -84,6 +85,22 @@ public sealed class SessionEditor(LiveProject live)
     /// <summary>Deletes a clip using the project's edit mode.</summary>
     public Task<EditResult> DeleteClipAsync(ClipId clip) => EditRunner.RunInGestureAsync(
         live, (project, gesture) => live.SendAsync(new DeleteClip { Project = project, Clip = clip }, gesture));
+
+    /// <summary>Removes one interval on the selected tracks, using the project's gap rule.</summary>
+    public Task<EditResult> DeleteRangeAsync(ArrangementRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
+            new DeleteRange { Project = project, Start = range.Start, End = range.End, Tracks = range.Tracks }, gesture));
+    }
+
+    /// <summary>Splits the selected tracks at the two edges as a single edit.</summary>
+    public Task<EditResult> SplitRangeAsync(ArrangementRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
+            new SplitAtRange { Project = project, Start = range.Start, End = range.End, Tracks = range.Tracks }, gesture));
+    }
 
     /// <summary>Moves a clip to an absolute start, and to another track when one is given: one gesture, one command, one undo step.</summary>
     public Task<EditResult> MoveClipAsync(ClipId clip, double start, TrackId? track)

@@ -1,0 +1,17 @@
+.range-surface {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: var(--z-lane-overlay);
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+    overflow: hidden;
+}
+
+.highlight {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    pointer-events: none;
+}

@@ -1,0 +1,15 @@
+.range-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+    padding: var(--space-6) var(--space-14);
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-panel);
+}
+
+.summary {
+    flex: 1 1 auto;
+    color: var(--text-soft);
+}

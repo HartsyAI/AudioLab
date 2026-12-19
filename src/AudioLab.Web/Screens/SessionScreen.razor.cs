@@ -12,6 +12,20 @@ public sealed partial class SessionScreen : IDisposable
 
     private ProjectId? _project;
 
+    private bool _rangeTool;
+    private ArrangementRange? _interval;
+
+    private void SetTool(bool range)
+    {
+        _rangeTool = range;
+        if (!range)
+        {
+            _interval = null;
+        }
+    }
+
+    private void SetInterval(ArrangementRange? interval) => _interval = _rangeTool ? interval : null;
+
     private void ChangeZoom(int step) => _timeline?.ChangeZoom(step);
 
     /// <summary>The document to draw.</summary>
@@ -50,7 +64,12 @@ public sealed partial class SessionScreen : IDisposable
         if (_project != Document.Id)
         {
             _project = Document.Id;
+            SetTool(false);
             Zoom.Reset(SessionExtent.LengthSeconds(Document));
+        }
+        if (_interval?.FirstRow(Document) is null)
+        {
+            _interval = null;
         }
     }
 

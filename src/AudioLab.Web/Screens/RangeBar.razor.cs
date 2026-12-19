@@ -1,0 +1,131 @@
+using System.Globalization;
+using AudioLab.Core.Model;
+using AudioLab.Web.Services;
+using AudioLab.Web.Session;
+using Microsoft.AspNetCore.Components;
+
+namespace AudioLab.Web.Screens;
+
+/// <summary>An explicit keyboard path to the same time and track range as a drag. Selecting alone cannot edit the project.</summary>
+public sealed partial class RangeBar
+{
+    private bool _busy;
+    private bool _editing;
+    private bool _open;
+    private string _start = string.Empty;
+    private string _end = string.Empty;
+    private string _first = string.Empty;
+    private string _last = string.Empty;
+    private string? _error;
+    private TrackId[] _order = [];
+
+    /// <summary>The project in which track numbers are interpreted.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDocument Document { get; set; } = null!;
+
+    /// <summary>Live commands and permissions.</summary>
+    [Parameter, EditorRequired]
+    public SessionActions Actions { get; set; } = null!;
+
+    /// <summary>Preselects a single row in the keyboard dialog.</summary>
+    [Parameter]
+    public TrackId? Selected { get; set; }
+
+    /// <summary>The last committed selection.</summary>
+    [Parameter]
+    public ArrangementRange? Interval { get; set; }
+
+    /// <summary>Applies a selection or clears it after an edit.</summary>
+    [Parameter]
+    public EventCallback<ArrangementRange?> IntervalChanged { get; set; }
+
+    /// <summary>Returns to the pointer tool.</summary>
+    [Parameter]
+    public EventCallback Done { get; set; }
+
+    private string? SetupReason => _busy ? "Waiting for the project." : Document.Tracks.Count == 0 ? "Add a track first." : null;
+
+    private string? Reason => SetupReason ?? (!Actions.CanEdit ? Actions.Reason ?? "Editing is unavailable."
+        : Interval?.FirstRow(Document) is null ? "Select a range first." : null);
+
+    private string DeleteText => Document.View.EditMode == EditMode.Shuffle ? "Delete and close gap" : "Delete range";
+
+    private string Summary
+    {
+        get
+        {
+            if (Interval is not { } range || range.FirstRow(Document) is not { } first)
+            {
+                return "Drag across clips and tracks or set a range in seconds.";
+            }
+            int count = range.Tracks.Count;
+            string tracks = count == 1 ? $"Track {first + 1}" : $"Tracks {first + 1}–{first + count}";
+            return string.Create(CultureInfo.InvariantCulture, $"{tracks} · {range.Start:0.######}–{range.End:0.######} s");
+        }
+    }
+
+    private void Begin()
+    {
+        _order = [.. Document.Tracks.Select(track => track.Id)];
+        int row = Interval?.FirstRow(Document) ?? Math.Max(0, Array.FindIndex(_order, id => id == Selected));
+        _first = (row + 1).ToString(CultureInfo.InvariantCulture);
+        _last = (row + (Interval?.Tracks.Count ?? 1)).ToString(CultureInfo.InvariantCulture);
+        _start = (Interval?.Start ?? 0).ToString("R", CultureInfo.InvariantCulture);
+        _end = Interval?.End.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
+        _error = null;
+        _editing = true;
+        _open = true;
+    }
+
+    private void Closed() => _editing = false;
+
+    private async Task ConfirmAsync()
+    {
+        if (!_order.SequenceEqual(Document.Tracks.Select(track => track.Id)))
+        {
+            _error = "Tracks changed. Cancel and select the range again.";
+            return;
+        }
+        if (!int.TryParse(_first, NumberStyles.Integer, CultureInfo.InvariantCulture, out int first) ||
+            !int.TryParse(_last, NumberStyles.Integer, CultureInfo.InvariantCulture, out int last) ||
+            first < 1 || last < first || last > _order.Length)
+        {
+            _error = $"Choose tracks in order from 1 to {_order.Length}.";
+            return;
+        }
+        if (!double.TryParse(_start, NumberStyles.Float, CultureInfo.InvariantCulture, out double start) ||
+            !double.TryParse(_end, NumberStyles.Float, CultureInfo.InvariantCulture, out double end) || end < start ||
+            ArrangementRange.Between(Document, first - 1, last - 1, start, end) is not { } selection)
+        {
+            _error = "Choose an interval within the project limits of at least 0.001 seconds.";
+            return;
+        }
+        _open = false;
+        await IntervalChanged.InvokeAsync(selection);
+    }
+
+    private Task SplitAsync() => ApplyAsync(Actions.SplitRange);
+
+    private Task DeleteAsync() => ApplyAsync(Actions.DeleteRange);
+
+    private async Task ApplyAsync(Func<ArrangementRange, Task<EditResult>> send)
+    {
+        if (Reason is not null || Interval is not { } range)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            EditResult result = await send(range);
+            if (result.Succeeded && Interval == range)
+            {
+                await IntervalChanged.InvokeAsync(null);
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
