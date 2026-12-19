@@ -34,6 +34,11 @@ internal sealed class StemCatalog(AudioLabOptions options)
         return new StemModels(true, configured, models);
     }
 
+    internal HtDemucsConfig? Configuration(string id) =>
+        ModelCatalog.Find("demucs") is { Modality: Modality.Fx, Status: ModelStatus.Verified }
+            ? _variants.FirstOrDefault(item => item.Id == id).Config
+            : null;
+
     internal string? Checkpoint(string id)
     {
         if (options.Door.Kind != DoorKind.Desktop || string.IsNullOrWhiteSpace(options.ModelsRoot) || !_variants.Any(item => item.Id == id))
