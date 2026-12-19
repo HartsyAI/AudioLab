@@ -12,7 +12,7 @@
             <Button OnClick="RefreshAsync" Disabled="@(BusyReason is not null)" DisabledReason="@BusyReason">Refresh models</Button>
         }
     </div>
-    @if (_error is not null)
+    @if (_error is not null && Actions.SeparationStatus is null)
     {
         <span role="alert">@_error</span>
     }

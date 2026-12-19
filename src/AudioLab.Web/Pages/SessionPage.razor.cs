@@ -443,8 +443,9 @@ public sealed partial class SessionPage
             { State: HubState.Disconnected } => "Not connected to the server.",
             _ => "Connecting to the server.",
         };
+        Func<Task>? cancel = _separation is null || _placingStems ? null : CancelSeparationAsync;
         _actions = !live
-            ? SessionActions.ReadOnly(reason, _live is { CanReconnect: true } && !_reconnecting ? ReconnectAsync : null)
+            ? SessionActions.ReadOnly(reason, _live is { CanReconnect: true } && !_reconnecting ? ReconnectAsync : null, _separationStatus, cancel)
             : new SessionActions
             {
                 CanEdit = true,
@@ -483,7 +484,7 @@ public sealed partial class SessionPage
                 SaveSample = SaveSampleAsync,
                 Separate = SeparateAsync,
                 SeparationStatus = _separationStatus,
-                CancelSeparation = _separation is null || _placingStems ? null : CancelSeparationAsync,
+                CancelSeparation = cancel,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
                 DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
                 SplitClip = (clip, at) => ShowAsync(_editor!.SplitClipAsync(clip, at)),
