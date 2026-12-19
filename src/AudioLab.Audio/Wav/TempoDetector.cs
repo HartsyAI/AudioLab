@@ -65,15 +65,23 @@ public static class TempoDetector
 
     private static double? Pulse(double[] energy, int hops, int sampleRate, CancellationToken cancellationToken)
     {
-        // At 44.1 kHz successive 5 ms bins alternate in size. Normalize by their exact frame counts before differencing.
+        // A 50 ms window spans a full cycle even at 20 Hz. Keep the 5 ms step for timing the attacks.
+        const int Window = HopsPerSecond / 20;
         double[] attacks = new double[hops];
         double previous = 0;
         double total = 0;
         for (int i = 0; i < hops; i++)
         {
-            long from = ((long)i * sampleRate + HopsPerSecond - 1) / HopsPerSecond;
+            int start = Math.Max(0, i + 1 - Window);
+            double sum = 0;
+            for (int j = start; j <= i; j++)
+            {
+                sum += energy[j];
+            }
+            // At 44.1 kHz successive bins alternate in size. Use the exact frame count.
+            long from = ((long)start * sampleRate + HopsPerSecond - 1) / HopsPerSecond;
             long to = ((long)(i + 1) * sampleRate + HopsPerSecond - 1) / HopsPerSecond;
-            double level = Math.Sqrt(energy[i] / (to - from));
+            double level = Math.Sqrt(sum / (to - from));
             // Small changes in the energy of a steady tone can repeat at an apparent musical tempo.
             double rise = level > previous * 1.15 ? level - previous : 0;
             previous = level;
