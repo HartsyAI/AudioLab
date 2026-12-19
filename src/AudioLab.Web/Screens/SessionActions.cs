@@ -126,7 +126,7 @@ public sealed class SessionActions
     public Func<AudioClip, string, IReadOnlyList<string>, Task>? Separate { get; init; }
 
     /// <summary>Places generated audio on the captured track or adds a new track when none was selected.</summary>
-    public Func<MediaSummary, TrackId?, double, Task>? PlaceSpeech { get; init; }
+    public Func<MediaSummary, TrackId?, double, Task>? PlaceGenerated { get; init; }
 
     /// <summary>The current separation's progress, even if the user switched tabs.</summary>
     public string? SeparationStatus { get; init; }

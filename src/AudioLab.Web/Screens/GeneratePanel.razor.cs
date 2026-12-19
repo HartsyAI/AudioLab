@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace AudioLab.Web.Screens;
 
-/// <summary>Speech generation stays docked alongside whichever selection tool is open.</summary>
+/// <summary>Generation stays docked alongside whichever selection tool is open.</summary>
 public sealed partial class GeneratePanel : IDisposable
 {
     private readonly CancellationTokenSource _panel = new();
@@ -44,8 +44,9 @@ public sealed partial class GeneratePanel : IDisposable
 
     private string Destination => Target is { } track ? $"At the playhead on “{track.Name}”." : "At the playhead on a new track.";
 
-    private string? Block => _status ?? (!Actions.CanEdit || Actions.PlaceSpeech is null ? Actions.Reason ?? "Not connected."
-        : string.IsNullOrWhiteSpace(_text) ? "Enter some text to speak." : null);
+    private string? Block => _status ?? (!Actions.CanEdit || Actions.PlaceGenerated is null ? Actions.Reason ?? "Not connected."
+        : Speech ? string.IsNullOrWhiteSpace(_text) ? "Enter some text to speak." : null
+        : string.IsNullOrWhiteSpace(Description) ? "Enter a description." : Settings.Error(_maxSeconds));
 
     /// <inheritdoc />
     protected override Task OnInitializedAsync() => RefreshAsync();
@@ -83,11 +84,20 @@ public sealed partial class GeneratePanel : IDisposable
         }
         _busy = true;
         _error = null;
-        _status = "Checking voices…";
+        _status = "Checking models…";
         _setup = null;
+        _maxSeconds = 0;
         _voices = [];
         try
         {
+            if (!Speech)
+            {
+                SoundInventory sound = await Api.SoundModelAsync(_panel.Token);
+                _model = sound.Model;
+                _maxSeconds = sound.MaxSeconds;
+                _setup = sound.Setup;
+                return;
+            }
             SpeechInventory inventory = await Api.SpeechVoicesAsync(_panel.Token);
             _voices = inventory.Voices;
             _packs = inventory.BlendVoices;
@@ -108,7 +118,7 @@ public sealed partial class GeneratePanel : IDisposable
         }
         catch (Exception exception) when (exception is ApiException or HttpRequestException or TimeoutException)
         {
-            _error = "Could not check voices. Refresh to try again.";
+            _error = "Could not check models. Refresh to try again.";
         }
         finally
         {
@@ -121,23 +131,31 @@ public sealed partial class GeneratePanel : IDisposable
 
     private async Task GenerateAsync()
     {
-        if (_busy || Block is not null || Actions.PlaceSpeech is not { } place)
+        if (_busy || !Ready || Block is not null || Actions.PlaceGenerated is not { } place)
         {
             return;
         }
         TrackId? track = Target?.Id;
         double start = Math.Max(0, Playback.Position);
+        GenerateSound? sound = Speech ? null : SoundRequest(start);
+        if (sound is { Prompt.Length: > GenerateSound.MaxPrompt })
+        {
+            _error = "Shorten the description to leave room for the tempo.";
+            return;
+        }
         using CancellationTokenSource request = CancellationTokenSource.CreateLinkedTokenSource(_panel.Token);
         _generation = request;
-        _status = "Generating speech…";
+        _status = Speech ? "Generating speech…" : "Generating audio…";
         _error = null;
         _busy = true;
         try
         {
-            MediaSummary file = await Api.GenerateSpeechAsync(_options.Request(_model, _text), request.Token);
+            MediaSummary file = sound is null
+                ? await Api.GenerateSpeechAsync(_options.Request(_model, _text), request.Token)
+                : await Api.GenerateSoundAsync(sound, request.Token);
             request.Token.ThrowIfCancellationRequested();
             _placing = true;
-            _status = "Adding speech to the session…";
+            _status = "Adding audio to the session…";
             StateHasChanged();
             await place(file, track, start);
         }

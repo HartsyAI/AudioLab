@@ -1,0 +1,99 @@
+using AudioLab.Core.Model;
+using AudioLab.Web.Components;
+
+namespace AudioLab.Web.Screens;
+
+/// <summary>Instrumentals and effects retain independent descriptions and model options between mode changes.</summary>
+public sealed partial class GeneratePanel
+{
+    private string _mode = "speech";
+    private string _music = string.Empty;
+    private string _sound = string.Empty;
+    private SoundSettings _instrumental = new();
+    private SoundSettings _effect = new();
+    private SoundSettings _soundDraft = new();
+    private bool _soundOpen;
+    private double _maxSeconds;
+
+    private bool Speech => _mode == "speech";
+    private bool Music => _mode == "music";
+    private bool Ready => Speech ? _voices.Count > 0 : _maxSeconds > 0 && _setup is null;
+    private string GenerateLabel => Speech ? "Generate speech" : Music ? "Generate instrumental" : "Generate sound";
+
+    private IReadOnlyList<SegmentItem> Modes =>
+    [
+        new("music", "Music", Label: "Music", Reason: _status),
+        new("speech", "Speech", Label: "Speech", Reason: _status),
+        new("sound", "Sound", Label: "Sound", Reason: _status),
+    ];
+
+    private string Description
+    {
+        get => Music ? _music : _sound;
+        set
+        {
+            if (Music)
+            {
+                _music = value;
+            }
+            else
+            {
+                _sound = value;
+            }
+        }
+    }
+
+    private SoundSettings Settings
+    {
+        get => Music ? _instrumental : _effect;
+        set
+        {
+            if (Music)
+            {
+                _instrumental = value;
+            }
+            else
+            {
+                _effect = value;
+            }
+        }
+    }
+
+    private Task SelectAsync(string mode)
+    {
+        if (_busy || mode == _mode)
+        {
+            return Task.CompletedTask;
+        }
+        _mode = mode;
+        return RefreshAsync();
+    }
+
+    private void OpenSound()
+    {
+        _soundDraft = Settings;
+        _soundOpen = true;
+    }
+
+    private void SetSoundOpen(bool open) => _soundOpen = open;
+
+    private void SetSeconds(string seconds) => _soundDraft = _soundDraft with { Seconds = seconds };
+
+    private void SetSteps(string steps) => _soundDraft = _soundDraft with { Steps = steps };
+
+    private void SetSeed(string seed) => _soundDraft = _soundDraft with { Seed = seed };
+
+    private void ToggleTempo() => Settings = Settings with { Tempo = !Settings.Tempo };
+
+    private void ApplySound()
+    {
+        if (_soundDraft.Error(_maxSeconds) is null)
+        {
+            Settings = _soundDraft;
+            _soundOpen = false;
+        }
+    }
+
+    private GenerateSound SoundRequest(double start) =>
+        Settings.Request(_model, Description, Music ? AudioLab.Core.Rules.TempoMap.From(Document).BpmAt(start) : null);
+}

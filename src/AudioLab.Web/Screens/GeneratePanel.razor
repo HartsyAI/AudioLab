@@ -1,20 +1,40 @@
 <aside class="generate" aria-label="Generate">
     <div class="heading">
         <strong>Generate</strong>
-        <span>Speech · Kokoro</span>
+        <Segmented Label="Generation type" Words="true" Items="Modes" Value="@_mode" ValueChanged="SelectAsync" />
+    </div>
+    <div class="settings">
+        <span>@(Speech ? "Kokoro · English" : "Stable Audio Open Small")</span>
         @if (!_busy)
         {
-            <Button Name="Refresh voices" OnClick="RefreshAsync">Refresh</Button>
+            <Button Name="Refresh generation models" OnClick="RefreshAsync">Refresh</Button>
         }
     </div>
-    @if (_voices.Count > 0)
+    @if (Ready)
     {
-        <Field Label="Text to speak" Multiline="true" rows="4" MaxLength="GenerateSpeech.MaxText"
-               @bind-Value="_text" Placeholder="Enter English text…" />
-        <div class="settings">
-            <Button Name="Voice settings" Disabled="_busy" DisabledReason="@_status" OnClick="OpenOptions">@_options.Label</Button>
-            <span>@_options.Speed×</span>
-        </div>
+        @if (Speech)
+        {
+            <Field Label="Text to speak" Multiline="true" rows="3" MaxLength="GenerateSpeech.MaxText"
+                   @bind-Value="_text" Placeholder="Enter English text…" />
+            <div class="settings">
+                <Button Name="Voice settings" Disabled="_busy" DisabledReason="@_status" OnClick="OpenOptions">@_options.Label</Button>
+                <span>@_options.Speed×</span>
+            </div>
+        }
+        else
+        {
+            <Field Label="@(Music ? "Instrumental description" : "Sound description")" Multiline="true" rows="3"
+                   MaxLength="GenerateSound.MaxPrompt" @bind-Value="Description"
+                   Placeholder="@(Music ? "Slow piano, warm strings…" : "Rain on a roof…")" />
+            <div class="settings">
+                <Button Name="Sound settings" Disabled="_busy" DisabledReason="@_status" OnClick="OpenSound">@Settings.Seconds s · Options</Button>
+                @if (Music)
+                {
+                    <Toggle Label="Match tempo" Name="Add project tempo to the prompt" On="Settings.Tempo"
+                            Reason="@_status" Tone="ToggleTone.Accent" OnClick="ToggleTempo" />
+                }
+            </div>
+        }
         <span role="status">@(_status ?? Destination)</span>
         @if (_generation is not null && !_placing)
         {
@@ -23,7 +43,7 @@
         else
         {
             <Button Variant="ButtonVariant.Primary" Disabled="@(Block is not null)" DisabledReason="@Block" OnClick="GenerateAsync">
-                Generate speech
+                @GenerateLabel
             </Button>
         }
     }
@@ -36,6 +56,15 @@
         <span role="alert">@_error</span>
     }
 </aside>
+
+<Dialog Open="_soundOpen" OpenChanged="SetSoundOpen" Title="Sound settings"
+        Description="Stable Audio Open Small generates instrumentals and sound effects from a description."
+        ConfirmText="Apply" ConfirmDisabled="@(_soundDraft.Error(_maxSeconds) is not null)"
+        ConfirmDisabledReason="@_soundDraft.Error(_maxSeconds)" OnConfirm="ApplySound">
+    <Field Label="@($"Seconds (1 to {_maxSeconds})")" MaxLength="6" Value="@_soundDraft.Seconds" ValueChanged="SetSeconds" />
+    <Field Label="Steps (1 to 100)" MaxLength="3" Value="@_soundDraft.Steps" ValueChanged="SetSteps" />
+    <Field Label="Seed" Placeholder="Random" MaxLength="10" Value="@_soundDraft.Seed" ValueChanged="SetSeed" />
+</Dialog>
 
 <Dialog Open="_open" OpenChanged="SetOpen" Title="Voice settings" Description="The main voice sets the pronunciation."
         ConfirmText="Apply" ConfirmDisabled="@(_draft.Error is not null)" ConfirmDisabledReason="@_draft.Error" OnConfirm="Apply">

@@ -489,7 +489,7 @@ public sealed partial class SessionPage
                 Conform = ConformAsync,
                 SaveSample = SaveSampleAsync,
                 Separate = SeparateAsync,
-                PlaceSpeech = PlaceSpeechAsync,
+                PlaceGenerated = PlaceGeneratedAsync,
                 SeparationStatus = _separationStatus,
                 CancelSeparation = cancel,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
@@ -507,7 +507,7 @@ public sealed partial class SessionPage
             };
     }
 
-    private async Task PlaceSpeechAsync(MediaSummary file, TrackId? track, double start)
+    private async Task PlaceGeneratedAsync(MediaSummary file, TrackId? track, double start)
     {
         _ = Library.GeneratedAsync();
         if (_editor is not { } editor)
@@ -527,7 +527,7 @@ public sealed partial class SessionPage
         }
         else
         {
-            Toasts.Show(ToastKind.Info, $"The generated speech is available in Media as “{file.Name}”.");
+            Toasts.Show(ToastKind.Info, $"The generated audio is available in Media as “{file.Name}”.");
         }
     }
 
