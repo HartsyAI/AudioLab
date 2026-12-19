@@ -14,6 +14,10 @@
             <span>Add audio</span>
         </Button>
         <MediaTranscription File="SampleFile" />
+        @if (SampleFile is { } sample)
+        {
+            <Button OnClick="() => AddPadAsync(sample)" Disabled="@(PadReason is not null)" DisabledReason="@PadReason">New pad</Button>
+        }
         @if (SamplerTrack is { } track)
         {
             <Button OnClick="() => AssignAsync(track)" Disabled="@(SampleReason is not null)" DisabledReason="@SampleReason">Use as sample</Button>

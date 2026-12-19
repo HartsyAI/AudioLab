@@ -490,6 +490,7 @@ public sealed partial class SessionPage
                 SaveSample = SaveSampleAsync,
                 Separate = SeparateAsync,
                 PlaceGenerated = PlaceGeneratedAsync,
+                AddPad = AddPadAsync,
                 SeparationStatus = _separationStatus,
                 CancelSeparation = cancel,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
@@ -505,6 +506,23 @@ public sealed partial class SessionPage
                 Undo = () => HistoryAsync(_editor!.UndoAsync(), "undo"),
                 Redo = () => HistoryAsync(_editor!.RedoAsync(), "redo"),
             };
+    }
+
+    private async Task AddPadAsync(MediaSummary file, string name)
+    {
+        if (Library.Find(file.Id) is null)
+        {
+            _ = Library.GeneratedAsync();
+        }
+        if (_beats is not { } beats)
+        {
+            return;
+        }
+        EditResult added = await ShowAsync(beats.AddPadAsync(name, MediaId.From(file.Id)));
+        if (_beats == beats && added.Succeeded)
+        {
+            Toasts.Show(ToastKind.Success, $"Added “{file.Name}” to a new pad in Drums.");
+        }
     }
 
     private async Task PlaceGeneratedAsync(MediaSummary file, TrackId? track, double start)

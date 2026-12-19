@@ -11,6 +11,8 @@ public sealed partial class GeneratePanel
     private string _sound = string.Empty;
     private SoundSettings _instrumental = new();
     private SoundSettings _effect = new();
+    private SoundSettings _pad = new("1");
+    private bool _toPad;
     private SoundSettings _soundDraft = new();
     private bool _soundOpen;
     private double _maxSeconds;
@@ -18,7 +20,11 @@ public sealed partial class GeneratePanel
     private bool Speech => _mode == "speech";
     private bool Music => _mode == "music";
     private bool Ready => Speech ? _voices.Count > 0 : _maxSeconds > 0 && _setup is null;
-    private string GenerateLabel => Speech ? "Generate speech" : Music ? "Generate instrumental" : "Generate sound";
+    private bool Pad => !Speech && !Music && _toPad;
+
+    private string GenerateLabel => Speech ? "Generate speech" : Music ? "Generate instrumental" : Pad ? "Generate pad" : "Generate sound";
+
+    private void TogglePad() => _toPad = !_toPad;
 
     private IReadOnlyList<SegmentItem> Modes =>
     [
@@ -45,12 +51,16 @@ public sealed partial class GeneratePanel
 
     private SoundSettings Settings
     {
-        get => Music ? _instrumental : _effect;
+        get => Music ? _instrumental : Pad ? _pad : _effect;
         set
         {
             if (Music)
             {
                 _instrumental = value;
+            }
+            else if (Pad)
+            {
+                _pad = value;
             }
             else
             {

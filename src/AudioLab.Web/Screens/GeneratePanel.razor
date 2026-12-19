@@ -33,6 +33,11 @@
                     <Toggle Label="Match tempo" Name="Add project tempo to the prompt" On="Settings.Tempo"
                             Reason="@_status" Tone="ToggleTone.Accent" OnClick="ToggleTempo" />
                 }
+                else
+                {
+                    <Toggle Label="New pad" Name="Generate to a new drum pad" On="Pad"
+                            Reason="@_status" Tone="ToggleTone.Accent" OnClick="TogglePad" />
+                }
             </div>
         }
         <span role="status">@(_status ?? Destination)</span>

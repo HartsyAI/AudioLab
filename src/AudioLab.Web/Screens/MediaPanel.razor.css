@@ -9,6 +9,9 @@
 .media-bar {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
+    max-height: 50%;
+    overflow-y: auto;
     align-items: center;
     gap: var(--space-12);
     padding: var(--space-8) var(--space-12);
