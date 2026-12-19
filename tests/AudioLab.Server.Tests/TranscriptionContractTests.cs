@@ -138,6 +138,39 @@ public sealed class TranscriptionContractTests
     }
 
     [Fact]
+    public async Task AStopDrainsTheTimeoutCallbackBeforeReleasingItsCancellationSource()
+    {
+        using TempFolder folder = new();
+        await using TestStore store = TestStore.On(folder.Path);
+        FakeSpeechModel model = new();
+        model.BlockAt(0);
+        TranscriptionOptions options = new();
+        TranscriptionJobs jobs = new(
+            Files(store), store.Media, new FakeWindowSource(100), Registry(model), options, store.Time, NullLogger<TranscriptionJobs>.Instance);
+        MediaRecord media = await store.UploadAsync(Users.Alice, Wav());
+        await jobs.StartAsync(Users.Alice, media, None);
+        QueuedTimeout timeout = new();
+        using TranscriptionWorker worker = new(jobs, options, timeout, NullLogger<TranscriptionWorker>.Instance);
+
+        await worker.StartAsync(None);
+        await model.Entered.WaitAsync(TimeSpan.FromSeconds(30));
+        Task stop = worker.StopAsync(None);
+        model.Release();
+        Task first = await Task.WhenAny(stop, timeout.Draining).WaitAsync(TimeSpan.FromSeconds(30));
+        try
+        {
+            Assert.Same(timeout.Draining, first);
+            Assert.False(stop.IsCompleted);
+        }
+        finally
+        {
+            timeout.FinishCallback();
+        }
+        await stop.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(TranscriptionState.Paused, (await StatusOfAsync(jobs, Users.Alice, media.Id)).State);
+    }
+
+    [Fact]
     public async Task AWorkerFailsATimedOutJobAndStillCompletesTheOthers()
     {
         using TempFolder folder = new();
@@ -786,5 +819,43 @@ public sealed class TranscriptionContractTests
         File.Delete(stateFile);
         Directory.CreateDirectory(stateFile);
         return new InvalidOperationException("The model has a bug.");
+    }
+
+    // A timer callback already queued when disposal starts can finish after Dispose, but DisposeAsync must wait for it.
+    private sealed class QueuedTimeout : TimeProvider, ITimer
+    {
+        private readonly TaskCompletionSource _draining = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Action? _callback;
+
+        public Task Draining => _draining.Task;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _callback = () => callback(state);
+            return this;
+        }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+        public void FinishCallback()
+        {
+            try
+            {
+                _callback!();
+            }
+            finally
+            {
+                _finished.SetResult();
+            }
+        }
+
+        public void Dispose() { }
+
+        public ValueTask DisposeAsync()
+        {
+            _draining.SetResult();
+            return new ValueTask(_finished.Task);
+        }
     }
 }

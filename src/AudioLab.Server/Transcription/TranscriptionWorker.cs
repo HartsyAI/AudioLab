@@ -15,12 +15,13 @@ public sealed class TranscriptionWorker(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        ITimer? abandonAfter = null;
         using CancellationTokenSource abandon = new();
+        // Unregister the stop first, then drain any queued timer callback before disposing its cancellation source.
+        await using ITimer abandonAfter = time.CreateTimer(_ => abandon.Cancel(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         using CancellationTokenRegistration stop = stoppingToken.Register(() =>
         {
             jobs.BeginStop();
-            abandonAfter = time.CreateTimer(_ => abandon.Cancel(), null, options.ModelTimeout, Timeout.InfiniteTimeSpan);
+            abandonAfter.Change(options.ModelTimeout, Timeout.InfiniteTimeSpan);
         });
         try
         {
@@ -40,7 +41,6 @@ public sealed class TranscriptionWorker(
         }
         finally
         {
-            abandonAfter?.Dispose();
             await jobs.PauseRunningAsync(CancellationToken.None);
         }
     }
