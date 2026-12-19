@@ -32,6 +32,12 @@ public sealed class TimelineActions
     /// <summary>Renames a marker.</summary>
     public Func<MarkerId, string, Task<EditResult>> RenameMarker { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
 
+    /// <summary>Moves one marker to an absolute time.</summary>
+    public Func<MarkerId, double, Task<EditResult>> MoveMarker { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
+    /// <summary>Sets the colour of one marker.</summary>
+    public Func<MarkerId, string, Task<EditResult>> MarkerColor { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
     /// <summary>Removes a marker.</summary>
     public Func<MarkerId, Task<EditResult>> RemoveMarker { get; init; } = _ => Task.FromResult(EditResult.Refused(NotAvailable));
 
@@ -50,6 +56,8 @@ public sealed class TimelineActions
             SetTimeSignature = (numerator, denominator) => show(editor.SetTimeSignatureAsync(numerator, denominator)),
             AddMarker = time => show(editor.AddMarkerAsync(time)),
             RenameMarker = (marker, name) => editor.RenameMarkerAsync(marker, name),
+            MoveMarker = editor.MoveMarkerAsync,
+            MarkerColor = editor.SetMarkerColorAsync,
             RemoveMarker = marker => show(editor.RemoveMarkerAsync(marker)),
         };
     }

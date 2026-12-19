@@ -34,7 +34,8 @@
             @foreach (Marker marker in Document.Markers)
             {
                 <button @key="marker.Id" type="button" id="@MarkerElementId(marker.Id)" class="marker" style="@MarkerStyle(marker)"
-                        aria-label="@MarkerName(marker)" title="@MarkerHint(marker)" @onkeydown="key => MarkerKeyAsync(marker.Id, key)"
+                        aria-label="@MarkerName(marker)" title="@MarkerHint(marker)" @onclick="() => OnMarker.InvokeAsync(marker.Time)"
+                        @onkeydown="key => MarkerKeyAsync(marker.Id, key)"
                         @oncontextmenu="press => MarkerContextAsync(marker.Id, press)" @oncontextmenu:preventDefault="OnContext.HasDelegate"
                         @oncontextmenu:stopPropagation="true">@marker.Name</button>
             }

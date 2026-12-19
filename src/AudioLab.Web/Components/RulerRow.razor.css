@@ -60,7 +60,7 @@
     font-weight: var(--font-weight-medium);
     line-height: 15px;
     white-space: nowrap;
-    cursor: default;
+    cursor: pointer;
     transition: color var(--motion-fast);
 }
 

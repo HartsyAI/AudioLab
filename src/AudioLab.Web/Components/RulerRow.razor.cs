@@ -46,6 +46,10 @@ public sealed partial class RulerRow
     [Parameter]
     public EventCallback<RulerPress> OnContext { get; set; }
 
+    /// <summary>Seeks to a marker on activation, independently of the bars grid.</summary>
+    [Parameter]
+    public EventCallback<double> OnMarker { get; set; }
+
     /// <summary>Raised with a key pressed on a marker, which the timeline reads for the marker's own keys.</summary>
     [Parameter]
     public EventCallback<(MarkerId Marker, KeyboardEventArgs Key)> OnMarkerKey { get; set; }
@@ -78,10 +82,10 @@ public sealed partial class RulerRow
 
     private Task MarkerKeyAsync(MarkerId marker, KeyboardEventArgs key) => OnMarkerKey.InvokeAsync((marker, key));
 
-    private static string MarkerName(Marker marker) => $"Marker {marker.Name} at {TimeText.Ruler(marker.Time)}";
+    private static string MarkerName(Marker marker) => $"Marker {marker.Name} at {TimeText.Counter(marker.Time)}";
 
     private static string MarkerHint(Marker marker) =>
-        $"{marker.Name}. {Shortcuts.MarkerRename.Display} renames it and {Shortcuts.MarkerDelete.Display} deletes it; right-click for the menu.";
+        $"{marker.Name}. Jump to marker. {Shortcuts.MarkerRename.Display} edits it and {Shortcuts.MarkerDelete.Display} deletes it.";
 
     // Only the bars row moves the playhead; a press on a section or a marker row is not a place in time.
     private Task SeekAsync(MouseEventArgs press) => Kind == RulerRowKind.Bars ? OnSeek.InvokeAsync(press) : Task.CompletedTask;

@@ -239,6 +239,18 @@ public sealed class SessionEditor(LiveProject live)
         return RunAsync(project => live.SendAsync(new RenameMarker { Project = project, Marker = marker, Name = name }));
     }
 
+    /// <summary>Moves the marker to an absolute time in seconds.</summary>
+    public Task<EditResult> MoveMarkerAsync(MarkerId marker, double time)
+    {
+        return RunAsync(project => live.SendAsync(new MoveMarker { Project = project, Marker = marker, Time = time }));
+    }
+
+    /// <summary>Sets a marker's colour from the project palette.</summary>
+    public Task<EditResult> SetMarkerColorAsync(MarkerId marker, string color)
+    {
+        return RunAsync(project => live.SendAsync(new SetMarkerColor { Project = project, Marker = marker, Color = color }));
+    }
+
     /// <summary>Removes a marker.</summary>
     public Task<EditResult> RemoveMarkerAsync(MarkerId marker)
     {
