@@ -1,0 +1,12 @@
+<Dialog Title="Edit mode and grid" @bind-Open="_open" OnClosed="OnClose" ConfirmText="Apply" OnConfirm="ApplyAsync"
+        ConfirmDisabled="@(_busy || !Actions.CanEdit)" ConfirmDisabledReason="@Actions.Reason" Error="@_error">
+    <Segmented Words="true" Label="Edit mode" Items="_modes" Value="@Mode.ToString()" ValueChanged="ChooseMode" />
+    <p class="explanation">@Explanation</p>
+    <div class="choices">
+        @foreach (SegmentItem[] row in _grids)
+        {
+            <Segmented Words="true" Label="Grid" Items="row" Value="@Grid" ValueChanged="ChooseGrid" />
+        }
+    </div>
+    <p class="explanation">Choosing a grid turns snapping on. Auto uses sixteenth notes.</p>
+</Dialog>

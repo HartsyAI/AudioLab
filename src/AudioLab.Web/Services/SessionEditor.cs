@@ -67,6 +67,10 @@ public sealed class SessionEditor(LiveProject live)
         return RunAsync(project => live.SendAsync(new SetTrackSoloed { Project = project, Track = track, Soloed = soloed }));
     }
 
+    /// <summary>Changes arrangement placement and snapping together without overwriting the ruler.</summary>
+    public Task<EditResult> SetPlacementAsync(EditMode? mode, string? grid) => RunAsync(
+        project => live.SendAsync(new SetProjectView { Project = project, EditMode = mode, Grid = grid }));
+
     /// <summary>Turns the project's metronome on or off, for everyone in it.</summary>
     public Task<EditResult> SetMetronomeAsync(bool on)
     {
