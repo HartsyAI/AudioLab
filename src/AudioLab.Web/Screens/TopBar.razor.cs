@@ -16,6 +16,8 @@ public sealed partial class TopBar : IDisposable
 
     private bool _placementOpen;
 
+    private bool _export;
+
     /// <summary>The document.</summary>
     [Parameter, EditorRequired]
     public ProjectDocument Document { get; set; } = null!;
