@@ -91,6 +91,7 @@ public sealed partial class ArrangementMenu : IDisposable
             [
                 Item(Shortcuts.TrackUp, Shortcuts.TrackUp.Name, !CanMove(track, MoveDirection.Up)),
                 Item(Shortcuts.TrackDown, Shortcuts.TrackDown.Name, !CanMove(track, MoveDirection.Down)),
+                Item(Shortcuts.TrackDuplicate, Shortcuts.TrackDuplicate.Name, off || _busy || track is null),
                 Item(Shortcuts.SectionAdd, Shortcuts.SectionAdd.Name, off || _busy || section is not null),
                 Item(Shortcuts.SectionRename, section is null ? "Rename section" : $"Rename section {section.Name}", off || section is null),
                 Item(Shortcuts.GroupCreate, track is null ? "New group from track" : $"New group from {track.Name}", off || _busy || track is null),
@@ -178,6 +179,19 @@ public sealed partial class ArrangementMenu : IDisposable
     {
         if (!Actions.CanEdit)
         {
+            return;
+        }
+        if (id == Shortcuts.TrackDuplicate.Id && SelectedTrack is { } original)
+        {
+            await OnceAsync(async () =>
+            {
+                EditResult result = await Actions.DuplicateTrack(original.Id);
+                if (result.Succeeded && result.Created.Count > 0 && Selection.Track == original.Id)
+                {
+                    Selection.SelectTrack(TrackId.From(result.Created[0]));
+                }
+                return result;
+            });
             return;
         }
         if (id == Shortcuts.TrackRemove.Id && SelectedTrack is { } target && !_busy)

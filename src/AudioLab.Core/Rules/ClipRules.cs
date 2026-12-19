@@ -133,7 +133,8 @@ public static partial class ClipRules
     {
         ArgumentNullException.ThrowIfNull(name);
         Match match = CopySuffix().Match(name);
-        int number = match.Success && match.Groups[2].Success ? int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) : 1;
+        int number = match.Groups[2].Success && int.TryParse(match.Groups[2].Value, CultureInfo.InvariantCulture, out int parsed)
+            && parsed < int.MaxValue ? parsed : 1;
         string suffix = match.Success ? $" (copy {(number + 1).ToString(CultureInfo.InvariantCulture)})" : " (copy)";
         string stem = match.Success ? match.Groups[1].Value : name;
         int room = ProjectLimits.MaxName - suffix.Length;
