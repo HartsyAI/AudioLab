@@ -1,3 +1,8 @@
+@if (Overview)
+{
+    <SongOverview @ref="_map" @key="Document.Id" Document="Document" Length="Length" Geometry="Geometry" TimelineId="@ElementId" Viewport="Viewport"
+                  CanScroll="() => !Dragging" />
+}
 <div id="timeline" class="timeline" role="region" aria-label="Arrangement">
     <div class="grid" style="grid-template-columns: var(--header-column) @Css.Px(LaneWidth); --rows: @Kinds.Count">
         <div class="corner" id="timeline-corner">

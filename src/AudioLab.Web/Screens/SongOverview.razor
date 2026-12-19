@@ -1,0 +1,16 @@
+<div class="overview">
+    <span class="caption">OVERVIEW</span>
+    <div id="@MapId" class="map" role="slider" aria-label="Visible arrangement" tabindex="0" aria-valuemin="0"
+         aria-valuemax="@Css.Number((1 - _window.Width) * 100)" aria-valuenow="@Css.Number(_window.Left * 100)"
+         aria-valuetext="@WindowText" title="Drag to scroll, double-click to seek. Arrow keys scroll. Enter seeks to the centre."
+         @onpointerdown="Begin" @ondblclick="Seek" @onkeydown="Key">
+        <svg viewBox="0 0 4096 100" preserveAspectRatio="none" aria-hidden="true">
+            @foreach ((string colour, string data) in _paths)
+            {
+                <path fill="@colour" d="@data"></path>
+            }
+        </svg>
+        <div class="window" style="left: @Css.Percent(_window.Left * 100); width: @Css.Percent(_window.Width * 100)"></div>
+        <div class="cursor" style="left: @Css.Percent(_playhead * 100)"></div>
+    </div>
+</div>
