@@ -1,0 +1,171 @@
+using System.Net;
+using System.Net.Http.Json;
+using AudioLab.Core.Model;
+using AudioLab.Server.Generation;
+using Microsoft.Extensions.DependencyInjection;
+using static AudioLab.Server.Tests.ExportTestSupport;
+
+namespace AudioLab.Server.Tests;
+
+public sealed class SoundGenerationTests
+{
+    private const string Endpoint = "/api/generation/sound";
+    private static readonly GenerateSound _sound = new("stableaudio", "Falling rain, distant thunder", 1.25, Steps: 6, Seed: 42);
+
+    private sealed class Generator : ISoundGenerator
+    {
+        public GenerateSound? Received { get; private set; }
+        public bool Short { get; init; }
+        public ManualResetEventSlim? Block { get; init; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public (float[] Left, float[] Right) Generate(StableAudioFiles files, GenerateSound request, CancellationToken cancellationToken)
+        {
+            Received = request;
+            Started.TrySetResult();
+            Block?.Wait(TimeSpan.FromSeconds(20));
+            int frames = (int)(request.Duration * 44100);
+            float[] left = new float[frames];
+            float[] right = new float[Short ? frames - 1 : frames];
+            left[0] = 0.25f;
+            right[0] = -0.5f;
+            return (left, right);
+        }
+    }
+
+    private static string Encoder(TempFolder root) => Path.Combine(root.Path, "Audio", "music", "google-t5--t5-base", "model.safetensors");
+
+    private static Task<RunningServer> StartAsync(TempFolder root, Generator generator, Dictionary<string, string?>? settings = null)
+    {
+        foreach (string part in new[] { "vae", "transformer", "conditioner" })
+        {
+            string dir = Path.Combine(root.Path, "Audio", "music", "FastVideo--stable-audio-open-small-Diffusers", part);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "diffusion_pytorch_model.safetensors"), "fixture");
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Encoder(root))!);
+        File.WriteAllText(Encoder(root), "fixture");
+        settings ??= [];
+        settings["AudioLab:ModelsRoot"] = root.Path;
+        return RunningServer.StartAsync(settings, services => services.AddSingleton<ISoundGenerator>(generator));
+    }
+
+    private static Task<HttpResponseMessage> RunAsync(RunningServer server, GenerateSound request, CancellationToken token = default) =>
+        server.Client.PostAsJsonAsync(Endpoint, request, MediaJsonContext.Default.GenerateSound, token);
+
+    [Fact]
+    public async Task LocalPipelineKeepsDurationChannelOrderAndEngineOptions()
+    {
+        using TempFolder root = new();
+        Generator generator = new();
+        await using RunningServer server = await StartAsync(root, generator);
+        SoundInventory? list = await server.Client.GetFromJsonAsync(Endpoint, MediaJsonContext.Default.SoundInventory);
+        Assert.Equal(new SoundInventory("stableaudio", 11.88, null), list);
+        using HttpResponseMessage reply = await RunAsync(server, _sound);
+        Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        Assert.Equal(_sound, generator.Received);
+        MediaSummary? saved = await reply.Content.ReadFromJsonAsync(MediaJsonContext.Default.MediaSummary);
+        WavInfo wav = WavInfo.Parse(await server.Client.GetByteArrayAsync($"/api/media/{saved!.Id}/content"));
+        Assert.Equal((44100, 2, 55125), (wav.Rate, wav.Channels, wav.Frames));
+        Assert.Equal(0.25, wav.Sample(0, 0));
+        Assert.Equal(-0.5, wav.Sample(0, 1));
+    }
+
+    [Fact]
+    public async Task MissingEncoderIsReportedAndNeverFetched()
+    {
+        using TempFolder root = new();
+        Generator generator = new();
+        await using RunningServer server = await StartAsync(root, generator);
+        File.Delete(Encoder(root));
+        SoundInventory? list = await server.Client.GetFromJsonAsync(Endpoint, MediaJsonContext.Default.SoundInventory);
+        Assert.Contains("google-t5--t5-base", list!.Setup);
+        using HttpResponseMessage reply = await RunAsync(server, _sound);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, reply.StatusCode);
+        Assert.Null(generator.Received);
+        Assert.False(File.Exists(Encoder(root)));
+    }
+
+    [Fact]
+    public async Task InvalidChoicesAndSpaceLimitsAreCheckedBeforeGeneration()
+    {
+        using TempFolder root = new();
+        Generator generator = new();
+        Dictionary<string, string?> settings = new() { ["AudioLab:Media:MaxUploadBytes"] = "32768" };
+        await using RunningServer server = await StartAsync(root, generator, settings);
+        foreach (GenerateSound invalid in new[]
+        {
+            _sound with { Prompt = " " },
+            _sound with { Prompt = new string('s', GenerateSound.MaxPrompt + 1) },
+            _sound with { Steps = 101 },
+            _sound with { Steps = 0 },
+            _sound with { Seed = -1 },
+            _sound with { Duration = 0.99 },
+            _sound with { Duration = 11.89 },
+        })
+        {
+            using HttpResponseMessage reply = await RunAsync(server, invalid);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, reply.StatusCode);
+        }
+        using HttpResponseMessage full = await RunAsync(server, _sound);
+        Assert.Equal(HttpStatusCode.Conflict, full.StatusCode);
+        Assert.Null(generator.Received);
+    }
+
+    [Fact]
+    public async Task UnknownModelsAndIncompleteRendersSaveNothing()
+    {
+        using TempFolder root = new();
+        Generator generator = new() { Short = true };
+        await using RunningServer server = await StartAsync(root, generator);
+        using HttpResponseMessage bad = await RunAsync(server, _sound with { Model = "other" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, bad.StatusCode);
+        Assert.Null(generator.Received);
+        using HttpResponseMessage reply = await RunAsync(server, _sound);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, reply.StatusCode);
+        MediaListing? list = await server.Client.GetFromJsonAsync("/api/media", MediaJsonContext.Default.MediaListing);
+        Assert.Empty(list!.Files);
+    }
+
+    [Fact]
+    public async Task SharedServerCannotStartLocalGeneration()
+    {
+        using TempFolder root = new();
+        Generator generator = new();
+        await using RunningServer server = await StartAsync(root, generator, Swarm());
+        using HttpRequestMessage get = Request(HttpMethod.Get, Endpoint, "alice");
+        using HttpResponseMessage reply = await server.Client.SendAsync(get);
+        SoundInventory? list = await reply.Content.ReadFromJsonAsync(MediaJsonContext.Default.SoundInventory);
+        Assert.Contains("desktop", list!.Setup);
+        using JsonContent content = JsonContent.Create(_sound, MediaJsonContext.Default.GenerateSound);
+        using HttpRequestMessage post = Request(HttpMethod.Post, Endpoint, "alice", content);
+        using HttpResponseMessage denied = await server.Client.SendAsync(post);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Null(generator.Received);
+    }
+
+    [Fact]
+    public async Task CancellationHoldsTheSlotUntilNativeWorkReturns()
+    {
+        using TempFolder root = new();
+        using ManualResetEventSlim release = new();
+        Generator generator = new() { Block = release };
+        await using RunningServer server = await StartAsync(root, generator);
+        using CancellationTokenSource stop = new();
+        Task<HttpResponseMessage> first = RunAsync(server, _sound, stop.Token);
+        try
+        {
+            await generator.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await stop.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+            GenerateSpeech speech = new("kokoro", "Other job", "af_heart");
+            using HttpResponseMessage busy = await server.Client.PostAsJsonAsync(
+                "/api/generation/speech", speech, MediaJsonContext.Default.GenerateSpeech);
+            Assert.Equal(HttpStatusCode.TooManyRequests, busy.StatusCode);
+        }
+        finally
+        {
+            release.Set();
+        }
+    }
+}
