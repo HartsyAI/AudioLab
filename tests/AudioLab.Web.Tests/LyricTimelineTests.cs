@@ -42,6 +42,27 @@ public sealed class LyricTimelineTests
         Assert.Null(timeline.At(14).Current);
     }
 
+    /// <summary>A muted track or a solo on another track hides words together with the sound.</summary>
+    [Fact]
+    public void TheStripFollowsTrackMuteAndSolo()
+    {
+        Track track = Song.NewTrack("voice", 64, Vocal("take", 1, new LyricWord("hello", 0, 1)));
+        Track other = Song.NewTrack("band") with { Soloed = true };
+        Assert.False(new LyricTimeline(Song.Empty() with { Tracks = [track with { Muted = true }] }).HasLines);
+        Assert.False(new LyricTimeline(Song.Empty() with { Tracks = [track, other] }).HasLines);
+        Assert.True(new LyricTimeline(Song.Empty() with { Tracks = [track with { Soloed = true }, other] }).HasLines);
+    }
+
+    /// <summary>A gap on a long line leaves the most recent word in view without marking it active.</summary>
+    [Fact]
+    public void TheWindowDoesNotJumpBackToTheFirstWordDuringAPause()
+    {
+        LyricWord[] words = [.. Enumerable.Range(0, 12).Select(i => new LyricWord("la", i, i + 0.5))];
+        Assert.Equal(10, LyricsTiming.LastStarted(words, 10.75));
+        Assert.Null(LyricsTiming.WordAt(words, 10.75));
+        Assert.Null(LyricsTiming.LastStarted(words, -1));
+    }
+
     /// <summary>The strip and file export share the same rule for the edges of a trimmed clip and for uncertain words.</summary>
     [Fact]
     public void WordSeekPositionsUseProjectSeconds()

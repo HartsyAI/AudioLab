@@ -15,7 +15,7 @@ public sealed class LyricTimeline
         List<Line> lines = [];
         foreach (Track track in document.Tracks)
         {
-            if (!track.Clips.Any(clip => !clip.Muted && LyricsRules.IsTimed(clip.Meta?.Lyrics)))
+            if (!track.Clips.Any(clip => !clip.Muted && LyricsRules.IsTimed(clip.Meta?.Lyrics)) || MixRules.SilenceOf(document, track) != MixSilence.None)
             {
                 continue;
             }

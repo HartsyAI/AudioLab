@@ -66,7 +66,7 @@ public sealed partial class LyricStrip : IDisposable
     private IEnumerable<LyricWord> Window(LyricTimeline.Line line)
     {
         int count = Math.Min(LyricsRules.LineWords, line.Words.Length);
-        int index = LyricsTiming.WordAt(line.Words, _time) ?? 0;
+        int index = LyricsTiming.LastStarted(line.Words, _time) ?? 0;
         int first = Math.Clamp(index - count / 2, 0, line.Words.Length - count);
         return line.Words.Skip(first).Take(count);
     }

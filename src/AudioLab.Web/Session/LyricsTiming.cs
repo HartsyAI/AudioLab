@@ -36,7 +36,12 @@ public static class LyricsTiming
     public static int? WordAt(IReadOnlyList<LyricWord> words, double? source)
     {
         ArgumentNullException.ThrowIfNull(words);
-        if (source is not { } time || words.Count == 0 || time < words[0].Start)
+        return source is { } time && LastStarted(words, time) is { } index && time < words[index].End ? index : null;
+    }
+
+    internal static int? LastStarted(IReadOnlyList<LyricWord> words, double time)
+    {
+        if (words.Count == 0 || time < words[0].Start)
         {
             return null;
         }
@@ -54,7 +59,7 @@ public static class LyricsTiming
                 high = middle - 1;
             }
         }
-        return time < words[low].End ? low : null;
+        return low;
     }
 
     /// <summary>The start and end a part of a word moves to, when it moves by <paramref name="seconds"/> from where it is now.</summary>
