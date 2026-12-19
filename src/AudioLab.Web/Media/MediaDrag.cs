@@ -89,6 +89,10 @@ public sealed class MediaDrag
             return;
         }
         int row = layout.RowAt(laneY);
+        if (row < 0)
+        {
+            return;
+        }
         Track track = document.Tracks[row];
         if (track.Kind != TrackKind.Audio)
         {

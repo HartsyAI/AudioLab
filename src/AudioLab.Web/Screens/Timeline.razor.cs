@@ -519,6 +519,7 @@ public sealed partial class Timeline : IDisposable
 
     private TrackId? TrackOf(ClipId clip)
     {
-        return Document.Tracks.FirstOrDefault(track => track.Clips.Any(c => c.Id == clip) || track.MidiClips.Any(c => c.Id == clip))?.Id;
+        return Document.Tracks.FirstOrDefault(track => !TrackLayout.Hidden(Document, track)
+            && (track.Clips.Any(c => c.Id == clip) || track.MidiClips.Any(c => c.Id == clip)))?.Id;
     }
 }

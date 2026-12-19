@@ -87,6 +87,25 @@
     white-space: nowrap;
 }
 
+.group-head {
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    gap: var(--space-6);
+    padding: 0 var(--space-6);
+    border-left: 4px solid;
+    background: var(--surface-well);
+    color: var(--text);
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-strong);
+}
+
+.group-head span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .automation-status {
     position: absolute;
     width: 1px;

@@ -144,6 +144,11 @@ public sealed partial class RangeBar : IDisposable
             _error = $"Choose tracks in order from 1 to {_order.Length}.";
             return;
         }
+        if (Document.Tracks.Skip(first - 1).Take(last - first + 1).Any(track => TrackLayout.Hidden(Document, track)))
+        {
+            _error = "Expand folded groups before selecting a range across their tracks.";
+            return;
+        }
         if (!double.TryParse(_start, NumberStyles.Float, CultureInfo.InvariantCulture, out double start) ||
             !double.TryParse(_end, NumberStyles.Float, CultureInfo.InvariantCulture, out double end) || end < start ||
             ArrangementRange.Between(Document, first - 1, last - 1, start, end) is not { } selection)

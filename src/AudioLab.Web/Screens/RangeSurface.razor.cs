@@ -89,6 +89,10 @@ public sealed partial class RangeSurface : IDisposable
             return;
         }
         _row = Layout.RowAt(press.ClientY - origin.Top);
+        if (_row < 0)
+        {
+            return;
+        }
         _grid = new GridSnap(Document);
         _scale = Geometry;
         _time = Seconds(press.ClientX - origin.Left);

@@ -31,7 +31,7 @@ public static class ClipMoves
                 int direction = key == "ArrowDown" ? 1 : -1;
                 for (int next = row + direction; next >= 0 && next < document.Tracks.Count; next += direction)
                 {
-                    if (document.Tracks[next].Kind == kind)
+                    if (document.Tracks[next].Kind == kind && !TrackLayout.Hidden(document, document.Tracks[next]))
                     {
                         return new ClipMove(clip, start, document.Tracks[next].Id);
                     }

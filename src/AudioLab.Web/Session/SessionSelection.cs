@@ -32,14 +32,14 @@ public sealed class SessionSelection
             // A clip that moved to another track is still the selection, now on its new track.
             Track? owner = document.Tracks.FirstOrDefault(
                 candidate => candidate.Clips.Any(c => c.Id == clip) || candidate.MidiClips.Any(c => c.Id == clip));
-            if (owner is not null)
+            if (owner is not null && !TrackLayout.Hidden(document, owner))
             {
                 Set(owner.Id, clip);
                 return;
             }
         }
         Track? track = document.Tracks.FirstOrDefault(candidate => candidate.Id == Track);
-        if (track is null)
+        if (track is null || TrackLayout.Hidden(document, track))
         {
             Clear();
         }

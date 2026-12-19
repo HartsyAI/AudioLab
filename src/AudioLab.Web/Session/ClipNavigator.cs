@@ -67,7 +67,8 @@ public static class ClipNavigator
     {
         return
         [
-            .. document.Tracks.Select(track => track.Clips.Select(clip => (clip.Id, clip.Start, ClipRules.EndOf(clip)))
+            .. document.Tracks.Where(track => !TrackLayout.Hidden(document, track))
+                .Select(track => track.Clips.Select(clip => (clip.Id, clip.Start, ClipRules.EndOf(clip)))
                 .Concat(track.MidiClips.Select(clip => (clip.Id, clip.Start, ClipRules.EndOf(clip))))
                 .OrderBy(clip => clip.Item2)
                 .ToList()),
