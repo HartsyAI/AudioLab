@@ -126,7 +126,8 @@ public static class ServerHost
         services.AddSingleton<SpeechGeneration>();
         services.AddSingleton<LocalGeneration>();
         services.AddSingleton<SoundCatalog>();
-        services.AddSingleton<ISoundGenerator, StableAudioGenerator>();
+        services.AddSingleton<ISoundGenerator<StableAudioFiles>, StableAudioGenerator>();
+        services.AddSingleton<ISoundGenerator<AudioCraftFiles>, AudioCraftGenerator>();
         services.AddSingleton<SoundGeneration>();
         services.AddDecoder(options.Decoder);
         // Auto can select a GPU. Only an explicit CPU request can skip shared-device admission.

@@ -4,44 +4,57 @@ using AudioLab.Server.Media;
 
 namespace AudioLab.Server.Generation;
 
-/// <summary>Text-conditioned sound generation using the locally installed Stable Audio Open Small model.</summary>
+/// <summary>Text-conditioned sound generation using locally installed models.</summary>
 internal sealed partial class SoundGeneration(
-    LocalGeneration jobs, SoundCatalog catalog, ISoundGenerator generator, ILogger<SoundGeneration> logger)
+    LocalGeneration jobs, SoundCatalog catalog, ISoundGenerator<StableAudioFiles> stable,
+    ISoundGenerator<AudioCraftFiles> craft, ILogger<SoundGeneration> logger)
 {
     internal static void Map(IEndpointRouteBuilder api)
     {
         RouteGroupBuilder routes = api.MapGroup("/generation/sound").AddEndpointFilter<MediaErrorFilter>();
-        routes.MapGet(string.Empty, (SoundCatalog catalog) => Results.Json(catalog.List(), MediaJsonContext.Default.SoundInventory));
+        routes.MapGet(string.Empty, (SoundCatalog catalog) => Results.Json(catalog.List(), MediaJsonContext.Default.SoundInventoryArray));
         routes.MapPost(string.Empty, (HttpContext http, GenerateSound request, SoundGeneration service, CancellationToken token) =>
             service.GenerateAsync(http.RequireUser(), request, token));
     }
 
-    private Task<IResult> GenerateAsync(UserId user, GenerateSound request, CancellationToken token) =>
-        jobs.RunAsync(user, SoundCatalog.Rate, "Stable Audio.wav", maxFrames => Generate(request, maxFrames, token), token);
+    private Task<IResult> GenerateAsync(UserId user, GenerateSound request, CancellationToken token)
+    {
+        SoundInventory model = catalog.Describe(request.Model);
+        return jobs.RunAsync(user, model.Rate, model.Name + ".wav", maxFrames => Generate(model, request, maxFrames, token), token);
+    }
 
-    private (float[] Left, float[] Right) Generate(GenerateSound request, int maxFrames, CancellationToken token)
+    private (float[] Left, float[] Right) Generate(SoundInventory model, GenerateSound request, int maxFrames, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(request.Prompt) || request.Prompt.Length > GenerateSound.MaxPrompt)
         {
             throw new MediaRejectedException($"Describe a sound in up to {GenerateSound.MaxPrompt} characters.");
         }
-        if (!double.IsFinite(request.Duration) || request.Duration < 1 || request.Duration > SoundCatalog.MaxSeconds)
+        if (!double.IsFinite(request.Duration) || request.Duration < 1 || request.Duration > model.MaxSeconds)
         {
-            throw new MediaRejectedException($"Choose a duration between 1 and {SoundCatalog.MaxSeconds} seconds.");
+            throw new MediaRejectedException($"Choose a duration between 1 and {model.MaxSeconds} seconds.");
+        }
+        if (model.Model != "stableaudio" && request.Steps is not null)
+        {
+            throw new MediaRejectedException($"{model.Name} does not accept diffusion steps.");
         }
         if (request.Steps is < 1 or > 100 || request.Seed is < 0)
         {
             throw new MediaRejectedException("Choose 1 to 100 steps and a nonnegative seed.");
         }
-        int frames = (int)(request.Duration * SoundCatalog.Rate);
+        int frames = (int)(request.Duration * model.Rate);
         if (frames > maxFrames)
         {
             throw new MediaQuotaExceededException("Choose a shorter duration or free space in Media.");
         }
-        StableAudioFiles files = catalog.Resolve(request);
+        if (model.Setup is not null)
+        {
+            throw new MediaRejectedException(model.Setup);
+        }
         try
         {
-            (float[] left, float[] right) = generator.Generate(files, request, token);
+            (float[] left, float[] right) = model.Model == "stableaudio"
+                ? stable.Generate(catalog.StableFiles(), request, token)
+                : craft.Generate(catalog.CraftFiles(model.Model), request, token);
             if (left.Length != frames || right.Length != frames)
             {
                 throw new InvalidDataException("Unexpected sound length.");
@@ -51,7 +64,7 @@ internal sealed partial class SoundGeneration(
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {
             GenerationFailed(logger, exception.GetType().Name);
-            throw new MediaRejectedException("Sound generation failed. Check the Stable Audio and T5 files.");
+            throw new MediaRejectedException($"Sound generation failed. Check the {model.Name} files.");
         }
     }
 

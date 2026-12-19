@@ -17,10 +17,10 @@ public sealed partial class SoundPalette : IDisposable
     private static readonly SegmentItem[] _counts =
         [new("1", "One sound", Label: "×1"), new("2", "Two sounds", Label: "×2"), new("3", "Three sounds", Label: "×3")];
 
+    private readonly SoundChoices _sounds = new();
     private readonly List<PaletteSound> _results = [];
     private readonly CancellationTokenSource _panel = new();
     private CancellationTokenSource? _job;
-    private SoundInventory? _model;
     private string _kind = "sound";
     private string _count = "2";
     private string _seconds = "4";
@@ -51,7 +51,15 @@ public sealed partial class SoundPalette : IDisposable
     [Inject]
     private PlaybackService Playback { get; set; } = default!;
 
-    private string DurationLabel => _model is null ? "Seconds" : $"Seconds (1 to {_model.MaxSeconds})";
+    private SoundInventory? Model => _sounds.Selected(_kind == "loop");
+
+    private string DurationLabel => Model is { } model ? $"Seconds (1 to {model.MaxSeconds})" : "Seconds";
+
+    private void ChooseSound(string id)
+    {
+        _sounds.Choose(_kind == "loop", id);
+        _error = null;
+    }
 
     private string? EditBlock => _status ?? (!Actions.CanEdit || Actions.PlaceGenerated is null ? Actions.Reason ?? "Not connected." : null);
 
@@ -60,13 +68,16 @@ public sealed partial class SoundPalette : IDisposable
 
     private string? PreviewBlock => !Playback.Available || Playback.Phase == PlaybackPhase.Starting ? "The audio engine is not ready." : null;
 
-    private string? JobBlock => EditBlock ?? Reason ?? (_model is null ? "Reopen the palette to check the model." : _model.Setup);
+    private string? JobBlock(SoundInventory? model) => EditBlock ?? Reason
+        ?? (model is null ? "Reopen the palette to check the model." : model.Setup);
 
-    private string? Hint => _model?.Setup ?? (_kind == "loop" ? "Loop adds the project tempo as a hint. The model may not repeat seamlessly." : null);
+    private string? VariationBlock(GenerateSound request) => JobBlock(_sounds.Models.FirstOrDefault(item => item.Model == request.Model));
+
+    private string? Hint => Model?.Setup ?? (_kind == "loop" ? "Loop adds the project tempo as a hint. The model may not repeat seamlessly." : null);
 
     private SoundSettings Settings => new(_seconds, Tempo: _kind == "loop");
 
-    private string? Block => JobBlock ?? (string.IsNullOrWhiteSpace(_prompt) ? "Describe a sound first." : Settings.Error(_model!.MaxSeconds));
+    private string? Block => JobBlock(Model) ?? (string.IsNullOrWhiteSpace(_prompt) ? "Describe a sound first." : Settings.Error(Model!.MaxSeconds));
 
     private string? Missing(PaletteSound sound) => Library.State == LibraryState.Ready && Library.Find(sound.File.Id) is null
         ? "The file is no longer in Media." : null;
@@ -80,12 +91,12 @@ public sealed partial class SoundPalette : IDisposable
             return;
         }
         _open = true;
-        _model = null;
+        _sounds.Models = [];
         _error = null;
-        _status = "Checking Stable Audio Open Small…";
+        _status = "Checking sound engines…";
         try
         {
-            _model = await Api.SoundModelAsync(_panel.Token);
+            _sounds.Models = await Api.SoundModelsAsync(_panel.Token);
             if (_results.Count > 0)
             {
                 await Library.RefreshAsync(_panel.Token);
@@ -121,18 +132,18 @@ public sealed partial class SoundPalette : IDisposable
 
     private Task StartAsync()
     {
-        if (Block is not null || _model is null)
+        if (Block is not null || Model is not { } model)
         {
             return Task.CompletedTask;
         }
         double bpm = TempoMap.From(Document).BpmAt(Playback.Position);
-        GenerateSound request = Settings.Request(_model.Model, _prompt, bpm);
+        GenerateSound request = Settings.Request(model.Model, _prompt, bpm);
         return RunAsync(request, int.Parse(_count, CultureInfo.InvariantCulture));
     }
 
     private async Task RunAsync(GenerateSound request, int count)
     {
-        if (JobBlock is not null)
+        if (VariationBlock(request) is not null)
         {
             return;
         }

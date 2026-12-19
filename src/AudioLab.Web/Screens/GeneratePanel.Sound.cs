@@ -6,6 +6,7 @@ namespace AudioLab.Web.Screens;
 /// <summary>Instrumentals and effects retain independent descriptions and model options between mode changes.</summary>
 public sealed partial class GeneratePanel
 {
+    private readonly SoundChoices _sounds = new();
     private string _mode = "speech";
     private string _music = string.Empty;
     private string _sound = string.Empty;
@@ -25,6 +26,25 @@ public sealed partial class GeneratePanel
     private string GenerateLabel => Speech ? "Generate speech" : Music ? "Generate instrumental" : Pad ? "Generate pad" : "Generate sound";
 
     private void TogglePad() => _toPad = !_toPad;
+
+    private void ChooseSound(string id)
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _sounds.Choose(Music, id);
+        _error = null;
+        ReadSound();
+    }
+
+    private void ReadSound()
+    {
+        SoundInventory? sound = _sounds.Selected(Music);
+        _model = sound?.Model ?? string.Empty;
+        _maxSeconds = sound?.MaxSeconds ?? 0;
+        _setup = sound is null ? "No sound engines available." : sound.Setup;
+    }
 
     private IReadOnlyList<SegmentItem> Modes =>
     [
