@@ -6,6 +6,14 @@
         <Button Name="Try again" OnClick="Retry">Try again</Button>
     }
     <StatusItem>@Counts</StatusItem>
+    @if (ChangeZoom.HasDelegate)
+    {
+        <div class="zoom" role="group" aria-label="Arrangement zoom">
+            <Button Name="Zoom out" OnClick="() => ChangeZoom.InvokeAsync(-1)">−</Button>
+            <Button Name="Fit arrangement" OnClick="() => ChangeZoom.InvokeAsync(0)">Fit</Button>
+            <Button Name="Zoom in" OnClick="() => ChangeZoom.InvokeAsync(1)">+</Button>
+        </div>
+    }
     <span class="spacer"></span>
     @if (ShowHelp.HasDelegate)
     {

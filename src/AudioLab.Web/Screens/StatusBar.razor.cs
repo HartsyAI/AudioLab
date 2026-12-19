@@ -32,6 +32,10 @@ public sealed partial class StatusBar
     [Parameter]
     public EventCallback ShowHelp { get; set; }
 
+    /// <summary>Zooms out, fits the arrangement or zooms in for a negative, zero or positive step.</summary>
+    [Parameter]
+    public EventCallback<int> ChangeZoom { get; set; }
+
     private string Counts
     {
         get
