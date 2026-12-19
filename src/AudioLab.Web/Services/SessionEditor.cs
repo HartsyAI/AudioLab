@@ -17,12 +17,13 @@ public sealed class SessionEditor(LiveProject live)
     }
 
     /// <summary>Places the rendered file on a new track in a single undo step.</summary>
-    public Task<EditResult> AddAudioTrackAsync(MediaSummary file, double start)
+    public Task<EditResult> AddAudioTrackAsync(MediaSummary file, double start, TrackId? instrument = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         return RunAsync(project => live.SendAsync(new AddAudioTrack
         {
             Project = project,
+            Instrument = instrument,
             Name = Path.GetFileNameWithoutExtension(file.Name),
             Media = MediaId.From(file.Id),
             Start = start,

@@ -46,7 +46,26 @@ internal static class ClipCommands
             Name = command.Name,
         };
         CommandResult placed = AddAudio(updated, clip, ids);
-        return placed.Document is { } result ? CommandResult.Ok(result, track.Created[0], placed.Created[0]) : placed;
+        if (placed.Document is not { } result)
+        {
+            return placed;
+        }
+        if (command.Instrument is { } source)
+        {
+            int index = TrackIndex(document, source);
+            if (index < 0 || document.Tracks[index].Kind != TrackKind.Instrument)
+            {
+                return CommandChecks.NotFound("instrument", source.Value);
+            }
+            // The recorded stem already includes group and track gains. Keep it outside the source group.
+            Track original = document.Tracks[index];
+            Track audio = result.Tracks[^1] with { Color = original.Color, Volume = 1 };
+            List<Track> tracks = [.. document.Tracks];
+            int after = original.Group is { } group ? tracks.FindLastIndex(item => item.Group == group) : index;
+            tracks.Insert(after + 1, audio);
+            result = result with { Tracks = [.. tracks] };
+        }
+        return CommandResult.Ok(result, track.Created[0], placed.Created[0]);
     }
 
     private static CommandResult AddAudio(ProjectDocument document, AddClip command, IIdService ids)

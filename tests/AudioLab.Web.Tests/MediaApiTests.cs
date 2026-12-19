@@ -22,6 +22,19 @@ public sealed class MediaApiTests
         return new MediaApi(new HttpClient(handler, false) { BaseAddress = _site }, new HttpClient(handler, false) { BaseAddress = _site });
     }
 
+    /// <summary>An instrument bounce requests only the chosen track, under the configured path prefix.</summary>
+    [Fact]
+    public async Task BouncePostsTheInstrumentAndReturnsTheSavedFile()
+    {
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.Created, Encoding.UTF8.GetBytes(Summary), "application/json");
+        MediaSummary saved = await Api(handler).BounceAsync(ProjectId.From("song"), TrackId.From("keys"), CancellationToken.None);
+
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("/audiolab/api/projects/song/export/instrument/keys", sent.Path);
+        Assert.Equal(("m1", 1.5), (saved.Id, saved.Duration));
+    }
+
     /// <summary>The print request carries the snapped destination and pass count under the configured base path.</summary>
     [Fact]
     public async Task RenderBeatPostsThePlacementAndReturnsTheSavedFile()

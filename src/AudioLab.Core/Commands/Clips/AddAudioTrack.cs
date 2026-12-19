@@ -7,6 +7,10 @@ namespace AudioLab.Core.Commands;
 /// <summary>Creates an audio track and places one stored media file on it in the same edit.</summary>
 public sealed record AddAudioTrack : Command
 {
+    /// <summary>For a bounce, the instrument whose track block the new track follows.</summary>
+    [Description("The source instrument for a bounce. Its colour is copied and the rendered audio starts at unity gain.")]
+    public TrackId? Instrument { get; init; }
+
     /// <summary>The audio file the clip plays.</summary>
     [Description("The media file to place on the new track.")]
     public required MediaId Media { get; init; }

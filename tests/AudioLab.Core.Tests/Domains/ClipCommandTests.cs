@@ -48,6 +48,37 @@ public sealed class ClipCommandTests
         Assert.Equal(before, _rig.Project);
     }
 
+    [Fact]
+    public void BounceKeepsTheInstrumentAndPlacesTheRenderedTrackAtUnityRightAfterIt()
+    {
+        ProjectDocument before = _rig.Project;
+        AddAudioTrack place = new() { Project = _rig.Id, Instrument = _keys, Name = "Keys (audio)", Media = _media, Start = 0, Duration = 2 };
+        _rig.RefusedWith(place with { Instrument = _bus }, CommandErrorCode.NotFound);
+        Assert.Equal(before, _rig.Project);
+        IReadOnlyList<string> ids = _rig.Created(place);
+        Track audio = _rig.Project.Tracks[3];
+        Assert.Equal(ids[0], audio.Id.Value);
+        Assert.Equal((1.0, TrackOf(_keys).Color, 0.0), (audio.Volume, audio.Color, Assert.Single(audio.Clips).Start));
+        Assert.Equal(before.Tracks[2], TrackOf(_keys));
+        _rig.History.Undo();
+        Assert.Equal(before, _rig.Project);
+    }
+
+    [Fact]
+    public void BounceFollowsTheWholeGroupWithoutTakingItsGainAgain()
+    {
+        _rig.Ok(new CreateGroup { Project = _rig.Id, Tracks = [_keys, _bus] });
+        ProjectDocument before = _rig.Project;
+        AddAudioTrack place = new() { Project = _rig.Id, Instrument = _keys, Media = _media, Start = 0, Duration = 2 };
+        TrackId id = TrackId.From(_rig.Created(place)[0]);
+
+        Assert.Equal([_a, _b, _keys, _bus, id], _rig.Project.Tracks.Select(track => track.Id));
+        Assert.Null(TrackOf(id).Group);
+        Assert.Equal(before.Groups, _rig.Project.Groups);
+        _rig.History.Undo();
+        Assert.Equal(before, _rig.Project);
+    }
+
     private Track TrackOf(TrackId id) => _rig.Project.Tracks.First(track => track.Id == id);
 
     private ClipId AddAudio(TrackId track, double duration = 10, double? start = null, string? name = null)

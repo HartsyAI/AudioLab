@@ -36,6 +36,9 @@ public sealed class SessionActions
     /// <summary>The selected instrument's sound and sample.</summary>
     public InstrumentActions Instruments { get; init; } = new();
 
+    /// <summary>Renders the instrument to an audio track in this project.</summary>
+    public Func<TrackId, Task> Bounce { get; init; } = _ => Task.CompletedTask;
+
     /// <summary>What can be done to MIDI clips.</summary>
     public MidiActions Midi { get; init; } = new();
 

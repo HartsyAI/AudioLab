@@ -63,6 +63,18 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
     {
         string path = $"api/projects/{Uri.EscapeDataString(project.Value)}/export/beat";
         string url = FormattableString.Invariant($"{path}?start={start:R}&repeats={repeats}");
+        return PostRenderAsync(url, cancellationToken);
+    }
+
+    /// <summary>Renders one instrument stem through its release and insert tails into the media library.</summary>
+    public Task<MediaSummary> BounceAsync(ProjectId project, TrackId track, CancellationToken cancellationToken)
+    {
+        string path = $"api/projects/{Uri.EscapeDataString(project.Value)}/export/instrument/{Uri.EscapeDataString(track.Value)}";
+        return PostRenderAsync(path, cancellationToken);
+    }
+
+    private Task<MediaSummary> PostRenderAsync(string url, CancellationToken cancellationToken)
+    {
         return RunAsync(
             async () =>
             {
