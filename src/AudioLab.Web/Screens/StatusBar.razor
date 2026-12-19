@@ -7,5 +7,9 @@
     }
     <StatusItem>@Counts</StatusItem>
     <span class="spacer"></span>
+    @if (ShowHelp.HasDelegate)
+    {
+        <Button Name="@Shortcuts.Help.Name" Shortcut="@Shortcuts.Help.Display" OnClick="ShowHelp">Shortcuts</Button>
+    }
     <StatusItem>@RevisionText</StatusItem>
 </footer>

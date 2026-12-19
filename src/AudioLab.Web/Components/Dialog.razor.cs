@@ -34,6 +34,10 @@ public sealed partial class Dialog
     [Parameter, EditorRequired]
     public string ConfirmText { get; set; } = string.Empty;
 
+    /// <summary>Whether there is a separate cancel action. A reference dialog only needs a close button.</summary>
+    [Parameter]
+    public bool ShowCancel { get; set; } = true;
+
     /// <summary>The look of the confirm button: danger for a deletion, primary otherwise.</summary>
     [Parameter]
     public ButtonVariant ConfirmVariant { get; set; } = ButtonVariant.Primary;

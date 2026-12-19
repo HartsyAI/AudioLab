@@ -33,6 +33,9 @@ public static class Shortcuts
     /// <summary>Delete the project that has the focus in the list.</summary>
     public static readonly Shortcut DeleteProject = new("project.delete", "Delete project", "Delete", Projects);
 
+    /// <summary>Show the keyboard commands from every part of the editor.</summary>
+    public static readonly Shortcut Help = new("session.shortcuts", "Keyboard shortcuts", "?", Session);
+
     /// <summary>Go back one undo step.</summary>
     public static readonly Shortcut Undo = new("edit.undo", "Undo", "z", Session, Ctrl: true);
 
@@ -431,7 +434,7 @@ public static class Shortcuts
     /// <summary>Every shortcut, in the order they are listed.</summary>
     public static readonly IReadOnlyList<Shortcut> All =
     [
-        RenameProject, DeleteProject, Undo, Redo, RedoAlternate, RenameTrack, NudgeLeft, NudgeRight, NudgeUp, NudgeDown,
+        RenameProject, DeleteProject, Help, Undo, Redo, RedoAlternate, RenameTrack, NudgeLeft, NudgeRight, NudgeUp, NudgeDown,
         OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle, .. Arrangement,
         PlayPause, Stop, ToStart, ToEnd, SeekBack, SeekForward, ToggleLoop, ToggleClick, AddMarker, MarkerRename, MarkerDelete,
         DeleteMedia, AddMedia, MediaNext, MediaPrevious, MediaFirst, MediaLast, .. Roll, .. EffectChain, .. DrumLane, .. DrumStep,

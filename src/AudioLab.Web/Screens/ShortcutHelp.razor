@@ -1,0 +1,21 @@
+<Dialog Title="@Shortcuts.Help.Name" Description="Panel shortcuts apply while focus is in that panel."
+        Open="_open" OpenChanged="ChangeOpen" OnClosed="OnClose" ShowCancel="false" ConfirmText="Close" OnConfirm="Close">
+    <Field Label="Find a shortcut" @bind-Value="_query" Placeholder="Command, key or panel" />
+    <div class="shortcut-list" role="region" aria-label="Matching shortcuts" tabindex="0" @key="Search">
+        @if (!Groups.Any())
+        {
+            <p class="shortcut-empty" role="status">No matching shortcuts.</p>
+        }
+        @foreach (IGrouping<string, Shortcut> group in Groups)
+        {
+            <h3 class="shortcut-group">@group.Key</h3>
+            <dl class="shortcut-commands">
+                @foreach (Shortcut shortcut in group)
+                {
+                    <dt>@shortcut.Name</dt>
+                    <dd class="shortcut-chord"><kbd class="shortcut-key">@shortcut.Display</kbd></dd>
+                }
+            </dl>
+        }
+    </div>
+</Dialog>

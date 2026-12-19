@@ -28,6 +28,10 @@ public sealed partial class StatusBar
     [Parameter]
     public Func<Task>? Retry { get; set; }
 
+    /// <summary>Opens the list of keyboard shortcuts.</summary>
+    [Parameter]
+    public EventCallback ShowHelp { get; set; }
+
     private string Counts
     {
         get
