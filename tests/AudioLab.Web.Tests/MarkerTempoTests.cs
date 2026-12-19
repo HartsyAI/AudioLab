@@ -20,6 +20,16 @@ public sealed class MarkerTempoTests
 {
     private const string TempoCell = "counter-tempo";
 
+    private const string TempoInput = "counter-input-tempo";
+
+    private const string MeterCell = "counter-time-signature";
+
+    private const string MeterInput = "counter-input-time-signature";
+
+    private readonly FakeProjectHub _hub = new();
+
+    private readonly DrivenPointer _pointer = new();
+
     /// <summary>A tempo change after the last clip remains reachable and has its exact time on the ruler.</summary>
     [Fact]
     public async Task ANewTempoChangeExtendsTheRulerAndAppearsAtItsAbsoluteTime()
@@ -75,16 +85,6 @@ public sealed class MarkerTempoTests
             });
         }
     }
-
-    private const string TempoInput = "counter-input-tempo";
-
-    private const string MeterCell = "counter-time-signature";
-
-    private const string MeterInput = "counter-input-time-signature";
-
-    private readonly FakeProjectHub _hub = new();
-
-    private readonly DrivenPointer _pointer = new();
 
     /// <summary>A tempo typed into the counter is one tempo_set_bpm in one gesture, and the counter then shows the server's tempo.</summary>
     [Fact]
