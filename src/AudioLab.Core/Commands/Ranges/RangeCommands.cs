@@ -16,7 +16,22 @@ internal static class RangeCommands
                 "Removes a time range from the clips of some tracks and cuts the notes of MIDI clips; shuffle edit mode closes the gap.",
                 json.DeleteRange,
                 Delete)
-            .Add("range_split", "Splits every clip of some tracks at both edges of a time range.", json.SplitAtRange, Split);
+            .Add("range_split", "Splits every clip of some tracks at both edges of a time range.", json.SplitAtRange, Split)
+            .Add("range_crossfade", "Crossfades facing audio clips across the selected time on each track.", json.CrossfadeRange, Crossfade);
+    }
+
+    private static CommandResult Crossfade(ProjectDocument document, CrossfadeRange command, IIdService ids)
+    {
+        if (Check(document, command.Tracks, command.Start, command.End, out List<Track> tracks) is { } refused)
+        {
+            return refused;
+        }
+        HashSet<TrackId> selected = [.. tracks.Select(track => track.Id)];
+        return CommandResult.Ok(document with
+        {
+            Tracks = [.. document.Tracks.Select(track => selected.Contains(track.Id)
+                ? CrossfadeRules.Apply(track, command.Start, command.End) : track)],
+        });
     }
 
     private static CommandResult Delete(ProjectDocument document, DeleteRange command, IIdService ids)

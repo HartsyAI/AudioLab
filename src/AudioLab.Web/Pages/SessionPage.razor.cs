@@ -356,6 +356,7 @@ public sealed partial class SessionPage
                 DeleteClip = clip => ShowAsync(_editor!.DeleteClipAsync(clip)),
                 UseTake = UseTakeAsync,
                 DeleteRange = range => ShowAsync(_editor!.DeleteRangeAsync(range)),
+                CrossfadeRange = range => ShowAsync(_editor!.CrossfadeRangeAsync(range)),
                 SplitRange = range => ShowAsync(_editor!.SplitRangeAsync(range)),
                 SetMetronome = on => ShowAsync(_editor!.SetMetronomeAsync(on)),
                 SetPlacement = (mode, grid) => ShowAsync(_editor!.SetPlacementAsync(mode, grid)),

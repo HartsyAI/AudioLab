@@ -29,6 +29,29 @@ public sealed record ArrangementRange(double Start, double End, ValueList<TrackI
             .Any(track => track.Clips.Any(clip => ClipRules.CanSplit(clip, Start) || ClipRules.CanSplit(clip, End)));
     }
 
+    /// <summary>Counts the pairs the command can edit and the pairs that lack enough source audio to overlap.</summary>
+    public (int Pairs, int Separate) Crossfades(ProjectDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        int pairs = 0;
+        int separate = 0;
+        if (FirstRow(document) is { } first)
+        {
+            foreach (Track track in document.Tracks.Skip(first).Take(Tracks.Count))
+            {
+                if (CrossfadeRules.Pair(track, Start, End) is { } pair)
+                {
+                    pairs++;
+                    if (pair.Separate)
+                    {
+                        separate++;
+                    }
+                }
+            }
+        }
+        return (pairs, separate);
+    }
+
     /// <summary>Returns the first row only while the same tracks remain together in the same order.</summary>
     public int? FirstRow(ProjectDocument document)
     {
