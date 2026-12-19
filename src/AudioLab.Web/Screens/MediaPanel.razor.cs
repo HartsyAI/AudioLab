@@ -216,6 +216,22 @@ public sealed partial class MediaPanel : IDisposable
         }
     }
 
+    private Track? SamplerTrack => Document.Tracks.FirstOrDefault(track => track.Id == Selection.Track && track.Instrument is SamplerInstrument);
+
+    private MediaSummary? SampleFile => Library.Files.FirstOrDefault(file => file.Id == _selected);
+
+    private string? SampleReason => !Actions.CanEdit ? Actions.Reason ?? "Editing is unavailable."
+        : SampleFile is null ? "Choose a file to use as the sample." : null;
+
+    private Task AssignAsync(Track track)
+    {
+        if (Actions.CanEdit && track.Id == SamplerTrack?.Id && SampleFile is { } file)
+        {
+            return Actions.Instruments.Sample(track.Id, MediaId.From(file.Id), file.Name);
+        }
+        return Task.CompletedTask;
+    }
+
     private (MediaReplacement? Plan, string? Reason) Replacement =>
         MediaReplacement.Choose(Document, Selection.Clip, Library.Files, _selected);
 

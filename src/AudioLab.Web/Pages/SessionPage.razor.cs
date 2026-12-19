@@ -25,6 +25,7 @@ public sealed partial class SessionPage
     private SendEditor? _sends;
     private LyricsEditor? _lyrics;
     private BeatEditor? _beats;
+    private InstrumentEditor? _instruments;
     private AutomationEditor? _automation;
 
     private GroupEditor? _groups;
@@ -200,6 +201,7 @@ public sealed partial class SessionPage
         _master = new MasterEditor(live);
         _lyrics = new LyricsEditor(live);
         _beats = new BeatEditor(live);
+        _instruments = new InstrumentEditor(live);
         _automation = new AutomationEditor(live);
         live.Changed += OnLiveChanged;
         Playback.Follow(live);
@@ -250,6 +252,7 @@ public sealed partial class SessionPage
             _master = null;
             _lyrics = null;
             _beats = null;
+            _instruments = null;
             await live.DisposeAsync();
         }
     }
@@ -340,6 +343,7 @@ public sealed partial class SessionPage
                 Master = MasterActions.For(_master!, ShowAsync),
                 Lyrics = LyricsActions.For(_lyrics!, ShowAsync),
                 Beats = BeatActions.For(_beats!, ShowAsync),
+                Instruments = InstrumentActions.For(_instruments!, ShowAsync),
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
                 Timeline = TimelineActions.For(_editor!, ShowAsync),
                 Appearance = AppearanceActions.For(_live!),
