@@ -10,7 +10,8 @@
     flex: none;
     align-items: center;
     gap: var(--space-8);
-    height: var(--control-lg);
+    min-height: var(--control-lg);
+    overflow-x: auto;
     padding: 0 var(--space-10);
     border-bottom: 1px solid var(--line);
 }
