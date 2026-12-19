@@ -303,6 +303,33 @@ public sealed partial class SessionPage
         return new AutomationTarget(lane.Track, lane.Parameter, lane.Mode, () => RestingOf(lane.Track, lane.Parameter));
     }
 
+    private async Task<EditResult> SaveSampleAsync(AudioClip clip)
+    {
+        CancellationToken token = _page.Token;
+        try
+        {
+            MediaSummary sample = await ClipMedia.SaveSampleAsync(clip, token);
+            if (!token.IsCancellationRequested)
+            {
+                Toasts.Show(ToastKind.Success, $"Saved “{sample.Name}” in Media.");
+            }
+            return EditResult.Applied(false, [sample.Id]);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return EditResult.Refused("The project was closed.");
+        }
+        catch (Exception exception) when (exception is ApiException or IOException or HttpRequestException or TimeoutException)
+        {
+            string reason = FailureText.Of(exception);
+            if (!token.IsCancellationRequested)
+            {
+                Toasts.Show(ToastKind.Error, reason);
+            }
+            return EditResult.Refused(reason);
+        }
+    }
+
     private void OnRecorderNotice(string text) => Toasts.Show(ToastKind.Warning, text);
 
     // The control's value when no one holds it: the track's fader or its pan, as the document holds them now.
@@ -356,6 +383,7 @@ public sealed partial class SessionPage
                 ReplaceClip = change => ShowAsync(_editor!.ReplaceClipAsync(change)),
                 AddClip = AddClipAsync,
                 EstimateTempo = ClipMedia.EstimateTempoAsync,
+                SaveSample = SaveSampleAsync,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
                 DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
                 SplitClip = (clip, at) => ShowAsync(_editor!.SplitClipAsync(clip, at)),

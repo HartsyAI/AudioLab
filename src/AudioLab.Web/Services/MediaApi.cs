@@ -74,6 +74,30 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
             cancellationToken);
     }
 
+    /// <summary>Stores the visible portion of a clip as independent, unprocessed media.</summary>
+    public Task<MediaSummary> SaveSampleAsync(AudioClip clip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        double length = AudioLab.Core.Rules.ClipRules.VisibleLength(clip);
+        string name = string.IsNullOrWhiteSpace(clip.Name) ? "Sample" : clip.Name;
+        string suffix = " sample.wav";
+        int count = Math.Min(name.Length, ProjectLimits.MaxName - suffix.Length);
+        if (char.IsHighSurrogate(name[count - 1]))
+        {
+            count--;
+        }
+        string label = Uri.EscapeDataString(name[..count] + suffix);
+        string url = FormattableString.Invariant($"{Address(clip.Media.Value)}/excerpt?offset={clip.Offset:R}&length={length:R}&name={label}");
+        return RunAsync(
+            async () =>
+            {
+                using HttpResponseMessage response = await http.PostAsync(url, null, cancellationToken);
+                await ApiAnswers.EnsureAsync(response, cancellationToken);
+                return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.MediaSummary, cancellationToken);
+            },
+            cancellationToken);
+    }
+
     /// <summary>One media file's summary.</summary>
     public Task<MediaSummary> GetAsync(string id, CancellationToken cancellationToken = default)
     {
