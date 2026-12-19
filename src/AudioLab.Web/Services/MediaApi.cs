@@ -143,7 +143,8 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
         if (clip.Offset == 0 && clip.TrimEnd == 0)
         {
             MediaSummary file = await GetAsync(clip.Media.Value, cancellationToken);
-            if (file.Id != clip.Media.Value || file.Duration != clip.Duration)
+            if (file.Id != clip.Media.Value || file.SampleRate <= 0
+                || Math.Abs(file.Duration - clip.Duration) > AudioLab.Core.Rules.MediaRules.DurationToleranceAtRate(file.SampleRate))
             {
                 throw new ApiException(HttpStatusCode.Conflict, "The file no longer matches the clip.");
             }

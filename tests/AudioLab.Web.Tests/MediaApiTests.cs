@@ -36,6 +36,22 @@ public sealed class MediaApiTests
         Assert.All(handler.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
     }
 
+    /// <summary>Use the project's one-sample tolerance on either side of the source duration, at the source rate.</summary>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task WholeSpeechSourceHonorsTheSamplePeriod(int direction)
+    {
+        AudioClip clip = Song.Audio("take", 88, 1.5) with { Media = MediaId.From("m1") };
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, Encoding.UTF8.GetBytes(Summary), "application/json");
+        MediaApi api = Api(handler);
+        AudioClip within = clip with { Duration = 1.5 + direction / 44100.0 };
+        AudioClip outside = clip with { Duration = 1.5 + direction * 1.01 / 44100 };
+        Assert.Equal("m1", (await api.SpeechSourceAsync(within, CancellationToken.None)).Id);
+        await Assert.ThrowsAsync<ApiException>(() => api.SpeechSourceAsync(outside, CancellationToken.None));
+        Assert.All(handler.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
+    }
+
     /// <summary>A missing saved model never leaves an unwanted WAV in the library.</summary>
     [Fact]
     public async Task MissingSpeechModelCostsNoQuota()
