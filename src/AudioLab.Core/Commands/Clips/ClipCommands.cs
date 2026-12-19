@@ -10,6 +10,7 @@ internal static class ClipCommands
     {
         builder
             .Add("clip_add", "Adds an audio clip that plays a media file and allocates the clip id.", json.AddClip, AddAudio)
+            .Add("audio_track_add", "Adds a track with one audio clip. Allocates the track id, then the clip id.", json.AddAudioTrack, AddWithTrack)
             .Add("midi_clip_add", "Adds an empty MIDI clip to an instrument track and allocates the clip id.", json.AddMidiClip, AddMidi)
             .Add("clip_move", "Moves an audio or MIDI clip in time, and to another track of its kind.", json.MoveClip, Move)
             .Add("clip_trim", "Moves one edge of an audio clip without changing the audio.", json.TrimClip, Trim)
@@ -25,6 +26,27 @@ internal static class ClipCommands
             .Add("clip_rename", "Renames an audio or MIDI clip.", json.RenameClip, Rename)
             .Add("clip_set_color", "Sets a clip's colour, or lets it follow its track.", json.SetClipColor, SetColor)
             .Add("clip_reorder", "Puts a clip over or under the other clips of its track.", json.ReorderClip, Reorder);
+    }
+
+    private static CommandResult AddWithTrack(ProjectDocument document, AddAudioTrack command, IIdService ids)
+    {
+        AddTrack add = new() { Project = command.Project, Kind = TrackKind.Audio, Name = command.Name };
+        CommandResult track = TrackCommands.Add(document, add, ids);
+        if (track.Document is not { } updated)
+        {
+            return track;
+        }
+        AddClip clip = new()
+        {
+            Project = command.Project,
+            Track = updated.Tracks[^1].Id,
+            Media = command.Media,
+            Duration = command.Duration,
+            Start = command.Start,
+            Name = command.Name,
+        };
+        CommandResult placed = AddAudio(updated, clip, ids);
+        return placed.Document is { } result ? CommandResult.Ok(result, track.Created[0], placed.Created[0]) : placed;
     }
 
     private static CommandResult AddAudio(ProjectDocument document, AddClip command, IIdService ids)

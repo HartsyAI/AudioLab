@@ -13,6 +13,7 @@ namespace AudioLab.Core.Commands;
     AllowDuplicateProperties = false,
     NumberHandling = JsonNumberHandling.Strict)]
 [JsonSerializable(typeof(AddClip))]
+[JsonSerializable(typeof(AddAudioTrack))]
 [JsonSerializable(typeof(AddMidiClip))]
 [JsonSerializable(typeof(MoveClip))]
 [JsonSerializable(typeof(TrimClip))]
