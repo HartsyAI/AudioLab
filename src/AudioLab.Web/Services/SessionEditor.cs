@@ -15,7 +15,7 @@ public sealed class SessionEditor(LiveProject live)
         return RunAsync(project => live.SendAsync(new AddTrack { Project = project, Kind = kind }));
     }
 
-    /// <summary>Duplicates the track and returns the new track id.</summary>
+    /// <summary>Duplicates the track and returns its id followed by the copied clip and effect ids.</summary>
     public Task<EditResult> DuplicateTrackAsync(TrackId track)
     {
         return RunAsync(project => live.SendAsync(new DuplicateTrack { Project = project, Track = track }));

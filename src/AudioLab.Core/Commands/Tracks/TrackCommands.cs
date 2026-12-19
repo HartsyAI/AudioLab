@@ -10,7 +10,9 @@ internal static class TrackCommands
     {
         builder
             .Add("track_add", "Adds an empty track at the bottom and allocates its id.", json.AddTrack, Add)
-            .Add("track_duplicate", "Copies a track directly below it with its own clips and effects, sharing media.", json.DuplicateTrack, Duplicate)
+            .Add("track_duplicate",
+                "Copies a track below it, sharing media. Returns ids in order: track, audio clips, MIDI clips, effects in chain order.",
+                json.DuplicateTrack, Duplicate)
             .Add("track_remove", "Removes a track, the sends into it if it is a bus, a group it leaves empty, and the score-parent and stem links other clips had to its clips.", json.RemoveTrack, Remove)
             .Add("track_rename", "Renames a track.", json.RenameTrack, Rename)
             .Add("track_set_color", "Recolours a track; its clips that have no colour of their own follow it.", json.SetTrackColor, SetColor)
@@ -80,7 +82,14 @@ internal static class TrackCommands
         };
         tracks.Insert(index + 1, copy);
         GroupedTracks grouped = GroupRules.Normalize(tracks, document.Groups);
-        return CommandResult.Ok(document with { Tracks = [.. grouped.Tracks], Groups = [.. grouped.Groups] }, copy.Id.Value);
+        ValueList<string> created =
+        [
+            copy.Id.Value,
+            .. copy.Clips.Select(clip => clip.Id.Value),
+            .. copy.MidiClips.Select(clip => clip.Id.Value),
+            .. copy.Effects.Select(effect => effect.Id.Value),
+        ];
+        return CommandResult.Ok(document with { Tracks = [.. grouped.Tracks], Groups = [.. grouped.Groups] }, created);
     }
 
     private static CommandResult Remove(ProjectDocument document, RemoveTrack command, IIdService ids)
