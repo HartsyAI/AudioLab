@@ -337,6 +337,7 @@ public sealed partial class SessionPage
                 Beats = BeatActions.For(_beats!, ShowAsync),
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
                 Timeline = TimelineActions.For(_editor!, ShowAsync),
+                Appearance = AppearanceActions.For(_live!),
                 RenameTrack = BeginRename,
                 MoveTrack = (track, direction) => ShowAsync(_editor!.MoveTrackAsync(track, direction)),
                 RemoveTrack = _editor!.RemoveTrackAsync,

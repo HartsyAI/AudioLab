@@ -65,11 +65,20 @@ public sealed partial class TrackHeader
     [Parameter]
     public EventCallback<TrackId> OnSelect { get; set; }
 
+    /// <summary>Opens the colour, height and icon settings for this track.</summary>
+    [Parameter]
+    public EventCallback<TrackId> OnAppearance { get; set; }
+
     private const string RecordingReason = "Recording and input monitoring arrive with the audio engine.";
 
     private string NameHint => $"Select {Track.Name}. Double-click to rename.";
 
     private string Number => TrackText.Number(Index);
+
+    private string? Image => Track.Icon is { } icon && icon.StartsWith("data:", StringComparison.Ordinal)
+        && TrackIcon.IsValid(icon) ? icon : null;
+
+    private string Badge => Track.Icon is { Length: <= TrackIcon.MaxTextLength } icon && TrackIcon.IsValid(icon) ? icon : Number;
 
     private string Source => TrackText.Source(Track);
 

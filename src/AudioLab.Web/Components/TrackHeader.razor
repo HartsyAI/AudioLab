@@ -1,7 +1,25 @@
 <div class="header" role="listitem" data-selected="@(Selected ? "true" : "false")" style="height: @Css.Px(Height)" @onclick="SelectAsync">
     <div class="strip" style="background: @ColorToken"></div>
-    <div class="number">@Number</div>
-    <div class="main">
+    <div class="number">
+        @if (OnAppearance.HasDelegate)
+        {
+            <TitledButton Name="@($"Appearance of {Track.Name}")" class="appearance" OnClick="() => OnAppearance.InvokeAsync(Track.Id)">
+                @if (Image is { } image)
+                {
+                    <img class="track-image" src="@image" alt="" />
+                }
+                else
+                {
+                    @Badge
+                }
+            </TitledButton>
+        }
+        else
+        {
+            @Number
+        }
+    </div>
+    <div class="main" data-compact="@(Height < 48 ? "true" : "false")">
         <div class="row">
             <button type="button" class="name" aria-pressed="@(Selected ? "true" : "false")" title="@NameHint" @onclick="SelectAsync"
                     @onclick:stopPropagation="true" @ondblclick="RenameAsync">@Track.Name</button>
