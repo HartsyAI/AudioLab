@@ -91,19 +91,17 @@ public sealed partial class RangeBar : IDisposable
         return true;
     }
 
-    private string Summary
-    {
-        get
-        {
-            if (Interval is not { } range || range.FirstRow(Document) is not { } first)
-            {
-                return "Drag across clips and tracks or set a range in seconds.";
-            }
-            int count = range.Tracks.Count;
-            string tracks = count == 1 ? $"Track {first + 1}" : $"Tracks {first + 1}–{first + count}";
-            return string.Create(CultureInfo.InvariantCulture, $"{tracks} · {range.Start:0.######}–{range.End:0.######} s");
-        }
-    }
+    private static string TrackSummary(int first, int count) => count == 1 ? $"Track {first + 1}" : $"Tracks {first + 1}–{first + count}";
+
+    private static string ExactTimes(ArrangementRange range) =>
+        string.Create(CultureInfo.InvariantCulture, $"{range.Start:0.######}–{range.End:0.######} s");
+
+    private static CounterCell[] Times(ArrangementRange range) =>
+    [
+        new("START", TimeText.Counter(range.Start)),
+        new("END", TimeText.Counter(range.End)),
+        new("LENGTH", TimeText.Counter(range.End - range.Start)),
+    ];
 
     private IReadOnlyList<TakeChoice> Takes => Interval is { } range ? TakeChoice.InRange(Document, range) : [];
 

@@ -1,5 +1,13 @@
 <div class="range-bar" role="group" aria-label="Range edits">
-    <span class="summary" role="status">@Summary</span>
+    @if (Interval is { } range && range.FirstRow(Document) is { } first)
+    {
+        <span class="summary" role="status" title="@ExactTimes(range)">@TrackSummary(first, range.Tracks.Count)</span>
+        <Counter Label="Selection times" Cells="Times(range)" />
+    }
+    else
+    {
+        <span class="summary" role="status">Drag across clips and tracks or set a range in seconds.</span>
+    }
     <Button Name="Set range" OnClick="Begin" Disabled="@(_busy || Document.Tracks.Count == 0)" DisabledReason="@SetupReason">Set range</Button>
     <Button Name="Split audio at range edges" OnClick="SplitAsync" Disabled="@(SplitReason is not null)" DisabledReason="@SplitReason">
         Split audio at edges
