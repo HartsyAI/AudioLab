@@ -35,5 +35,5 @@ internal sealed class SoundChoices
             Label: item.Model == "stableaudio" ? "Stable Audio" : item.Name.Split(' ')[0], Reason: reason))];
 
     private IEnumerable<SoundInventory> Available(bool music) =>
-        Models.Where(item => item.Model == "stableaudio" || item.Model == (music ? "musicgen" : "audiogen"));
+        Models.Where(item => item.Model == "stableaudio" || (music ? item.Model is "musicgen" or "acestep" : item.Model == "audiogen"));
 }

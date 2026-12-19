@@ -18,6 +18,7 @@ public sealed class SoundSelectorTests
             new("stableaudio", "Stable Audio Open Small", 44100, 11.88, "Under Audio/music/FastVideo--stable-audio-open-small-Diffusers"),
             new("musicgen", "MusicGen Small", 32000, 30, null),
             new("audiogen", "AudioGen Medium", 16000, 30, null),
+            new("acestep", "ACE-Step 1.5 Turbo", 48000, 30, null),
         ];
         using RecordingHandler handler = new(request => new HttpResponseMessage(HttpStatusCode.OK)
         {
@@ -33,11 +34,18 @@ public sealed class SoundSelectorTests
             await view.RaiseOnAsync("Music", "onclick", new MouseEventArgs());
             Assert.Contains("MusicGen Small", view.Values("aria-label"));
             Assert.Contains("Instrumental description", view.Texts);
+            await view.RaiseOnAsync("ACE-Step 1.5 Turbo", "onclick", new MouseEventArgs());
+            Assert.Contains("Music style", view.Texts);
+            Assert.Contains("English lyrics", view.Texts);
             await view.RaiseOnAsync("Stable Audio Open Small", "onclick", new MouseEventArgs());
             Assert.Contains(view.Texts, text => text.Contains("FastVideo--stable-audio", StringComparison.Ordinal));
+            int priorTexts = view.Texts.Count;
+            int priorLabels = view.Values("aria-label").Length;
             await view.RaiseOnAsync("Sound", "onclick", new MouseEventArgs());
             Assert.Contains("AudioGen Medium", view.Values("aria-label"));
             Assert.Contains("Sound description", view.Texts);
+            Assert.DoesNotContain("English lyrics", view.Texts.Skip(priorTexts));
+            Assert.DoesNotContain("ACE-Step 1.5 Turbo", view.Values("aria-label").Skip(priorLabels));
             await view.RaiseOnAsync("Sound palette", "onclick", new MouseEventArgs());
             await view.RaiseOnAsync("Loop with project tempo", "onclick", new MouseEventArgs());
             Assert.Contains("Seconds (1 to 30)", view.Texts);

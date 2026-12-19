@@ -137,7 +137,7 @@ public sealed partial class SoundPalette : IDisposable
             return Task.CompletedTask;
         }
         double bpm = TempoMap.From(Document).BpmAt(Playback.Position);
-        GenerateSound request = Settings.Request(model.Model, _prompt, bpm);
+        GenerateSound request = Settings.Request(model.Model, _prompt, bpm, Document.TimeSignature.Numerator);
         return RunAsync(request, int.Parse(_count, CultureInfo.InvariantCulture));
     }
 

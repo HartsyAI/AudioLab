@@ -30,7 +30,13 @@ internal sealed class SoundCatalog(AudioLabOptions options)
     }
 
     /// <summary>Lists installation status separately for each engine.</summary>
-    internal SoundInventory[] List() => [Describe("stableaudio"), Describe("musicgen"), Describe("audiogen")];
+    internal SoundInventory[] List() => [Describe("stableaudio"), Describe("musicgen"), Describe("audiogen"), Describe("acestep")];
+
+    /// <summary>Turbo 2B and its two local companion models.</summary>
+    internal AceStepFiles AceFiles() => new(
+        Path.Combine(MusicRoot, "acestep", "acestep-v15-turbo.safetensors"),
+        Path.Combine(MusicRoot, "Comfy-Org--ace_step_1.5_ComfyUI_files", "split_files", "vae", "ace_1.5_vae.safetensors"),
+        Path.Combine(MusicRoot, "Qwen--Qwen3-Embedding-0.6B", "model.safetensors"));
 
     /// <summary>The Stable Audio checkpoints and their T5 encoder.</summary>
     internal StableAudioFiles StableFiles()
@@ -61,6 +67,7 @@ internal sealed class SoundCatalog(AudioLabOptions options)
         (string name, int rate, double seconds) = id switch
         {
             "musicgen" => ("MusicGen Small", MusicGenConfig.Small.CodecSampleRate, 30d),
+            "acestep" => ("ACE-Step 1.5 Turbo", 48000, 30d),
             "audiogen" => ("AudioGen Medium", MusicGenConfig.AudioGen.CodecSampleRate, 30d),
             "stableaudio" => ("Stable Audio Open Small", _config.SampleRate, _maxSeconds),
             _ => throw new MediaRejectedException("Choose an installed sound model."),
@@ -83,12 +90,21 @@ internal sealed class SoundCatalog(AudioLabOptions options)
             }
             return !File.Exists(files.Encoder) ? $"Place model.safetensors in Audio/music/{TextModel} and refresh." : null;
         }
-        AudioCraftFiles parts = CraftFiles(id);
-        foreach (string file in new[] { parts.Decoder, parts.Codec, parts.Encoder }.Distinct())
+        return id == "acestep" ? MissingAce(AceFiles()) : MissingCraft(CraftFiles(id));
+    }
+
+    private string? MissingAce(AceStepFiles parts) => MissingFiles([parts.Transformer, parts.Decoder, parts.Encoder]);
+
+    private string? MissingCraft(AudioCraftFiles parts) => MissingFiles([parts.Decoder, parts.Codec, parts.Encoder]);
+
+    private string? MissingFiles(string[] paths)
+    {
+        foreach (string file in paths.Distinct())
         {
             if (!File.Exists(file))
             {
-                return $"Place {Path.GetFileName(file)} in Audio/music/{Path.GetFileName(Path.GetDirectoryName(file))} and refresh.";
+                string folder = Path.GetRelativePath(MusicRoot, Path.GetDirectoryName(file)!).Replace(Path.DirectorySeparatorChar, '/');
+                return $"Place {Path.GetFileName(file)} in Audio/music/{folder} and refresh.";
             }
         }
         return null;

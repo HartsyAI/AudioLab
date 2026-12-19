@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using AudioLab.Core.Model;
 using AudioLab.Server.Generation;
+using HartsyInference.Diffusion.Models.Denoisers;
 using Microsoft.Extensions.DependencyInjection;
 using static AudioLab.Server.Tests.ExportTestSupport;
 
@@ -12,12 +13,20 @@ public sealed class SoundGenerationTests
     private const string Endpoint = "/api/generation/sound";
     private static readonly GenerateSound _sound = new("stableaudio", "Falling rain, distant thunder", 1.25, Steps: 6, Seed: 42);
 
-    private sealed class Generator : ISoundGenerator<StableAudioFiles>, ISoundGenerator<AudioCraftFiles>
+    private sealed class Generator : ISoundGenerator<StableAudioFiles>, ISoundGenerator<AudioCraftFiles>, ISoundGenerator<AceStepFiles>
     {
         public GenerateSound? Received { get; private set; }
         public bool Short { get; init; }
         public ManualResetEventSlim? Block { get; init; }
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public (float[] Left, float[] Right) Generate(AceStepFiles files, GenerateSound request, CancellationToken cancellationToken)
+        {
+            Assert.True(File.Exists(files.Transformer) && File.Exists(files.Decoder) && File.Exists(files.Encoder));
+            Received = request;
+            int frames = (int)(request.Duration * 48000);
+            return (new float[frames], new float[frames]);
+        }
 
         public (float[] Left, float[] Right) Generate(AudioCraftFiles files, GenerateSound request, CancellationToken cancellationToken)
         {
@@ -58,11 +67,70 @@ public sealed class SoundGenerationTests
         settings ??= [];
         settings["AudioLab:ModelsRoot"] = root.Path;
         return RunningServer.StartAsync(settings, services => services.AddSingleton<ISoundGenerator<StableAudioFiles>>(generator)
-            .AddSingleton<ISoundGenerator<AudioCraftFiles>>(generator));
+            .AddSingleton<ISoundGenerator<AudioCraftFiles>>(generator)
+            .AddSingleton<ISoundGenerator<AceStepFiles>>(generator));
     }
 
     private static Task<HttpResponseMessage> RunAsync(RunningServer server, GenerateSound request, CancellationToken token = default) =>
         server.Client.PostAsJsonAsync(Endpoint, request, MediaJsonContext.Default.GenerateSound, token);
+
+    [Fact]
+    public async Task TurboRequiresAllFilesAndPreservesSeparateLyricsAndMeter()
+    {
+        using TempFolder root = new();
+        Generator generator = new();
+        await using RunningServer server = await StartAsync(root, generator);
+        GenerateSound song = new("acestep", "Quiet folk", 1.291, 20, 0, "Sing again", 102, 3);
+        foreach (string file in new[]
+        {
+            "acestep/acestep-v15-turbo.safetensors",
+            "Comfy-Org--ace_step_1.5_ComfyUI_files/split_files/vae/ace_1.5_vae.safetensors",
+            "Qwen--Qwen3-Embedding-0.6B/model.safetensors",
+        })
+        {
+            using HttpResponseMessage missing = await RunAsync(server, song);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, missing.StatusCode);
+            Assert.Contains(Path.GetFileName(file), await missing.Content.ReadAsStringAsync());
+            string path = Path.Combine(root.Path, "Audio", "music", file);
+            Assert.False(File.Exists(path));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "fixture");
+        }
+        foreach (GenerateSound invalid in new[]
+        {
+            song with { Steps = 21 }, song with { BeatsPerBar = 7 }, song with { Bpm = 0 },
+            song with { Lyrics = new string('x', GenerateSound.MaxPrompt + 1) },
+            _sound with { Lyrics = "Silent" }, _sound with { Bpm = 93 }, _sound with { BeatsPerBar = 4 },
+        })
+        {
+            using HttpResponseMessage refused = await RunAsync(server, invalid);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        }
+        Assert.Null(generator.Received);
+        using HttpResponseMessage reply = await RunAsync(server, song);
+        Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        Assert.Equal(song, generator.Received);
+        MediaSummary? saved = await reply.Content.ReadFromJsonAsync(MediaJsonContext.Default.MediaSummary);
+        WavInfo wav = WavInfo.Parse(await server.Client.GetByteArrayAsync($"/api/media/{saved!.Id}/content"));
+        Assert.Equal((48000, 2, (int)(song.Duration * 48000)), (wav.Rate, wav.Channels, wav.Frames));
+    }
+
+    [Fact]
+    public void TurboUsesEmbeddedQwenTokensAndCoversTheLastPartialPatch()
+    {
+        GenerateSound song = new("acestep", "Folk", 1.281, Lyrics: "Sing again", Bpm: 102, BeatsPerBar: 3);
+        (string caption, string lyrics) = AceStepGenerator.Prompts(song);
+        Assert.Contains("Folk", caption);
+        Assert.DoesNotContain("Sing again", caption);
+        Assert.Contains("- bpm: 102\n- timesignature: 3\n", caption);
+        Assert.EndsWith("Sing again", lyrics);
+        Assert.EndsWith("[Instrumental]", AceStepGenerator.Prompts(song with { Lyrics = null }).Lyrics);
+        Assert.Equal(151643, AceStepGenerator.Tokens(caption, true)[^1]);
+        Assert.Equal(new[] { 151643, 151643 }, AceStepGenerator.Tokens(lyrics, false)[^2..]);
+        AceStep15Config config = new();
+        int frames = config.FrameCount(AceStepGenerator.Cover(song.Duration, config));
+        Assert.True(frames * config.SamplesPerLatent >= song.Duration * config.SampleRate);
+    }
 
     [Theory]
     [InlineData("musicgen", 32000)]

@@ -12,6 +12,19 @@ namespace AudioLab.Web.Tests;
 /// <summary>Holds the media api tests.</summary>
 public sealed class MediaApiTests
 {
+    /// <summary>Only the lyric model receives vocal text and explicit timing metadata.</summary>
+    [Fact]
+    public void TurboSendsOnlySupportedMeterNumeratorsAndKeepsLyricsSeparate()
+    {
+        SoundSettings settings = new(Tempo: true);
+        GenerateSound song = settings.Request("acestep", "Piano", 94.5, 6, "Line one\nLine two");
+        Assert.Equal(new GenerateSound("acestep", "Piano", 5, Lyrics: "Line one\nLine two", Bpm: 95, BeatsPerBar: 6), song);
+        Assert.Null(settings.Request("acestep", "Piano", 95, 7).BeatsPerBar);
+        Assert.Equal(new GenerateSound("acestep", "Piano", 5), new SoundSettings().Request("acestep", "Piano", 95, 4));
+        Assert.Equal(new GenerateSound("musicgen", "Piano, 95 BPM", 5), settings.Request("musicgen", "Piano", 95, 4, "Private verse"));
+        Assert.NotNull((settings with { Steps = "21" }).Error(30, GenerateSound.StepLimit("acestep")));
+    }
+
     /// <summary>Tempo is a description hint for instrumentals. Sound effects and existing tempo tags keep their own prompts.</summary>
     [Fact]
     public void SoundPromptsRespectEngineCapabilities()

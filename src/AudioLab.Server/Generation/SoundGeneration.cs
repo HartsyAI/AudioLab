@@ -7,7 +7,7 @@ namespace AudioLab.Server.Generation;
 /// <summary>Text-conditioned sound generation using locally installed models.</summary>
 internal sealed partial class SoundGeneration(
     LocalGeneration jobs, SoundCatalog catalog, ISoundGenerator<StableAudioFiles> stable,
-    ISoundGenerator<AudioCraftFiles> craft, ILogger<SoundGeneration> logger)
+    ISoundGenerator<AudioCraftFiles> craft, ISoundGenerator<AceStepFiles> ace, ILogger<SoundGeneration> logger)
 {
     internal static void Map(IEndpointRouteBuilder api)
     {
@@ -33,13 +33,27 @@ internal sealed partial class SoundGeneration(
         {
             throw new MediaRejectedException($"Choose a duration between 1 and {model.MaxSeconds} seconds.");
         }
-        if (model.Model != "stableaudio" && request.Steps is not null)
+        if (model.Model != "acestep" && (request.Lyrics is not null || request.Bpm is not null || request.BeatsPerBar is not null))
+        {
+            throw new MediaRejectedException("Only ACE-Step accepts lyrics and tempo fields.");
+        }
+        if (request.Lyrics?.Length > GenerateSound.MaxPrompt || request.Bpm is < (int)ProjectLimits.MinBpm or > (int)ProjectLimits.MaxBpm
+            || request.BeatsPerBar is not (null or 2 or 3 or 4 or 6))
+        {
+            throw new MediaRejectedException("Check the lyric length, tempo and beats per bar.");
+        }
+        int limit = GenerateSound.StepLimit(model.Model);
+        if (limit == 0 && request.Steps is not null)
         {
             throw new MediaRejectedException($"{model.Name} does not accept diffusion steps.");
         }
-        if (request.Steps is < 1 or > 100 || request.Seed is < 0)
+        if (request.Steps is < 1 || request.Steps > limit)
         {
-            throw new MediaRejectedException("Choose 1 to 100 steps and a nonnegative seed.");
+            throw new MediaRejectedException($"Choose 1 to {limit} steps.");
+        }
+        if (request.Seed is < 0)
+        {
+            throw new MediaRejectedException("Choose a nonnegative seed.");
         }
         int frames = (int)(request.Duration * model.Rate);
         if (frames > maxFrames)
@@ -52,9 +66,12 @@ internal sealed partial class SoundGeneration(
         }
         try
         {
-            (float[] left, float[] right) = model.Model == "stableaudio"
-                ? stable.Generate(catalog.StableFiles(), request, token)
-                : craft.Generate(catalog.CraftFiles(model.Model), request, token);
+            (float[] left, float[] right) = model.Model switch
+            {
+                "stableaudio" => stable.Generate(catalog.StableFiles(), request, token),
+                "acestep" => ace.Generate(catalog.AceFiles(), request, token),
+                _ => craft.Generate(catalog.CraftFiles(model.Model), request, token),
+            };
             if (left.Length != frames || right.Length != frames)
             {
                 throw new InvalidDataException("Unexpected sound length.");

@@ -31,15 +31,20 @@
         }
         else
         {
-            <Field Label="@(Music ? "Instrumental description" : "Sound description")" Multiline="true" rows="3"
+            <Field Label="@(Ace ? "Music style" : Music ? "Instrumental description" : "Sound description")" Multiline="true" rows="3"
                    MaxLength="GenerateSound.MaxPrompt" @bind-Value="Description"
                    Placeholder="@(Music ? "Slow piano, warm strings…" : "Rain on a roof…")" />
+            @if (Ace)
+            {
+                <Field Label="English lyrics" Multiline="true" rows="4" MaxLength="GenerateSound.MaxPrompt"
+                       @bind-Value="_lyrics" Placeholder="Leave blank for an instrumental" />
+            }
             <div class="settings">
                 <Button Name="Sound settings" Disabled="_busy" DisabledReason="@_status" OnClick="OpenSound">@Settings.Seconds s · Options</Button>
                 @if (Music)
                 {
-                    <Toggle Label="Match tempo" Name="Add project tempo to the prompt" On="Settings.Tempo"
-                            Reason="@_status" Tone="ToggleTone.Accent" OnClick="ToggleTempo" />
+                    <Toggle Label="Match tempo" Name="@(Ace ? "Use project tempo and supported meter" : "Add project tempo to the prompt")"
+                            On="Settings.Tempo" Reason="@_status" Tone="ToggleTone.Accent" OnClick="ToggleTempo" />
                 }
                 else
                 {
@@ -72,12 +77,12 @@
 
 <Dialog Open="_soundOpen" OpenChanged="SetSoundOpen" Title="Sound settings"
         Description="@(_sounds.Selected(Music)?.Name ?? string.Empty)"
-        ConfirmText="Apply" ConfirmDisabled="@(_soundDraft.Error(_maxSeconds) is not null)"
-        ConfirmDisabledReason="@_soundDraft.Error(_maxSeconds)" OnConfirm="ApplySound">
+        ConfirmText="Apply" ConfirmDisabled="@(_soundDraft.Error(_maxSeconds, StepLimit) is not null)"
+        ConfirmDisabledReason="@_soundDraft.Error(_maxSeconds, StepLimit)" OnConfirm="ApplySound">
     <Field Label="@($"Seconds (1 to {_maxSeconds})")" MaxLength="6" Value="@_soundDraft.Seconds" ValueChanged="SetSeconds" />
-    @if (_model == "stableaudio")
+    @if (StepLimit > 0)
     {
-        <Field Label="Steps (1 to 100)" MaxLength="3" Value="@_soundDraft.Steps" ValueChanged="SetSteps" />
+        <Field Label="@($"Steps (1 to {StepLimit})")" MaxLength="3" Value="@_soundDraft.Steps" ValueChanged="SetSteps" />
     }
     <Field Label="Seed" Placeholder="Random" MaxLength="10" Value="@_soundDraft.Seed" ValueChanged="SetSeed" />
 </Dialog>

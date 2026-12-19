@@ -9,6 +9,8 @@ public sealed partial class GeneratePanel
     private readonly SoundChoices _sounds = new();
     private string _mode = "speech";
     private string _music = string.Empty;
+    private string _lyrics = string.Empty;
+    private SoundSettings _song = new();
     private string _sound = string.Empty;
     private SoundSettings _instrumental = new();
     private SoundSettings _effect = new();
@@ -23,7 +25,10 @@ public sealed partial class GeneratePanel
     private bool Ready => Speech ? _voices.Count > 0 : _maxSeconds > 0 && _setup is null;
     private bool Pad => !Speech && !Music && _toPad;
 
-    private string GenerateLabel => Speech ? "Generate speech" : Music ? "Generate instrumental" : Pad ? "Generate pad" : "Generate sound";
+    private bool Ace => _model == "acestep";
+    private int StepLimit => GenerateSound.StepLimit(_model);
+    private string GenerateLabel => Speech ? "Generate speech" : Ace && !string.IsNullOrWhiteSpace(_lyrics) ? "Generate song"
+        : Music ? "Generate instrumental" : Pad ? "Generate pad" : "Generate sound";
 
     private void TogglePad() => _toPad = !_toPad;
 
@@ -71,10 +76,14 @@ public sealed partial class GeneratePanel
 
     private SoundSettings Settings
     {
-        get => Music ? _instrumental : Pad ? _pad : _effect;
+        get => Ace ? _song : Music ? _instrumental : Pad ? _pad : _effect;
         set
         {
-            if (Music)
+            if (Ace)
+            {
+                _song = value;
+            }
+            else if (Music)
             {
                 _instrumental = value;
             }
@@ -117,7 +126,7 @@ public sealed partial class GeneratePanel
 
     private void ApplySound()
     {
-        if (_soundDraft.Error(_maxSeconds) is null)
+        if (_soundDraft.Error(_maxSeconds, StepLimit) is null)
         {
             Settings = _soundDraft;
             _soundOpen = false;
@@ -125,5 +134,6 @@ public sealed partial class GeneratePanel
     }
 
     private GenerateSound SoundRequest(double start) =>
-        Settings.Request(_model, Description, Music ? AudioLab.Core.Rules.TempoMap.From(Document).BpmAt(start) : null);
+        Settings.Request(_model, Description, Music ? AudioLab.Core.Rules.TempoMap.From(Document).BpmAt(start) : null,
+            Document.TimeSignature.Numerator, _lyrics);
 }
