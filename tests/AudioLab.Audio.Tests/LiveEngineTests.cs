@@ -221,6 +221,65 @@ public sealed class LiveEngineTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 128)]
+    [InlineData(2, 99)]
+    public void SevenEighthsCountsSevenClicksPerBarAndStartsTheArrangementInsideTheFinalChunk(int bars, int size)
+    {
+        ProjectDocument meter = TestProject.Create() with
+        {
+            TimeSignature = new TimeSignature(7, 8),
+            Bpm = 60,
+            TempoMap = [new TempoChange(TempoChangeId.From("fast"), 1, 120)],
+        };
+        LiveEngine engine = new(Rate, Chunk);
+        engine.Install(PlanOf(Signals.Sine(200, 2, Rate, 0.5, 2)), 1, new ClickGenerator(meter, Rate));
+        engine.Seek(Rate);
+        engine.Play(bars);
+        int count = bars * 7 * 2000;
+        Assert.Equal(Rate - count, engine.OutputPosition);
+        int chunks = (count / size) + 2;
+        (float[] left, float[] right) = Pull(engine, chunks, size);
+        Assert.Equal(left, right);
+        Assert.Equal(Rate + left.Length - count, engine.Position);
+        Assert.Equal(engine.Position, engine.OutputPosition);
+        for (int i = 0; i < bars * 7; i++)
+        {
+            int frame = i * 2000;
+            Assert.True(left[frame + 1] > 0);
+            Assert.Equal(left[i % 7 == 0 ? 1 : 2001], left[frame + 1]);
+            Assert.All(left[(frame + 240)..(frame + 2000)], sample => Assert.Equal(0, sample));
+        }
+        Assert.NotEqual(left[1], left[2001]);
+        Assert.NotEqual(0, left[count + 1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StoppingDuringCountInKeepsTheCueAndClearsTheRemainingClicks(bool pause)
+    {
+        ProjectDocument empty = TestProject.Create();
+        LiveEngine engine = new(Rate, Chunk);
+        engine.Seek(250);
+        engine.Play(1);
+        engine.Install(RenderPlan.Create(empty, new MemoryMedia(), new PlanOptions { SampleRate = Rate }), 1, new ClickGenerator(empty, Rate));
+        Assert.NotEqual(0, Pull(engine, 2).Left[1]);
+        Assert.Equal(250, engine.Position);
+        if (pause)
+        {
+            engine.Pause();
+        }
+        else
+        {
+            engine.Stop();
+        }
+        Assert.Equal(250, engine.OutputPosition);
+        engine.Play();
+        Assert.All(Pull(engine, 2).Left, sample => Assert.Equal(0, sample));
+        Assert.Equal(250 + (2 * Chunk), engine.Position);
+    }
+
     private static float[] ClickRun(long start, int size, int length)
     {
         ProjectDocument empty = TestProject.Create();

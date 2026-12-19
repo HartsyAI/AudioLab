@@ -124,10 +124,10 @@ public sealed partial class AudioHost : IAudioHost
     public void NoteOff() => Send("NoteOff");
 
     /// <inheritdoc />
-    public void Play()
+    public void Play(int countInBars = 0, int pass = 0)
     {
         PostTransport(true);
-        Send("Play");
+        Send("Play", countInBars, pass);
     }
 
     /// <inheritdoc />
@@ -283,7 +283,8 @@ public sealed partial class AudioHost : IAudioHost
             (long)data.GetPropertyAsDouble("4"),
             data.GetPropertyAsDouble("5") == 1,
             data.GetPropertyAsDouble("6"),
-            (long)data.GetPropertyAsDouble("7")));
+            (long)data.GetPropertyAsDouble("7"),
+            (int)data.GetPropertyAsDouble("8")));
     }
 
     private void OnWorkerMessage(JSObject message)

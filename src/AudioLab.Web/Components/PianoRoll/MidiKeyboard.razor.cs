@@ -103,6 +103,8 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
             if (ReferenceEquals(_ports, ports))
             {
                 _connected = ports.Names[index];
+                _lastPlayback = (Playback.Transport, Playback.Looping, Playback.EngineRunning);
+                Playback.Changed += PlaybackChanged;
                 _open = false;
                 _busy = false;
             }
@@ -119,7 +121,10 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
         {
             try
             {
-                _performance?.Receive(Playback.MidiTime(age), status, key, value);
+                if (_performance is { } pass && Playback.RecordingTime(age) is { } position)
+                {
+                    pass.Receive(position, status, key, value);
+                }
                 await Sound.MidiAsync(ports, Track, status, key, value);
             }
             catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException or IOException)
@@ -146,6 +151,7 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
         _open = false;
         _busy = false;
         _connected = null;
+        Playback.Changed -= PlaybackChanged;
         if (_ports is { } ports)
         {
             _ports = null;

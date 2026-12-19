@@ -42,7 +42,7 @@ public static partial class WorkerExports
 
     /// <summary>Starts playing.</summary>
     [JSExport]
-    public static void Play() => Host.Play();
+    public static void Play(int countInBars, int pass) => Host.Play(countInBars, pass);
 
     /// <summary>Pauses.</summary>
     [JSExport]

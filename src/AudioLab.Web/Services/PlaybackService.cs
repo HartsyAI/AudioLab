@@ -75,7 +75,8 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>The playhead in seconds: what the audio thread is about to play, or where the playhead was last put.</summary>
     public double Position =>
         _worklet is { Primed: true } worklet && _status is { State: TransportState.Playing } status
-            ? Folded(worklet.Position / status.SampleRate) : _requested;
+            ? _countCue is { } cue && worklet.Pass != _countPass ? cue : Math.Max(_countCue ?? 0, Folded(worklet.Position / status.SampleRate))
+            : _requested;
 
     /// <summary>Whether the loop is on.</summary>
     public bool Looping => _loopOn;
@@ -188,6 +189,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     public void Pause()
     {
         EndingPass?.Invoke();
+        _countCue = null;
         _commandedPlaying = false;
         _host.Pause();
     }
@@ -196,6 +198,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     public void Stop()
     {
         EndingPass?.Invoke();
+        _countCue = null;
         StopBeat();
         StopNote();
         _commandedPlaying = false;
@@ -206,6 +209,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     public void Seek(double seconds)
     {
         EndingPass?.Invoke();
+        _countCue = null;
         _requested = Math.Max(0, seconds);
         _host.Seek(_requested);
         Changed?.Invoke();
@@ -228,6 +232,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
         if (on)
         {
             EndingPass?.Invoke();
+            _countCue = null;
         }
         _loopOn = on;
         SyncLoop();
@@ -437,6 +442,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     private void ReleaseEngine()
     {
         EndingPass?.Invoke();
+        _countCue = null;
         PreviewProblem = null;
         ForgetPreview();
         _noteStartup = null;

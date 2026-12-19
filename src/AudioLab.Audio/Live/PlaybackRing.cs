@@ -14,6 +14,7 @@ internal sealed class PlaybackRing(int chunk, int slots)
     private readonly int _capacity = chunk * slots;
     private readonly float[] _left = new float[chunk * slots];
     private readonly double[] _starts = new double[slots];
+    private readonly int[] _passes = new int[slots];
     private readonly byte[] _state = new byte[slots];
     private int _written;
     private int _read;
@@ -43,6 +44,9 @@ internal sealed class PlaybackRing(int chunk, int slots)
     /// <summary>The timeline frame of the next frame to play.</summary>
     public double Position => _starts[_read / chunk] + (_read % chunk);
 
+    /// <summary>The playback pass of the chunk at the read head.</summary>
+    public int Pass => _passes[_read / chunk];
+
     /// <summary>The credits sent when the port connects: one for each slot.</summary>
     public void Connect() => Credits += slots;
 
@@ -63,6 +67,7 @@ internal sealed class PlaybackRing(int chunk, int slots)
         samples[..chunk].CopyTo(_left.AsSpan(at, chunk));
         _starts[_written % slots] = BinaryPrimitives.ReadDoubleLittleEndian(bytes);
         _state[_written % slots] = (byte)BinaryPrimitives.ReadDoubleLittleEndian(bytes.AsSpan(8));
+        _passes[_written % slots] = (int)BinaryPrimitives.ReadDoubleLittleEndian(bytes.AsSpan(16));
         _newestPlan = _state[_written % slots] != LiveHost.NoPlan;
         _written++;
         Fill += chunk;

@@ -8,6 +8,8 @@
     }
     else
     {
+        <span>Count-in</span>
+        <Segmented Words="true" Label="MIDI count-in" Items="Counts" Value="@_bars" ValueChanged="SetBars" />
         <Button Name="Record MIDI" Disabled="@(RecordReason is not null)" DisabledReason="@RecordReason" OnClick="StartRecordingAsync">
             @(_saving ? "Saving…" : "Record MIDI")
         </Button>

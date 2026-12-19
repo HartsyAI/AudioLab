@@ -20,6 +20,7 @@ public sealed class MidiKeyboardTests
     [InlineData("button")]
     [InlineData("device")]
     [InlineData("transport")]
+    [InlineData("count")]
     public async Task OnePassMakesOneRequest(string stop)
     {
         Keyboard input = new();
@@ -61,16 +62,42 @@ public sealed class MidiKeyboardTests
             await view.RaiseOnAsync("MIDI input", "onclick", new MouseEventArgs());
             await view.RaiseOnAsync("List MIDI inputs", "onclick", new MouseEventArgs());
             await view.RaiseOnAsync("Listen to Keys", "onclick", new MouseEventArgs());
+            if (stop == "count")
+            {
+                await view.RaiseOnAsync("Count in two bars", "onclick", new MouseEventArgs());
+                HostStatus playing = new(TransportState.Playing, 48000, 48000, 1, 0, null, 10, 0, 0.5, 0, default, []);
+                await view.RunAsync(() => host.Report(playing));
+                Assert.Contains("Stop playback or turn off count-in.", view.Values("title"));
+                int renders = view.Batches;
+                int titles = view.Values("title").Length;
+                await view.RunAsync(() => host.Report(playing with { Position = 50000 }));
+                Assert.Equal(renders, view.Batches);
+                await view.RunAsync(() => host.Report(playing with { State = TransportState.Paused, Position = 0 }));
+                Assert.Contains("Record MIDI", view.Values("title").Skip(titles));
+            }
             await view.RaiseOnAsync("Record MIDI", "onclick", new MouseEventArgs());
-            Assert.Contains("play", host.Calls);
+            Assert.Contains(stop == "count" ? "count 2 pass 1" : "play", host.Calls);
             await view.RunAsync(() =>
             {
                 host.Report(new HostStatus(TransportState.Playing, 48000, 48000, 1, 0, null, 10, 0, 0.5, 0, default, []));
-                host.Report(new WorkletStats(12000, 2048, 2000, 0, 0, true, 0));
+                if (stop == "count")
+                {
+                    host.Report(new WorkletStats(96000, 2048, 2000, 0, 0, true, 0));
+                    Assert.Equal(0, playback.Position);
+                    input.Receive!(144, 40, 90, 0);
+                    host.Report(new WorkletStats(-6000, 2048, 2000, 0, 0, true, 0, Pass: 1));
+                    Assert.Equal(0, playback.Position);
+                    input.Receive(144, 42, 97, 0);
+                }
+                host.Report(new WorkletStats(12000, 2048, 2000, 0, 0, true, 0, Pass: stop == "count" ? 1 : 0));
+                if (stop == "count")
+                {
+                    input.Receive!(144, 45, 90, 0.5);
+                }
                 input.Receive!(144, 60, 91, 0);
                 input.Receive(144, 67, 89, 0);
                 input.Receive(176, 64, 127, 0);
-                host.Report(new WorkletStats(36000, 2048, 2000, 0, 0, true, 0));
+                host.Report(new WorkletStats(36000, 2048, 2000, 0, 0, true, 0, Pass: stop == "count" ? 1 : 0));
             });
             if (stop == "button")
             {

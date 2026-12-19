@@ -29,6 +29,10 @@ public sealed class LiveEngine
     private ClickGenerator? _nextClick;
     private long _nextRevision;
     private bool _clickOn;
+    private int _countBars;
+    private long _countFrames;
+    private long _countElapsed;
+    private double _countSpacing;
     private bool _fadeIn;
     private bool _ending;
     private bool _endToCue;
@@ -65,6 +69,9 @@ public sealed class LiveEngine
     /// <summary>The timeline frame the next chunk starts on.</summary>
     public long Position { get; private set; }
 
+    /// <summary>Frame at the audio output, including the lead-in before the stationary cue.</summary>
+    public long OutputPosition => Position - (_countFrames - _countElapsed);
+
     /// <summary>The revision of the document the plan in use was made from, or -1 before the first plan.</summary>
     public long Revision { get; private set; } = -1;
 
@@ -94,11 +101,17 @@ public sealed class LiveEngine
         _next = null;
         _click = click;
         Revision = revision;
+        if (_countBars > 0)
+        {
+            BeginCountIn(_countBars);
+        }
     }
 
     /// <summary>Starts playing from the playhead; the playhead becomes the frame a stop returns to.</summary>
-    public void Play()
+    public void Play(int countInBars = 0)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(countInBars);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(countInBars, 2);
         if (State == TransportState.Playing && !_ending)
         {
             return;
@@ -110,6 +123,7 @@ public sealed class LiveEngine
         }
         _ending = false;
         State = TransportState.Playing;
+        BeginCountIn(countInBars);
     }
 
     /// <summary>Stops playing after a short fade, and leaves the playhead where it stopped.</summary>
@@ -119,8 +133,9 @@ public sealed class LiveEngine
         {
             return;
         }
-        if (_graph is null)
+        if (_graph is null || _countBars > 0)
         {
+            BeginCountIn(0);
             // Nothing is being rendered, so there is nothing to fade and no chunk that would carry the change out.
             State = TransportState.Paused;
             _ending = false;
@@ -133,12 +148,13 @@ public sealed class LiveEngine
     /// <summary>Stops playing after a short fade, and returns the playhead to where playing began.</summary>
     public void Stop()
     {
-        if (State == TransportState.Playing && _graph is not null)
+        if (State == TransportState.Playing && _graph is not null && _countBars == 0)
         {
             _ending = true;
             _endToCue = true;
             return;
         }
+        BeginCountIn(0);
         State = TransportState.Stopped;
         _ending = false;
         _jump = -1;
@@ -149,6 +165,12 @@ public sealed class LiveEngine
     public void Seek(long frame)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(frame);
+        if (_countBars > 0)
+        {
+            BeginCountIn(0);
+            MoveTo(frame);
+            return;
+        }
         if (State == TransportState.Playing && _graph is not null)
         {
             // A jump while playing fades the chunk it interrupts out and the next one in, so it does not click.
@@ -209,7 +231,20 @@ public sealed class LiveEngine
         right.Clear();
         if (State == TransportState.Playing && _graph is not null)
         {
-            RenderPlaying(left, right);
+            int lead = (int)Math.Min(_countFrames - _countElapsed, left.Length);
+            if (lead > 0)
+            {
+                _click!.MixCountIn(_countElapsed, _countSpacing, left[..lead], right[..lead]);
+                _countElapsed += lead;
+                if (_countElapsed == _countFrames)
+                {
+                    _countBars = 0;
+                }
+            }
+            if (lead < left.Length)
+            {
+                RenderPlaying(left[lead..], right[lead..]);
+            }
         }
         double milliseconds = (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency;
         _chunks++;
@@ -217,6 +252,22 @@ public sealed class LiveEngine
         if (milliseconds > left.Length * 1000.0 / _sampleRate)
         {
             _overruns++;
+        }
+    }
+
+    private void BeginCountIn(int bars)
+    {
+        _countBars = bars;
+        _countElapsed = 0;
+        _countFrames = 0;
+        if (bars > 0 && _graph is not null)
+        {
+            if (_click is null)
+            {
+                _countBars = 0;
+                return;
+            }
+            (_countSpacing, _countFrames) = _click.CountIn(Position, bars);
         }
     }
 
