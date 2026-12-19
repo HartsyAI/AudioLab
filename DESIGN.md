@@ -1132,6 +1132,9 @@ that the scan under `src` and `tests` does not find (for example one inside a `b
   and, because a web page the user has open can send requests to the loopback address, also requires a loopback `Host` (against
   DNS rebinding), refuses an `Origin` that is not its own scheme, host and port, and refuses a `Sec-Fetch-Site` other than
   `same-origin` or `none`; each refusal is a 403 and is logged with its reason. A client that sends neither header is let through.
+- The Swarm child also requires a distinct `AudioLab__Child__Secret` at launch (D107). The extension supplies a fresh
+  base64url value of at least 32 characters through the environment. Reserve `X-AudioLab-Child-Secret` for control
+  calls from the parent. Neither proxy header can use that name. The control secret cannot sign a user in.
 - The desktop and Swarm doors refuse to start on an address that is not loopback; the hosted door may listen anywhere.
 - The hub is WebSockets only, so a proxy of the Swarm or hosted door must forward the WebSocket upgrade of `/api/hub` with the
   secret and user headers, as it does for a route; the door checks the upgrade once, when the connection is made.
@@ -1355,5 +1358,6 @@ Each phase ships on its own. SwarmUI users stay on the extension's DAW until the
 | 2026-12-19 | D25 adds the drum render source and Render to track. The export goes to Media before one placement command. D25 remains Proposed. |
 | 2026-12-19 | D40 (Proposed) covers instrument bounce using the same mixer and stem isolation as export. The selected track alone determines the sampler tail. |
 | 2026-12-19 | D82 (Proposed) adds LRC and SRT downloads to the Lyrics tab. A trimmed clip exports only its visible words at their positions on the timeline. |
+| 2026-12-19 | D107 and D108. Swarm startup requires separate proxy and control credentials. ChildControl checks the loopback peer, browser headers and launch secret. The release handler and extension launcher follow separately. |
 | 2026-12-19 | D81 (Proposed) adds a timed lyric strip with word seeks, a preview of the next line and a local visibility switch. |
 | 2026-12-19 | D98 applies D121 before the first native speech model open in a SwarmUI child, including automatic device selection. |

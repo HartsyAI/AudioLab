@@ -58,6 +58,7 @@ public sealed class ConfigurationTests
         {
             ["urls"] = "http://0.0.0.0:0",
             ["AudioLab:Door:Kind"] = kind,
+            ["AudioLab:Child:Secret"] = ChildControlTests.ControlSecret,
             ["AudioLab:Door:ProxySecret"] = Secret,
         };
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ServerHost.Build([], settings));

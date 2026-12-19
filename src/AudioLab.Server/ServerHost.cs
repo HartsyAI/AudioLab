@@ -105,6 +105,10 @@ public static class ServerHost
     {
         services.AddSingleton(options);
         services.AddSingleton<IDoor>(DoorFactory.Create(options.Door));
+        if (options.Door.Kind == DoorKind.Swarm)
+        {
+            services.AddSingleton(new ChildControl(options));
+        }
         services.AddSingleton<HealthService>();
         services.AddSingleton<SessionInfoService>();
         services.Configure<KestrelServerOptions>(kestrel => kestrel.Limits.MaxRequestBodySize = options.MaxRequestBodyBytes);
