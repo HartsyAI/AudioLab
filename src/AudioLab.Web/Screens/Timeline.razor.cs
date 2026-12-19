@@ -194,8 +194,8 @@ public sealed partial class Timeline : IDisposable
         }
     }
 
-    // A right-click on the ruler opens its menu at the pointer: on a marker, rename and delete it; anywhere else, add one at the grid line
-    // nearest the press. The ruler starts where the lanes do, so its own left edge turns the press into seconds even with no track.
+    // Offer rename and delete on an existing marker, or add one at the press using the arrangement's placement mode.
+    // The ruler starts where the lanes do, so its own left edge turns the press into seconds even with no track.
     private async Task RulerContextAsync(RulerPress press)
     {
         (double Left, double Top)? origin = Metrics.Origin(RulerId);
@@ -204,7 +204,7 @@ public sealed partial class Timeline : IDisposable
             return;
         }
         _rulerMarker = press.Marker;
-        _rulerSeconds = origin is { } at ? new GridSnap(Document).Snap(Geometry.Seconds(Math.Max(0, press.Press.ClientX - at.Left))) : 0;
+        _rulerSeconds = origin is { } at ? new GridSnap(Document).Place(Geometry.Seconds(Math.Max(0, press.Press.ClientX - at.Left))) : 0;
         _rulerItems = RulerMenu.Items(press.Marker, Actions.CanEdit);
         StateHasChanged();
         // The menu shows the commands it was given at the last render, so it opens after the render that gives it these.
@@ -312,7 +312,7 @@ public sealed partial class Timeline : IDisposable
         Panel.Show(BottomPanelState.PianoRoll);
     }
 
-    // A double-click on an empty part of an instrument lane makes a clip of one bar there, on the line the grid draws nearest to it.
+    // Double-clicking an empty part of an instrument lane makes a one-bar clip using the arrangement's placement mode.
     private async Task LaneDoubleClickAsync((TrackId Track, double X) click)
     {
         Track? track = Document.Tracks.FirstOrDefault(candidate => candidate.Id == click.Track);
@@ -320,7 +320,7 @@ public sealed partial class Timeline : IDisposable
         {
             return;
         }
-        double start = new GridSnap(Document).Snap(Geometry.Seconds(click.X));
+        double start = new GridSnap(Document).Place(Geometry.Seconds(click.X));
         EditResult result = await Actions.Midi.AddClip(track.Id, start);
         if (result.Succeeded && result.Created.Count > 0)
         {

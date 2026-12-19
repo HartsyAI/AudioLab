@@ -6,7 +6,7 @@ namespace AudioLab.Web.Media;
 /// <summary>A media file dragged from the library: where it would land on the lanes, and why it cannot when it cannot.</summary>
 /// <remarks>
 /// Nothing is sent while it moves. A press that never travels <see cref="ClipDrag.Threshold"/> pixels is a click, and a release away from the
-/// audio lanes sends nothing. The start snaps to the grid the lanes draw, as a dragged clip does (D33). The document and the zoom are given at
+/// audio lanes sends nothing. The start follows the placement mode of a dragged clip (D33). The document and the zoom are given at
 /// every move, so a track that another client adds or removes during the drag is the track the release lands on, not the one at the press.
 /// </remarks>
 public sealed class MediaDrag
@@ -95,7 +95,7 @@ public sealed class MediaDrag
             Refusal = $"\"{File.Name}\" is audio and goes on an audio track; \"{track.Name}\" is {TrackKindText.Phrase(track.Kind)}.";
             return;
         }
-        _start = new GridSnap(document).Snap(geometry.Seconds(laneX));
+        _start = new GridSnap(document).Place(geometry.Seconds(laneX));
         _track = track.Id;
         Target = new MediaTarget(
             row,

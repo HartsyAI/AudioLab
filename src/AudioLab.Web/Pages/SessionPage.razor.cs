@@ -352,6 +352,7 @@ public sealed partial class SessionPage
                 SplitClip = (clip, at) => ShowAsync(_editor!.SplitClipAsync(clip, at)),
                 DeleteClip = clip => ShowAsync(_editor!.DeleteClipAsync(clip)),
                 SetMetronome = on => ShowAsync(_editor!.SetMetronomeAsync(on)),
+                SetPlacement = (mode, grid) => ShowAsync(_editor!.SetPlacementAsync(mode, grid)),
                 Undo = () => HistoryAsync(_editor!.UndoAsync(), "undo"),
                 Redo = () => HistoryAsync(_editor!.RedoAsync(), "redo"),
             };

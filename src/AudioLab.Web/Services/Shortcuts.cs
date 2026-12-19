@@ -48,10 +48,10 @@ public static class Shortcuts
     /// <summary>Open the effects of the selected track.</summary>
     public static readonly Shortcut OpenEffects = new("effects.open", "Open effects", "e", Session, Shift: true);
 
-    /// <summary>Move the focused clip one grid step earlier.</summary>
+    /// <summary>Move the focused clip one grid step earlier, or ten milliseconds in Slip.</summary>
     public static readonly Shortcut NudgeLeft = new("clip.nudge.left", "Move clip earlier", "ArrowLeft", Session, Alt: true);
 
-    /// <summary>Move the focused clip one grid step later.</summary>
+    /// <summary>Move the focused clip one grid step later, or ten milliseconds in Slip.</summary>
     public static readonly Shortcut NudgeRight = new("clip.nudge.right", "Move clip later", "ArrowRight", Session, Alt: true);
 
     /// <summary>Move the focused clip to the track above.</summary>

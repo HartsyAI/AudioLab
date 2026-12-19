@@ -101,7 +101,7 @@ public sealed class ClipDrag
     /// <summary>The top edge of the lifted clip, which follows the pointer.</summary>
     public double Top { get; private set; }
 
-    /// <summary>Where the clip would start if it were released now, on the grid.</summary>
+    /// <summary>Where the clip would start if it were released now, snapped unless in Slip.</summary>
     public double TargetStart { get; private set; }
 
     /// <summary>The row it would land on.</summary>
@@ -123,7 +123,7 @@ public sealed class ClipDrag
         Active = true;
         Left = Math.Max(0, laneX - _grabX);
         Top = Math.Clamp(laneY - _grabY, 0, Math.Max(0, _layout.Total - Height));
-        TargetStart = _grid.Snap(Math.Max(0, _geometry.Seconds(Left - 1)));
+        TargetStart = _grid.Place(_geometry.Seconds(Left - 1));
         int hovered = RowAt(laneY);
         if (KindFits(_kinds[hovered]))
         {

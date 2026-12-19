@@ -16,6 +16,8 @@ public sealed class GridSnap
 
     private readonly string _grid;
 
+    private readonly bool _slip;
+
     /// <summary>The grid of a document's view and its tempo map.</summary>
     public GridSnap(ProjectDocument document)
     {
@@ -23,7 +25,14 @@ public sealed class GridSnap
         _tempo = TempoMap.From(document);
         _signature = document.TimeSignature;
         _grid = document.View.Grid;
+        _slip = document.View.EditMode == EditMode.Slip;
     }
+
+    /// <summary>Places material freely in Slip while keeping the grid available for the piano roll and quantization.</summary>
+    public double Place(double seconds) => _slip ? Math.Max(0, seconds) : Snap(Math.Max(0, seconds));
+
+    /// <summary>Keyboard placement in Slip uses ten milliseconds, independent of the saved grid.</summary>
+    public double NudgeStep(double at) => _slip ? 0.01 : Step(at);
 
     /// <summary>The line nearest to <paramref name="seconds"/>, never before the start.</summary>
     public double Snap(double seconds)

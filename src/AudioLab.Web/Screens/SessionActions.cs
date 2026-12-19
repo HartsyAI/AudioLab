@@ -103,6 +103,10 @@ public sealed class SessionActions
     /// <summary>Adds a media file as a clip at a place on an audio track.</summary>
     public Func<MediaPlacement, Task> AddClip { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>Applies the changed arrangement settings in a single edit.</summary>
+    public Func<EditMode?, string?, Task<EditResult>> SetPlacement { get; init; } =
+        (_, _) => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Turns the metronome on or off.</summary>
     public Func<bool, Task> SetMetronome { get; init; } = _ => Task.CompletedTask;
 
