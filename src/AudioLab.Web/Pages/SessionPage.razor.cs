@@ -342,6 +342,7 @@ public sealed partial class SessionPage
                 Appearance = AppearanceActions.For(_live!),
                 Clips = ClipEditorActions.For(_live!, _editor!, _midi!),
                 RenameTrack = BeginRename,
+                DropTrack = (track, direction, target) => ShowAsync(_editor!.MoveTrackAsync(track, direction, target)),
                 MoveTrack = (track, direction) => ShowAsync(_editor!.MoveTrackAsync(track, direction)),
                 DuplicateTrack = track => ShowAsync(_editor!.DuplicateTrackAsync(track)),
                 RemoveTrack = _editor!.RemoveTrackAsync,

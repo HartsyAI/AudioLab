@@ -22,6 +22,7 @@
     <div class="main" data-compact="@(Height < 48 ? "true" : "false")">
         <div class="row">
             <button type="button" class="name" aria-pressed="@(Selected ? "true" : "false")" title="@NameHint" @onclick="SelectAsync"
+                    @onpointerdown="BeginMove" data-movable="@(Editable && OnMove.HasDelegate ? "true" : null)"
                     @onclick:stopPropagation="true" @ondblclick="RenameAsync">@Track.Name</button>
             <div class="toggles">
                 <Toggle Track="true" Label="M" Name="@($"Mute {Track.Name}")" Tone="ToggleTone.Mute" On="Track.Muted"

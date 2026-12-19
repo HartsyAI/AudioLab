@@ -1,4 +1,5 @@
 using AudioLab.Core.Model;
+using AudioLab.Core.Rules;
 using AudioLab.Web.Components;
 using AudioLab.Web.Interop;
 using AudioLab.Web.Services;
@@ -12,6 +13,9 @@ namespace AudioLab.Web.Screens;
 public sealed partial class Timeline : IDisposable
 {
     private const string ElementId = "timeline";
+
+    private (int Row, double Start)? _moving;
+    private (int Row, double Line)? _drop;
 
     /// <summary>Whether a pointer drag selects a range instead of moving a clip.</summary>
     [Parameter]
@@ -145,6 +149,7 @@ public sealed partial class Timeline : IDisposable
         Selection.Changed -= OnSelectionChanged;
         Lanes.AnnouncementChanged -= OnAnnouncement;
         Playback.Changed -= FollowPlayback;
+        StopMove();
         if (_drag is { } drag)
         {
             // The screen went while a clip was lifted: the listeners are let go and the drag is dropped without a move.
@@ -165,6 +170,10 @@ public sealed partial class Timeline : IDisposable
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
+        if (!Actions.CanEdit || !ReferenceEquals(_laidOut, Document))
+        {
+            StopMove();
+        }
         if (ReferenceEquals(_laidOut, Document))
         {
             return;
@@ -319,6 +328,77 @@ public sealed partial class Timeline : IDisposable
         _appearance = track;
     }
 
+    private void StartMove((TrackId Track, double Y) down)
+    {
+        if (!Actions.CanEdit || Dragging || Metrics.Origin(LaneSurfaceId) is not { } origin)
+        {
+            return;
+        }
+        int row = Layout.RowAt(down.Y - origin.Top);
+        if (row < 0 || Document.Tracks[row].Id != down.Track)
+        {
+            return;
+        }
+        _moving = (row, down.Y - origin.Top);
+        Pointer.Begin((x, y) => PreviewMove(y), (x, y) => _ = InvokeAsync(() => DropAsync(y)), ClearMove);
+    }
+
+    private void PreviewMove(double y)
+    {
+        (int Row, double Line)? next = null;
+        if (_moving is { } source && Metrics.Origin(LaneSurfaceId) is { } origin)
+        {
+            double at = y - origin.Top;
+            int over = Layout.RowAt(at);
+            if (Math.Abs(at - source.Start) >= ClipDrag.Threshold && GroupRules.DropRow(Document.Tracks, source.Row, over) is { } row)
+            {
+                next = (row, Layout.Tops[row] + (row > source.Row ? Layout.Heights[row] : 0));
+            }
+        }
+        if (_drop != next)
+        {
+            _drop = next;
+            StateHasChanged();
+        }
+    }
+
+    private void ClearMove()
+    {
+        _moving = null;
+        _drop = null;
+        StateHasChanged();
+    }
+
+    private void StopMove()
+    {
+        if (_moving is not null)
+        {
+            _moving = null;
+            _drop = null;
+            Pointer.Stop();
+        }
+    }
+
+    private async Task DropAsync(double y)
+    {
+        PreviewMove(y);
+        (int Row, double Start)? from = _moving;
+        (int Row, double Line)? to = _drop;
+        ClearMove();
+        if (!Actions.CanEdit || from is not { } source || to is not { } target)
+        {
+            return;
+        }
+        TrackId track = Document.Tracks[source.Row].Id;
+        TrackId destination = Document.Tracks[target.Row].Id;
+        MoveDirection direction = target.Row > source.Row ? MoveDirection.Down : MoveDirection.Up;
+        EditResult result = await Actions.DropTrack(track, direction, destination);
+        if (result.Succeeded && Document.Tracks.Any(candidate => candidate.Id == track))
+        {
+            SelectTrack(track);
+        }
+    }
+
     private void SelectTrack(TrackId track) => Selection.SelectTrack(track);
 
     // A MIDI clip is opened in the piano roll: it becomes the selection and the panel shows its editor.
@@ -390,7 +470,7 @@ public sealed partial class Timeline : IDisposable
     {
         SelectClip(down.Clip);
         (double Left, double Top)? origin = Metrics.Origin(LaneSurfaceId);
-        if (!Actions.CanEdit || origin is not { } at)
+        if (!Actions.CanEdit || _moving is not null || origin is not { } at)
         {
             return Task.CompletedTask;
         }

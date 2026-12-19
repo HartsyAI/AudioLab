@@ -16,7 +16,7 @@ internal static class TrackCommands
             .Add("track_remove", "Removes a track, the sends into it if it is a bus, a group it leaves empty, and the score-parent and stem links other clips had to its clips.", json.RemoveTrack, Remove)
             .Add("track_rename", "Renames a track.", json.RenameTrack, Rename)
             .Add("track_set_color", "Recolours a track; its clips that have no colour of their own follow it.", json.SetTrackColor, SetColor)
-            .Add("track_move", "Moves a track one step in the track list; at the end of the list the command succeeds and changes nothing.", json.MoveTrack, Move);
+            .Add("track_move", "Moves a track one step or to a target row, keeping groups together.", json.MoveTrack, Move);
     }
 
     private static CommandResult Add(ProjectDocument document, AddTrack command, IIdService ids)
@@ -122,6 +122,32 @@ internal static class TrackCommands
         if (!document.Tracks.Any(track => track.Id == command.Track))
         {
             return CommandChecks.NotFound("track", command.Track.Value);
+        }
+        if (command.Target is { } target)
+        {
+            List<Track> tracks = [.. document.Tracks];
+            int from = tracks.FindIndex(track => track.Id == command.Track);
+            int over = tracks.FindIndex(track => track.Id == target);
+            if (over < 0)
+            {
+                return CommandChecks.NotFound("track", target.Value);
+            }
+            if (from == over)
+            {
+                return CommandResult.Ok(document);
+            }
+            if (GroupRules.DropRow(tracks, from, over) is not { } to)
+            {
+                return CommandChecks.Rejected("Move a grouped track within its group.");
+            }
+            if ((command.Direction == MoveDirection.Up) != (from > to))
+            {
+                return CommandChecks.Rejected("The track order has changed. Choose the destination again.");
+            }
+            Track item = tracks[from];
+            tracks.RemoveAt(from);
+            tracks.Insert(to, item);
+            return CommandResult.Ok(document with { Tracks = [.. tracks] });
         }
         IReadOnlyList<Track>? moved = GroupRules.MoveTrack(document.Tracks, command.Track, command.Direction);
         return CommandResult.Ok(moved is null ? document : document with { Tracks = [.. moved] });

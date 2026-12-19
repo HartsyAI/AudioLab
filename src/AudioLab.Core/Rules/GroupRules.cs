@@ -131,6 +131,29 @@ public static class GroupRules
         return [.. blocks.SelectMany(block => block)];
     }
 
+    /// <summary>The final row of a track dropped on another. Group members stay in their group. Other tracks pass whole groups.</summary>
+    public static int? DropRow(IReadOnlyList<Track> tracks, int from, int over)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        if (from < 0 || from >= tracks.Count || over < 0 || over >= tracks.Count || from == over)
+        {
+            return null;
+        }
+        if (tracks[from].Group is { } source)
+        {
+            return tracks[over].Group == source ? over : null;
+        }
+        if (tracks[over].Group is { } target)
+        {
+            int step = from < over ? 1 : -1;
+            while (over + step >= 0 && over + step < tracks.Count && tracks[over + step].Group == target)
+            {
+                over += step;
+            }
+        }
+        return over;
+    }
+
     /// <summary>Moves a whole group past the neighbouring block. Null at the ends or when there is no such group.</summary>
     public static IReadOnlyList<Track>? MoveGroup(IReadOnlyList<Track> tracks, GroupId group, MoveDirection direction)
     {

@@ -70,6 +70,10 @@ public sealed class SessionActions
     /// <summary>Single-property edits for an audio or MIDI clip.</summary>
     public ClipEditorActions Clips { get; init; } = new();
 
+    /// <summary>Moves a track directly to a target row in one edit.</summary>
+    public Func<TrackId, MoveDirection, TrackId, Task<EditResult>> DropTrack { get; init; } =
+        (_, _, _) => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Moves a track one step within the list or its group.</summary>
     public Func<TrackId, MoveDirection, Task<EditResult>> MoveTrack { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 

@@ -9,6 +9,31 @@ public sealed class TrackCommandTests
     private readonly CommandRig _rig = new();
 
     [Fact]
+    public void ADropPassesWholeGroupsInOneStepAndMembersOnlyMoveInsideTheirGroup()
+    {
+        TrackId a = Add();
+        TrackId b = Add();
+        TrackId c = Add();
+        TrackId d = Add();
+        _rig.Ok(new CreateGroup { Project = _rig.Id, Tracks = [b, c], Name = "Band" });
+        ProjectDocument before = _rig.Project;
+        MoveTrack move = new() { Project = _rig.Id, Track = a, Target = b, Direction = MoveDirection.Down };
+        _rig.Ok(move);
+        Assert.Equal([b, c, a, d], _rig.Project.Tracks.Select(track => track.Id));
+        _rig.History.Undo();
+        Assert.Equal(before, _rig.Project);
+        _rig.Refused(move with { Track = b, Target = d });
+        _rig.Refused(move with { Target = TrackId.From("missing") });
+        _rig.Refused(move with { Direction = MoveDirection.Up });
+        _rig.Ok(move with { Target = a });
+        Assert.Equal(1, _rig.History.RedoCount);
+        _rig.Ok(move with { Track = b, Target = c });
+        Assert.Equal([a, c, b, d], _rig.Project.Tracks.Select(track => track.Id));
+        _rig.Ok(move with { Track = d, Target = b, Direction = MoveDirection.Up });
+        Assert.Equal([a, d, c, b], _rig.Project.Tracks.Select(track => track.Id));
+    }
+
+    [Fact]
     public void DuplicateKeepsTheGroupAndMediaButAllocatesNewTrackClipAndInsertIdsInOneStep()
     {
         TrackId source = Add(name: "Lead");
