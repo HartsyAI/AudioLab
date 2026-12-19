@@ -124,6 +124,10 @@ public static class ServerHost
         services.AddSingleton<SpeechCatalog>();
         services.AddSingleton<ISpeechSynthesizer, KokoroSynthesizer>();
         services.AddSingleton<SpeechGeneration>();
+        services.AddSingleton<LocalGeneration>();
+        services.AddSingleton<SoundCatalog>();
+        services.AddSingleton<ISoundGenerator, StableAudioGenerator>();
+        services.AddSingleton<SoundGeneration>();
         services.AddDecoder(options.Decoder);
         // Auto can select a GPU. Only an explicit CPU request can skip shared-device admission.
         if (options.Door.Kind == DoorKind.Swarm && options.Transcription.Device != "cpu")
@@ -202,6 +206,7 @@ public static class ServerHost
         McpEndpoints.Map(api, options);
         MediaRoutes.Map(api);
         SpeechGeneration.Map(api);
+        SoundGeneration.Map(api);
         DecoderRoutes.Map(api);
         TranscriptionRoutes.Map(api);
         api.MapGet("/stems/models", (StemCatalog catalog) => Results.Json(catalog.List(), MediaJsonContext.Default.StemModels));

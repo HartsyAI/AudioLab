@@ -16,6 +16,8 @@ namespace AudioLab.Core.Model;
 [JsonSerializable(typeof(MediaLimits))]
 [JsonSerializable(typeof(SpeechInventory))]
 [JsonSerializable(typeof(GenerateSpeech))]
+[JsonSerializable(typeof(GenerateSound))]
+[JsonSerializable(typeof(SoundInventory))]
 [JsonSerializable(typeof(StemModels))]
 [JsonSerializable(typeof(StemRequest))]
 [JsonSerializable(typeof(StemFiles))]
