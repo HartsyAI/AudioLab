@@ -33,6 +33,19 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
     /// <summary>The most bytes a file may have to be sent; a larger one is refused unread, since the browser holds all of it first.</summary>
     public long MaxUploadBytes { get; set; } = DefaultMaxUploadBytes;
 
+    /// <summary>Reads stem model availability without starting a separation or loading a model.</summary>
+    public Task<StemModels> StemModelsAsync(CancellationToken cancellationToken = default)
+    {
+        return RunAsync(
+            async () =>
+            {
+                using HttpResponseMessage response = await http.GetAsync("api/stems/models", cancellationToken);
+                await ApiAnswers.EnsureAsync(response, cancellationToken);
+                return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.StemModels, cancellationToken);
+            },
+            cancellationToken);
+    }
+
     /// <summary>The user's media files, newest first, and how many stored records the server left out as invalid.</summary>
     public Task<MediaListing> ListAsync(CancellationToken cancellationToken = default)
     {

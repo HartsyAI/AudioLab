@@ -101,6 +101,22 @@ public sealed class MediaApiTests
         Assert.Empty(status.Installed);
     }
 
+    /// <summary>Reads the stem catalog under the current path base without sending local filenames.</summary>
+    [Fact]
+    public async Task ReadsStemModels()
+    {
+        StemModels reply = new(true, true, [new StemModel("model", ["voice", "music"], true)]);
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes(reply, MediaJsonContext.Default.StemModels);
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        StemModels result = await Api(handler).StemModelsAsync(CancellationToken.None);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Get, sent.Method);
+        Assert.Equal("/audiolab/api/stems/models", sent.Path);
+        StemModel model = Assert.Single(result.Models);
+        Assert.Equal(reply.Models[0].Sources, model.Sources);
+        Assert.True(model.CheckpointPresent);
+    }
+
     /// <summary>The server returns the saved model and a fresh list in the same answer.</summary>
     [Fact]
     public async Task ChooseSpeechModelPutsOnlyTheChosenId()

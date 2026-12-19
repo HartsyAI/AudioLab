@@ -19,7 +19,7 @@ public sealed record TranscriptionOptions
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The HartsyInference models folder (the one holding <c>Audio/stt</c>). Unset means no speech model is installed.</summary>
-    public string? ModelsRoot { get; init; }
+    internal string? ModelsRoot { get; init; }
 
     /// <summary>The backend selector HartsyInference takes: <c>auto</c>, <c>cuda</c> or <c>cpu</c>.</summary>
     public string Device { get; init; } = "auto";

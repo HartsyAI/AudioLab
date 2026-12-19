@@ -14,6 +14,7 @@ namespace AudioLab.Core.Model;
 [JsonSerializable(typeof(MediaListing))]
 [JsonSerializable(typeof(TempoEstimate))]
 [JsonSerializable(typeof(MediaLimits))]
+[JsonSerializable(typeof(StemModels))]
 public sealed partial class MediaJsonContext : JsonSerializerContext
 {
 }

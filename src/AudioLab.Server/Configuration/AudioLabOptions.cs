@@ -35,6 +35,9 @@ public sealed record AudioLabOptions
     /// <summary>What the optional audio decoder may do, for compressed uploads.</summary>
     public DecoderOptions Decoder { get; init; } = new();
 
+    /// <summary>The shared HartsyInference folder containing Audio/stt and Audio/fx. Unset disables local discovery.</summary>
+    public string? ModelsRoot { get; init; }
+
     /// <summary>The transcription jobs' limits, under <c>AudioLab:Transcription</c>.</summary>
     public TranscriptionOptions Transcription { get; init; } = new();
 
