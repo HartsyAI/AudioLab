@@ -1,4 +1,5 @@
 using AudioLab.Core.Transcription;
+using AudioLab.Engine;
 using HartsyInference.Core.Configuration;
 using HartsyInference.Engine;
 using HartsyInference.Engine.Dispatch;
@@ -31,6 +32,8 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
     private readonly Func<float[], AudioRequest, string>? _native;
     private readonly SemaphoreSlim _open = new(1, 1);
     private readonly SemaphoreSlim _busy = new(1, 1);
+    private readonly SpeechGpuAdmission? _admission;
+    private VramLease? _reservation;
     private InferenceEngine? _engine;
     private ITranscriberLease? _lease;
 
@@ -45,12 +48,14 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
         TranscriptionOptions options,
         SpeechModelEntry entry,
         ILogger<HartsyInferenceSpeechModel> logger,
-        Func<float[], AudioRequest, string>? native)
+        Func<float[], AudioRequest, string>? native,
+        SpeechGpuAdmission? admission = null)
     {
         _options = options;
         _entry = entry;
         _logger = logger;
         _native = native;
+        _admission = admission;
     }
 
     /// <inheritdoc />
@@ -154,6 +159,8 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
         {
             _lease?.Dispose();
             _engine?.Dispose();
+            _reservation?.Dispose();
+            _reservation = null;
             _lease = null;
             _engine = null;
         }
@@ -190,13 +197,18 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
             {
                 return _lease;
             }
-            KnobStore.Set(EngineKnobs.ModelsRoot, _options.ModelsRoot!);
-            InferenceEngine engine = new(_options.Device);
+            VramLease? reservation = _admission is null ? null : await _admission.AcquireAsync(_entry, _options.Device, cancellationToken);
+            InferenceEngine? engine = null;
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                KnobStore.Set(EngineKnobs.ModelsRoot, _options.ModelsRoot!);
+                engine = new InferenceEngine(_options.Device);
                 // The engine is given the folder the entry names, the same one IsInstalled checked.
                 ModelSpec spec = ModelResolver.Resolve(_entry.Id, ModelFolder(_options, _entry), Modality.Transcribe);
                 ITranscriberLease lease = await engine.Transcribe.OpenTranscriberAsync(spec, cancellationToken);
+                reservation?.MarkLoaded();
+                _reservation = reservation;
                 _engine = engine;
                 _lease = lease;
                 return lease;
@@ -204,9 +216,14 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
             catch
             {
                 // A failed or cancelled open leaves nothing behind: the next call opens again, with an engine of its own.
-                engine.Dispose();
+                engine?.Dispose();
+                reservation?.Dispose();
                 throw;
             }
+        }
+        catch (VramRefusal refusal)
+        {
+            throw new SpeechModelException(refusal.Message, retryable: false, refusal);
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not SpeechModelException)
         {

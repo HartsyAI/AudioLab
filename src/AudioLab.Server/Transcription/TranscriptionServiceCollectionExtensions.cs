@@ -38,7 +38,9 @@ public static class TranscriptionServiceCollectionExtensions
             services.AddSingleton<ISpeechModel>(provider => new HartsyInferenceSpeechModel(
                 options,
                 entry,
-                provider.GetRequiredService<ILogger<HartsyInferenceSpeechModel>>()));
+                provider.GetRequiredService<ILogger<HartsyInferenceSpeechModel>>(),
+                native: null,
+                admission: provider.GetService<SpeechGpuAdmission>()));
         }
         foreach (SpeechModelEntry entry in registry)
         {

@@ -116,6 +116,11 @@ public static class ServerHost
         services.AddSingleton<ProjectStore>();
         services.AddMedia(options.Media);
         services.AddDecoder(options.Decoder);
+        // Auto can select a GPU. Only an explicit CPU request can skip shared-device admission.
+        if (options.Door.Kind == DoorKind.Swarm && options.Transcription.Device != "cpu")
+        {
+            services.AddSingleton(SpeechGpuAdmission.Unverified);
+        }
         services.AddTranscription(options.Transcription);
         services.AddSingleton(options.Render);
         services.AddSingleton<RenderMediaProvider>();
