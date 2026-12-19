@@ -1,10 +1,21 @@
 using System.IO.Pipelines;
+using System.Text.Json;
+using AudioLab.Core.Api;
 
 namespace AudioLab.Server.Tests;
 
 public sealed class ChildLifetimeTests
 {
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public void ReadinessMatchesTheSingleLineExpectedByTheExtension()
+    {
+        ChildReady ready = new(5289);
+        string line = JsonSerializer.Serialize(ready, ApiJsonContext.Default.ChildReady);
+        Assert.Equal("""{"audioLabPort":5289}""", line);
+        Assert.Equal(ready, JsonSerializer.Deserialize(line, ApiJsonContext.Default.ChildReady));
+    }
 
     [Theory]
     [InlineData(false)]

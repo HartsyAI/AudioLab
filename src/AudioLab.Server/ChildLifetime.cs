@@ -1,3 +1,5 @@
+using System.Text.Json;
+using AudioLab.Core.Api;
 using AudioLab.Server.Configuration;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -33,7 +35,7 @@ internal sealed class ChildLifetime(AudioLabOptions options, IHostApplicationLif
             && Uri.TryCreate(addresses.Single(), UriKind.Absolute, out Uri? address)
             && address.Scheme == "http" && address.Host == "127.0.0.1" && address.Port > 0)
         {
-            Console.WriteLine(FormattableString.Invariant($"{{\"audioLabPort\":{address.Port}}}"));
+            Console.WriteLine(JsonSerializer.Serialize(new ChildReady(address.Port), ApiJsonContext.Default.ChildReady));
         }
     }
 
