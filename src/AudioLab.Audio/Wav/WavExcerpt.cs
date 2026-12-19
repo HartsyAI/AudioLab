@@ -19,6 +19,17 @@ public sealed class WavExcerpt : Stream
     public WavExcerpt(Stream source, double offset, double length)
     {
         ArgumentNullException.ThrowIfNull(source);
+        WavHeader selected = Interval(source, offset, length);
+        _source = source;
+        _source.Position = selected.DataOffset;
+        _header = WavStreamWriter.BuildHeader(
+            selected.SampleRate, selected.Channels, selected.BlockAlign / selected.Channels,
+            selected.Frames, selected.Encoding == SampleEncoding.Float32);
+        _dataEnd = _header.Length + selected.DataBytes;
+    }
+
+    internal static WavHeader Interval(Stream source, double offset, double length)
+    {
         WavHeader format = WavReader.Read(source);
         double end = offset + length;
         if (!double.IsFinite(end) || offset < 0 || length <= 0 || end - format.Duration > MediaRules.DurationToleranceAtRate(format.SampleRate))
@@ -31,11 +42,7 @@ public sealed class WavExcerpt : Stream
         {
             throw new WavFormatException("Select at least one complete audio frame.");
         }
-        _source = source;
-        _source.Position = format.DataOffset + first * format.BlockAlign;
-        _header = WavStreamWriter.BuildHeader(
-            format.SampleRate, format.Channels, format.BlockAlign / format.Channels, last - first, format.Encoding == SampleEncoding.Float32);
-        _dataEnd = _header.Length + (last - first) * format.BlockAlign;
+        return format with { DataOffset = format.DataOffset + first * format.BlockAlign, DataBytes = (last - first) * format.BlockAlign };
     }
 
     /// <inheritdoc />

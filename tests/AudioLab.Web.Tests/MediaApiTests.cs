@@ -145,6 +145,19 @@ public sealed class MediaApiTests
         Assert.Equal("/audiolab/api/media/m1", handler.Requests.Single().Path);
     }
 
+    /// <summary>Conforming uses a tempo ratio and the visible cut, independent of the clip's timeline start.</summary>
+    [Fact]
+    public async Task ConformPostsTheRatioAndCutUnderTheBasePath()
+    {
+        AudioClip clip = Song.Audio("take", 88, 12) with { Offset = 1.25, TrimEnd = 3, Name = "A & B" };
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.Created, Encoding.UTF8.GetBytes(Summary), "application/json");
+        MediaSummary saved = await Api(handler).ConformAsync(clip, 100, 125, CancellationToken.None);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("/audiolab/api/media/media-take/conform?offset=1.25&length=7.75&name=A%20%26%20B%20125bpm.wav&rate=1.25", sent.Path);
+        Assert.Equal("m1", saved.Id);
+    }
+
     /// <summary>The browser sends source trims and an escaped label, never the timeline position or the source bytes.</summary>
     [Fact]
     public async Task ASampleUsesTheVisibleSourceInterval()

@@ -48,7 +48,30 @@ public static class MediaRoutes
         media.MapMethods("/{id}/peaks", ["GET", "HEAD"], PeaksAsync);
         media.MapGet("/{id}/tempo", TempoAsync);
         media.MapPost("/{id}/excerpt", ExcerptAsync);
+        media.MapPost("/{id}/conform", ConformAsync);
         media.MapDelete("/{id}", DeleteAsync);
+    }
+
+    private static async Task<IResult> ConformAsync(
+        HttpContext http, string id, string name, double offset, double length, double rate,
+        MediaService service, CancellationToken cancellationToken)
+    {
+        if (!TryParse(id, out MediaId media))
+        {
+            return NotAnId();
+        }
+        UserId user = http.RequireUser();
+        await using FileStream stream = service.OpenContent(user, media);
+        try
+        {
+            using TempoStretchStream audio = new(stream, offset, length, rate);
+            MediaRecord stored = await service.UploadAsync(user, name, audio, audio.Length, cancellationToken);
+            return Results.Created($"{http.Request.PathBase}/api/media/{stored.Id.Value}", MediaSummary.Of(stored));
+        }
+        catch (WavFormatException exception)
+        {
+            throw new MediaRejectedException(exception.Message);
+        }
     }
 
     private static async Task<IResult> ExcerptAsync(

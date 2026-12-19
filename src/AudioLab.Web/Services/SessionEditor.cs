@@ -157,6 +157,25 @@ public sealed class SessionEditor(LiveProject live)
         });
     }
 
+    /// <summary>Plays the complete conformed file, conditional on the cut and target tempo used to render it.</summary>
+    public Task<EditResult> ConformAsync(AudioClip clip, MediaSummary file, double bpm)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        ArgumentNullException.ThrowIfNull(file);
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
+            new ConformClip
+            {
+                Project = project,
+                Clip = clip.Id,
+                Original = clip.Media,
+                Offset = clip.Offset,
+                Length = ClipRules.VisibleLength(clip),
+                TargetBpm = bpm,
+                Media = MediaId.From(file.Id),
+                Duration = file.Duration,
+            }, gesture));
+    }
+
     /// <summary>Replaces one clip's media with the duration measured by the library.</summary>
     public Task<EditResult> ReplaceClipAsync(MediaReplacement change)
     {

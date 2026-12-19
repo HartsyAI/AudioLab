@@ -166,7 +166,7 @@ public static partial class ClipRules
     public static ClipMeta? LyricsOnly(ClipMeta? meta) => meta?.Lyrics is { } lyrics ? new ClipMeta { Lyrics = lyrics } : null;
 
     // The fades never overlap: the fade in is kept to what the clip plays and the fade out to what it leaves.
-    private static AudioClip FitFades(AudioClip clip)
+    internal static AudioClip FitFades(AudioClip clip)
     {
         double visible = VisibleLength(clip);
         double fadeIn = Math.Min(clip.FadeIn, visible);

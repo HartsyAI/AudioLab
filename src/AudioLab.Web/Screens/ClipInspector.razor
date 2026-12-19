@@ -35,7 +35,8 @@
             <div class="controls">
                 @if (Actions.EstimateTempo is not null)
                 {
-                    <ClipTempo @key="(Audio.Media, Audio.Offset, Audio.TrimEnd)" Clip="Audio" Estimate="Actions.EstimateTempo" />
+                    <ClipTempo @key="(Audio.Media, Audio.Offset, Audio.TrimEnd, Audio.Duration, TargetBpm)" Clip="Audio"
+                               Estimate="Actions.EstimateTempo" TargetBpm="TargetBpm" Conform="Actions.Conform" />
                 }
                 @if (Actions.SaveSample is { } save)
                 {

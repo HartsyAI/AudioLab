@@ -138,18 +138,28 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
 
     /// <summary>Stores the visible portion of a clip as independent, unprocessed media.</summary>
     public Task<MediaSummary> SaveSampleAsync(AudioClip clip, CancellationToken cancellationToken)
+        => SaveIntervalAsync(clip, "excerpt", " sample.wav", null, cancellationToken);
+
+    /// <summary>Renders the clip's visible interval to a new WAV at the tempo in force at its start.</summary>
+    public Task<MediaSummary> ConformAsync(AudioClip clip, double from, double target, CancellationToken cancellationToken)
+        => SaveIntervalAsync(clip, "conform", FormattableString.Invariant($" {target:0.##}bpm.wav"), target / from, cancellationToken);
+
+    private Task<MediaSummary> SaveIntervalAsync(AudioClip clip, string action, string suffix, double? rate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(clip);
         double length = AudioLab.Core.Rules.ClipRules.VisibleLength(clip);
         string name = string.IsNullOrWhiteSpace(clip.Name) ? "Sample" : clip.Name;
-        string suffix = " sample.wav";
         int count = Math.Min(name.Length, ProjectLimits.MaxName - suffix.Length);
         if (char.IsHighSurrogate(name[count - 1]))
         {
             count--;
         }
         string label = Uri.EscapeDataString(name[..count] + suffix);
-        string url = FormattableString.Invariant($"{Address(clip.Media.Value)}/excerpt?offset={clip.Offset:R}&length={length:R}&name={label}");
+        string url = FormattableString.Invariant($"{Address(clip.Media.Value)}/{action}?offset={clip.Offset:R}&length={length:R}&name={label}");
+        if (rate is { } speed)
+        {
+            url += FormattableString.Invariant($"&rate={speed:R}");
+        }
         return RunAsync(
             async () =>
             {

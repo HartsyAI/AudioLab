@@ -307,6 +307,26 @@ public sealed partial class SessionPage
         return new AutomationTarget(lane.Track, lane.Parameter, lane.Mode, () => RestingOf(lane.Track, lane.Parameter));
     }
 
+    private async Task<EditResult> ConformAsync(AudioClip clip, double from, double target, CancellationToken token)
+    {
+        if (_editor is not { } editor)
+        {
+            return EditResult.Refused("The project was closed.");
+        }
+        MediaSummary file = await ClipMedia.ConformAsync(clip, from, target, token);
+        token.ThrowIfCancellationRequested();
+        if (_editor != editor)
+        {
+            return EditResult.Refused("The project changed. The render is available in Media.");
+        }
+        EditResult result = await editor.ConformAsync(clip, file, target);
+        if (result.Succeeded && _editor == editor)
+        {
+            Toasts.Show(ToastKind.Success, $"Conformed “{clip.Name}” to {target:0.##} BPM.");
+        }
+        return result;
+    }
+
     private async Task<EditResult> SaveSampleAsync(AudioClip clip)
     {
         CancellationToken token = _page.Token;
@@ -391,6 +411,7 @@ public sealed partial class SessionPage
                 ReplaceClip = change => ShowAsync(_editor!.ReplaceClipAsync(change)),
                 AddClip = AddClipAsync,
                 EstimateTempo = ClipMedia.EstimateTempoAsync,
+                Conform = ConformAsync,
                 SaveSample = SaveSampleAsync,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
                 DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
