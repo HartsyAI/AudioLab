@@ -161,11 +161,16 @@ public sealed class WavStreamWriter
         }
     }
 
-    private byte[] BuildHeader()
+    private byte[] BuildHeader() => BuildHeader(_sampleRate, Channels, _bytesPerSample, _totalFrames, _format == WavFormat.Float32);
+
+    internal static byte[] BuildHeader(int rate, int channels, int sampleBytes, long frames, bool isFloat)
     {
-        long dataSize = _totalFrames * Channels * _bytesPerSample;
-        bool isFloat = _format == WavFormat.Float32;
-        long riffSize = RiffSize(dataSize, isFloat);
+        long dataSize = frames * channels * sampleBytes;
+        long riffSize = RiffSize(dataSize, isFloat) + (dataSize & 1);
+        if (riffSize > uint.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(frames));
+        }
         byte[] header = new byte[isFloat ? 58 : 44];
         Span<byte> bytes = header;
         int at = 0;
@@ -175,17 +180,17 @@ public sealed class WavStreamWriter
         WriteText(bytes, ref at, "fmt ");
         WriteUInt32(bytes, ref at, isFloat ? 18u : 16u);
         WriteUInt16(bytes, ref at, isFloat ? (ushort)3 : (ushort)1);
-        WriteUInt16(bytes, ref at, Channels);
-        WriteUInt32(bytes, ref at, (uint)_sampleRate);
-        WriteUInt32(bytes, ref at, (uint)(_sampleRate * Channels * _bytesPerSample));
-        WriteUInt16(bytes, ref at, (ushort)(Channels * _bytesPerSample));
-        WriteUInt16(bytes, ref at, (ushort)(_bytesPerSample * 8));
+        WriteUInt16(bytes, ref at, (ushort)channels);
+        WriteUInt32(bytes, ref at, (uint)rate);
+        WriteUInt32(bytes, ref at, (uint)(rate * channels * sampleBytes));
+        WriteUInt16(bytes, ref at, (ushort)(channels * sampleBytes));
+        WriteUInt16(bytes, ref at, (ushort)(sampleBytes * 8));
         if (isFloat)
         {
             WriteUInt16(bytes, ref at, 0);
             WriteText(bytes, ref at, "fact");
             WriteUInt32(bytes, ref at, 4);
-            WriteUInt32(bytes, ref at, (uint)_totalFrames);
+            WriteUInt32(bytes, ref at, (uint)frames);
         }
         WriteText(bytes, ref at, "data");
         WriteUInt32(bytes, ref at, (uint)dataSize);

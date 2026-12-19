@@ -67,6 +67,19 @@ public sealed class MediaApiTests
         Assert.Equal("/audiolab/api/media/m1", handler.Requests.Single().Path);
     }
 
+    /// <summary>The browser sends source trims and an escaped label, never the timeline position or the source bytes.</summary>
+    [Fact]
+    public async Task ASampleUsesTheVisibleSourceInterval()
+    {
+        AudioClip clip = Song.Audio("take", 88, 12) with { Offset = 1.25, TrimEnd = 3, Name = "A & B" };
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.Created, Encoding.UTF8.GetBytes(Summary), "application/json");
+        MediaSummary saved = await Api(handler).SaveSampleAsync(clip, CancellationToken.None);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("/audiolab/api/media/media-take/excerpt?offset=1.25&length=7.75&name=A%20%26%20B%20sample.wav", sent.Path);
+        Assert.Equal("m1", saved.Id);
+    }
+
     /// <summary>An upload sends the raw bytes as audio/wav with the name escaped in the query and the length announced.</summary>
     [Fact]
     public async Task AnUploadSendsTheRawBytesAsWavWithTheNameEscapedAndTheLengthAnnounced()
