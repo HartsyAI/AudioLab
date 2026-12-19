@@ -8,7 +8,7 @@ public sealed class LyricTimeline
 {
     private const double Hold = 1.5;
 
-    private readonly Line[] _lines;
+    private readonly Cue[] _cues;
 
     internal LyricTimeline(ProjectDocument document)
     {
@@ -37,20 +37,49 @@ public sealed class LyricTimeline
                 }
             }
         }
-        _lines = [.. lines.OrderBy(line => line.Words[0].Start).ThenBy(line => line.Words[0].End)];
+        _cues = [.. Cues(lines.OrderBy(line => line.Words[0].Start).ThenBy(line => line.Words[0].End))];
     }
 
-    internal bool HasLines => _lines.Length > 0;
+    internal bool HasLines => _cues.Length > 0;
+
+    // Index returns to interrupted lines as well as starts. Each line enters and leaves the stack once per edit.
+    private static IEnumerable<Cue> Cues(IEnumerable<Line> lines)
+    {
+        Stack<Line> active = new();
+        foreach (Line line in lines)
+        {
+            double start = line.Words[0].Start;
+            while (active.TryPeek(out Line? top) && top.End <= start)
+            {
+                active.Pop();
+                if (top.End < start && active.TryPeek(out Line? resumed))
+                {
+                    yield return new Cue(top.End, resumed);
+                }
+            }
+            // An earlier line ending under this one cannot return.
+            while (active.TryPeek(out Line? covered) && covered.End <= line.End)
+            {
+                active.Pop();
+            }
+            active.Push(line);
+            yield return new Cue(start, line);
+        }
+        while (active.TryPop(out Line? last) && active.TryPeek(out Line? resumed))
+        {
+            yield return new Cue(last.End, resumed);
+        }
+    }
 
     // The latest line holds briefly after its end. During a longer gap preview only the next line.
     internal (Line? Current, Line? Next) At(double time)
     {
         int next = 0;
-        int high = _lines.Length;
+        int high = _cues.Length;
         while (next < high)
         {
             int middle = (next + high) / 2;
-            if (_lines[middle].Words[0].Start <= time)
+            if (_cues[middle].Start <= time)
             {
                 next = middle + 1;
             }
@@ -59,8 +88,8 @@ public sealed class LyricTimeline
                 high = middle;
             }
         }
-        Line? current = next > 0 && time <= _lines[next - 1].End + Hold ? _lines[next - 1] : null;
-        return (current, next < _lines.Length ? _lines[next] : null);
+        Line? current = next > 0 && time <= _cues[next - 1].Line.End + Hold ? _cues[next - 1].Line : null;
+        return (current, next < _cues.Length ? _cues[next].Line : null);
     }
 
     private static bool Heard(AudibleSpan[] spans, double middle)
@@ -81,6 +110,8 @@ public sealed class LyricTimeline
         }
         return low < spans.Length && spans[low].Start <= middle + 1e-6;
     }
+
+    private readonly record struct Cue(double Start, Line Line);
 
     internal sealed record Line(LyricWord[] Words, double End)
     {

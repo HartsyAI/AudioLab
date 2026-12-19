@@ -25,6 +25,39 @@ public sealed class LyricTimelineTests
         Assert.False(Build(voice, Song.Audio("whole", 1, 8)).HasLines);
     }
 
+    /// <summary>A shorter take can interrupt a line without hiding its later words or holding over their onset.</summary>
+    [Fact]
+    public void TheOriginalLineReturnsAfterACoveringTake()
+    {
+        AudioClip voice = Vocal("voice", 0, new("first", 0, 2, 0), new("last", 8, 10, 0)) with { Duration = 10 };
+        AudioClip cover = Vocal("cover", 3, new LyricWord("cover", 0, 1, 0)) with { Duration = 1 };
+        LyricTimeline timeline = Build(voice, cover);
+        Assert.Equal("first last", timeline.At(1).Current?.Preview);
+        Assert.Equal("cover", timeline.At(3).Current?.Preview);
+        Assert.Equal("first last", timeline.At(8).Current?.Preview);
+        Assert.Equal("first last", timeline.At(4).Current?.Preview);
+        Assert.Null(timeline.At(8).Next);
+        Assert.Null(timeline.At(12).Current);
+    }
+
+    /// <summary>Nested lines return in order before the next verse, except for one that ended under a longer take.</summary>
+    [Fact]
+    public void NestedLinesResumeBeforeANewVerse()
+    {
+        Track Voice(string id, double start, double duration) =>
+            Song.NewTrack(id, 64, Vocal(id, start, new LyricWord(id, 0, duration, 0)));
+        LyricTimeline timeline = new(Song.Empty() with
+        {
+            Tracks = [Voice("long", 0, 8), Voice("middle", 1, 5), Voice("covered", 2, 1.5), Voice("short", 3, 1), Voice("verse", 11, 2)],
+        });
+        Assert.Equal("short", timeline.At(3.1).Current?.Preview);
+        Assert.Equal("middle", timeline.At(3.1).Next?.Preview);
+        Assert.Equal("middle", timeline.At(4.1).Current?.Preview);
+        Assert.Equal("long", timeline.At(6).Current?.Preview);
+        Assert.Null(timeline.At(10).Current);
+        Assert.Equal("verse", timeline.At(10).Next?.Preview);
+    }
+
     /// <summary>Line numbers belong to individual clips. A long gap shows the next line without extending the last word.</summary>
     [Fact]
     public void LinesHaveSeparateIdentityAndTheHoldExpiresBetweenThem()
