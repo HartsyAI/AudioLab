@@ -5,6 +5,10 @@
             {
                 <MixerPanel Document="Document" Selected="Selected" Actions="Actions" />
             }
+            else if (tab == BottomPanelState.ClipEditor)
+            {
+                <ClipEditorPanel Document="Document" Actions="Actions" />
+            }
             else if (tab == BottomPanelState.PianoRoll)
             {
                 <PianoRollPanel Document="Document" Actions="Actions" />

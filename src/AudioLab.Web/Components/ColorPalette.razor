@@ -1,0 +1,15 @@
+<div class="swatches" role="group" aria-label="@Label">
+    @for (int index = 0; index < Colors.Values.Count; index++)
+    {
+        int choice = index;
+        <Button Name="@_names[choice]" OnClick="() => ValueChanged.InvokeAsync(choice)"
+                Disabled="@Disabled" DisabledReason="@DisabledReason" aria-pressed="@(Value == choice ? "true" : "false")">
+            <span class="swatch" style="background: @Colors.Token(Colors.Values[choice])">
+                @if (Value == choice)
+                {
+                    <span class="chosen"></span>
+                }
+            </span>
+        </Button>
+    }
+</div>

@@ -6,6 +6,9 @@ public sealed class BottomPanelState
     /// <summary>The mixer tab.</summary>
     public const string Mixer = "Mixer";
 
+    /// <summary>Details and edits for the selected audio or MIDI clip.</summary>
+    public const string ClipEditor = "Clip editor";
+
     /// <summary>The effects tab.</summary>
     public const string Effects = "Effects";
 

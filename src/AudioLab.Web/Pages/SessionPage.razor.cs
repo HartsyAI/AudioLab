@@ -340,6 +340,7 @@ public sealed partial class SessionPage
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
                 Timeline = TimelineActions.For(_editor!, ShowAsync),
                 Appearance = AppearanceActions.For(_live!),
+                Clips = ClipEditorActions.For(_live!, _editor!, _midi!),
                 RenameTrack = BeginRename,
                 MoveTrack = (track, direction) => ShowAsync(_editor!.MoveTrackAsync(track, direction)),
                 DuplicateTrack = track => ShowAsync(_editor!.DuplicateTrackAsync(track)),

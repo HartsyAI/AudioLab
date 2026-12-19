@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace AudioLab.Web.Screens;
 
-/// <summary>The bottom panel: tabs for the selection's tools. Mixer, media, piano roll, effects and drums have content.</summary>
+/// <summary>The bottom panel holds the tools for the current selection.</summary>
 public sealed partial class BottomPanel : IDisposable
 {
     /// <summary>The document.</summary>
@@ -24,7 +24,7 @@ public sealed partial class BottomPanel : IDisposable
 
     private static IReadOnlyList<string> Names { get; } =
         [
-            BottomPanelState.Mixer, "Media", "Clip editor", BottomPanelState.PianoRoll, BottomPanelState.Effects, BottomPanelState.Drums,
+            BottomPanelState.Mixer, "Media", BottomPanelState.ClipEditor, BottomPanelState.PianoRoll, BottomPanelState.Effects, BottomPanelState.Drums,
             "Instruments", "Stems", "Score", "Lyrics", "Voice agent",
         ];
 
