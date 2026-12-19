@@ -128,6 +128,8 @@ public static class ServerHost
         }
         services.AddTranscription(options.Transcription with { ModelsRoot = options.ModelsRoot });
         services.AddSingleton<StemCatalog>();
+        services.AddSingleton<IStemSeparator, DemucsSeparator>();
+        services.AddSingleton<StemService>();
         // Automatic work must not bypass a proxy's processing permission or a hosted account's model-time allowance.
         if (options.Door.Kind == DoorKind.Desktop)
         {

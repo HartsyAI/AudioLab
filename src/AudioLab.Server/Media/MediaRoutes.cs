@@ -3,6 +3,7 @@ using AudioLab.Core.Model;
 using AudioLab.Server.Decoding;
 using AudioLab.Server.Doors;
 using AudioLab.Server.Services;
+using AudioLab.Server.Stems;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Net.Http.Headers;
@@ -49,7 +50,18 @@ public static class MediaRoutes
         media.MapGet("/{id}/tempo", TempoAsync);
         media.MapPost("/{id}/excerpt", ExcerptAsync);
         media.MapPost("/{id}/conform", ConformAsync);
+        media.MapPost("/{id}/stems", SeparateAsync);
         media.MapDelete("/{id}", DeleteAsync);
+    }
+
+    private static async Task<IResult> SeparateAsync(
+        HttpContext http, string id, StemRequest request, StemService stems, CancellationToken cancellationToken)
+    {
+        if (!TryParse(id, out MediaId media))
+        {
+            return NotAnId();
+        }
+        return await stems.RunAsync(http.RequireUser(), media, request, cancellationToken);
     }
 
     private static async Task<IResult> ConformAsync(

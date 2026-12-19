@@ -28,7 +28,8 @@ public sealed class WavExcerpt : Stream
         _dataEnd = _header.Length + selected.DataBytes;
     }
 
-    internal static WavHeader Interval(Stream source, double offset, double length)
+    /// <summary>Returns the byte range of just the complete frames inside a selection in seconds, retaining the source format.</summary>
+    public static WavHeader Interval(Stream source, double offset, double length)
     {
         WavHeader format = WavReader.Read(source);
         double end = offset + length;

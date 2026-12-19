@@ -33,6 +33,22 @@ public sealed class MediaService(
     /// <exception cref="MediaBusyException">The user already has as many uploads running as are allowed.</exception>
     public async Task<MediaRecord> UploadAsync(UserId user, string? name, Stream body, long? declaredLength, CancellationToken cancellationToken)
     {
+        MediaRecord saved = await StoreFileAsync(user, name, body, declaredLength, cancellationToken);
+        await NotifyAddedAsync(saved);
+        return saved;
+    }
+
+    // A multi-file render defers automatic work until all outputs are stored so a failed batch can be removed.
+    internal async Task NotifyAddedAsync(MediaRecord saved)
+    {
+        if (added is not null)
+        {
+            await added.AddedAsync(saved, CancellationToken.None);
+        }
+    }
+
+    internal async Task<MediaRecord> StoreFileAsync(UserId user, string? name, Stream body, long? declaredLength, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(body);
         IReadOnlyList<string> nameProblems = MediaValidator.ValidateName(name);
         if (nameProblems.Count > 0)
@@ -70,13 +86,7 @@ public sealed class MediaService(
                 Sha256 = hash,
                 Created = time.GetUtcNow(),
             };
-            MediaRecord saved = await store.CommitAsync(record, temp, tempPeaks, cancellationToken);
-            if (added is not null)
-            {
-                // The file now belongs to the user even if the HTTP caller disconnects.
-                await added.AddedAsync(saved, CancellationToken.None);
-            }
-            return saved;
+            return await store.CommitAsync(record, temp, tempPeaks, cancellationToken);
         }
         finally
         {

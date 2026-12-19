@@ -121,7 +121,7 @@ public sealed class UserMediaSource(
             throw new RenderLimitException(
                 $"The media of the project would take more than {options.MaxDecodedBytesPerRender} bytes decoded to render.");
         }
-        PcmAudio native = Decode(stream, format, kept);
+        PcmAudio native = Decode(stream, format, kept, cancellationToken);
         PcmAudio converted = Resampler.ToRate(native, sampleRate, cancellationToken);
         _held += (long)converted.Frames * kept * sizeof(float);
         return converted;
@@ -156,7 +156,7 @@ public sealed class UserMediaSource(
         }
     }
 
-    private PcmAudio Decode(FileStream stream, WavHeader format, int kept)
+    internal static PcmAudio Decode(FileStream stream, WavHeader format, int kept, CancellationToken cancellationToken)
     {
         long frames = format.Frames;
         float[][] channels = new float[kept][];
