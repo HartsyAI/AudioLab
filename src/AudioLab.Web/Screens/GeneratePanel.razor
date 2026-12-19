@@ -1,0 +1,67 @@
+<aside class="generate" aria-label="Generate">
+    <div class="heading">
+        <strong>Generate</strong>
+        <span>Speech · Kokoro</span>
+        @if (!_busy)
+        {
+            <Button Name="Refresh voices" OnClick="RefreshAsync">Refresh</Button>
+        }
+    </div>
+    @if (_voices.Count > 0)
+    {
+        <Field Label="Text to speak" Multiline="true" rows="4" MaxLength="GenerateSpeech.MaxText"
+               @bind-Value="_text" Placeholder="Enter English text…" />
+        <div class="settings">
+            <Button Name="Voice settings" Disabled="_busy" DisabledReason="@_status" OnClick="OpenOptions">@_options.Label</Button>
+            <span>@_options.Speed×</span>
+        </div>
+        <span role="status">@(_status ?? Destination)</span>
+        @if (_generation is not null && !_placing)
+        {
+            <Button OnClick="CancelAsync">Cancel generation</Button>
+        }
+        else
+        {
+            <Button Variant="ButtonVariant.Primary" Disabled="@(Block is not null)" DisabledReason="@Block" OnClick="GenerateAsync">
+                Generate speech
+            </Button>
+        }
+    }
+    else
+    {
+        <span role="status">@(_status ?? _setup)</span>
+    }
+    @if (_error is not null)
+    {
+        <span role="alert">@_error</span>
+    }
+</aside>
+
+<Dialog Open="_open" OpenChanged="SetOpen" Title="Voice settings" Description="The main voice sets the pronunciation."
+        ConfirmText="Apply" ConfirmDisabled="@(_draft.Error is not null)" ConfirmDisabledReason="@_draft.Error" OnConfirm="Apply">
+    <span>Main voice</span>
+    <div class="voices" role="group" aria-label="Main voice">
+        @foreach (SpeechVoice voice in _voices)
+        {
+            <Toggle Label="@voice.Id" Name="@($"{voice.Id} {voice.Language}")" Tone="ToggleTone.Accent"
+                    On="@(_draft.Voice == voice.Id)" OnClick="() => Choose(voice.Id)" />
+        }
+    </div>
+    <Field Label="Speed (0.25 to 4)" MaxLength="6" Value="@_draft.Speed" ValueChanged="SetSpeed" />
+    @if (_voices.Count > 1)
+    {
+        <span>Blend with</span>
+        <div class="voices" role="group" aria-label="Second voice">
+            <Toggle Label="None" Name="None" On="@(_draft.Blend is null)" Tone="ToggleTone.Accent" OnClick="() => Mix(null)" />
+            @foreach (SpeechVoice second in _voices.Where(candidate => candidate.Id != _draft.Voice))
+            {
+                <Toggle Label="@second.Id" Name="@($"Blend with {second.Id} {second.Language}")" Tone="ToggleTone.Accent"
+                        On="@(_draft.Blend == second.Id)" OnClick="() => Mix(second.Id)" />
+            }
+        </div>
+        @if (_draft.Blend is not null)
+        {
+            <Field Label="Second voice (%)" MaxLength="6" Value="@_draft.Percent" ValueChanged="SetPercent" />
+        }
+    }
+</Dialog>

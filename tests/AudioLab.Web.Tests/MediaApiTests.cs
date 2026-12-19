@@ -4,6 +4,7 @@ using System.Text.Json;
 using AudioLab.Core.Model;
 using AudioLab.Core.Rules;
 using AudioLab.Core.Transcription;
+using AudioLab.Web.Screens;
 using AudioLab.Web.Services;
 
 namespace AudioLab.Web.Tests;
@@ -11,6 +12,40 @@ namespace AudioLab.Web.Tests;
 /// <summary>Holds the media api tests.</summary>
 public sealed class MediaApiTests
 {
+    /// <summary>Inventory is a read below the app base, independent of project and model selection.</summary>
+    [Fact]
+    public async Task ListsLocalSpeechVoices()
+    {
+        SpeechInventory inventory = new("kokoro", [new SpeechVoice("af_heart", "en-US")], null);
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes(inventory, MediaJsonContext.Default.SpeechInventory);
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        SpeechInventory result = await Api(handler).SpeechVoicesAsync();
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Get, sent.Method);
+        Assert.Equal("/audiolab/api/generation/speech", sent.Path);
+        Assert.Equal(inventory.Voices[0], Assert.Single(result.Voices));
+    }
+
+    /// <summary>Speech options become typed engine inputs. A default request carries no override fields.</summary>
+    [Fact]
+    public async Task GeneratesWithOnlyNonDefaultOptions()
+    {
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.Created, Encoding.UTF8.GetBytes(Summary), "application/json");
+        VoiceSettings options = new("af_heart");
+        MediaSummary stored = await Api(handler).GenerateSpeechAsync(options.Request("kokoro", "Hi"), CancellationToken.None);
+        Assert.Equal("kick.wav", stored.Name);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("/audiolab/api/generation/speech", sent.Path);
+        Assert.Equal("""{"model":"kokoro","text":"Hi","voice":"af_heart"}""", Encoding.UTF8.GetString(sent.Body));
+        VoiceSettings mix = new("af_heart", "1.5", "bf_emma", "25");
+        Assert.Null(mix.Error);
+        Assert.Equal(new GenerateSpeech("kokoro", "Hi", "af_heart", 1.5, "bf_emma", 0.25), mix.Request("kokoro", "Hi"));
+        Assert.NotNull((mix with { Percent = "100.1" }).Error);
+        Assert.NotNull((mix with { Speed = "NaN" }).Error);
+        Assert.NotNull((mix with { Speed = "0.24" }).Error);
+    }
+
     private const string Summary =
         "{\"id\":\"m1\",\"name\":\"kick.wav\",\"kind\":\"audio\",\"format\":\"wav\",\"encoding\":\"pcm16\",\"duration\":1.5,"
         + "\"sampleRate\":44100,\"channels\":2,\"bytes\":264644,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\","

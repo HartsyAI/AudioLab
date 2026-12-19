@@ -230,6 +230,24 @@ public sealed class MediaLibraryTests
         Assert.Equal(["m2", "m1"], library.Files.Select(file => file.Id));
     }
 
+    /// <summary>A render that finishes during the first read shows up without reopening the Media tab.</summary>
+    [Fact]
+    public async Task AReadThatBeganBeforeGenerationIncludesTheResult()
+    {
+        FakeMediaServer server = new(["m1"]);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.HoldFirstList = release.Task;
+        (MediaLibrary library, _) = Library(server);
+        Task load = library.LoadAsync();
+        await UntilAsync(() => server.Reads == 1);
+        server.Add("m2", "speech.wav");
+        Task refresh = library.GeneratedAsync();
+        release.SetResult();
+        await Task.WhenAll(load, refresh);
+        Assert.Equal("speech.wav", library.Find("m2")?.Name);
+        Assert.Equal(2, server.Reads);
+    }
+
     /// <summary>A read that began before a delete and answers after it never brings the deleted file back.</summary>
     [Fact]
     public async Task AReadThatBeganBeforeADeleteNeverBringsTheDeletedFileBack()

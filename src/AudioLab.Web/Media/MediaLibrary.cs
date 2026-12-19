@@ -158,6 +158,16 @@ public sealed class MediaLibrary(MediaApi api, ToastService toasts, TimeProvider
         _ = RefreshAsync();
     }
 
+    /// <summary>Refreshes the library after a render or model job, invalidating lists requested before the files were saved.</summary>
+    public Task GeneratedAsync()
+    {
+        lock (_gate)
+        {
+            _version++;
+        }
+        return RefreshAsync();
+    }
+
     /// <summary>Reads the list and the limits again without a load shown, after an upload or delete; a failure keeps the list.</summary>
     /// <remarks>Every call reads the limits: one that comes while a read is on its way is read once more after it.</remarks>
     public Task RefreshAsync(CancellationToken cancellationToken = default)

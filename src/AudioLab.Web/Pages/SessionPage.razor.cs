@@ -105,6 +105,9 @@ public sealed partial class SessionPage
     private MediaApi ClipMedia { get; set; } = default!;
 
     [Inject]
+    private MediaLibrary Library { get; set; } = default!;
+
+    [Inject]
     private ArrangementKeys ArrangementKeys { get; set; } = default!;
 
     [Inject]
@@ -318,6 +321,7 @@ public sealed partial class SessionPage
             return EditResult.Refused("The project was closed.");
         }
         MediaSummary file = await ClipMedia.ConformAsync(clip, from, target, token);
+        _ = Library.GeneratedAsync();
         token.ThrowIfCancellationRequested();
         if (_editor != editor)
         {
@@ -344,6 +348,7 @@ public sealed partial class SessionPage
         {
             await ShowSeparationAsync($"Separating “{clip.Name}” on CPU…");
             StemFiles files = await ClipMedia.SeparateAsync(clip, model, outputs, job.Token);
+            _ = Library.GeneratedAsync();
             job.Token.ThrowIfCancellationRequested();
             if (_editor != editor)
             {
@@ -401,6 +406,7 @@ public sealed partial class SessionPage
         try
         {
             MediaSummary sample = await ClipMedia.SaveSampleAsync(clip, token);
+            _ = Library.GeneratedAsync();
             if (!token.IsCancellationRequested)
             {
                 Toasts.Show(ToastKind.Success, $"Saved “{sample.Name}” in Media.");
@@ -483,6 +489,7 @@ public sealed partial class SessionPage
                 Conform = ConformAsync,
                 SaveSample = SaveSampleAsync,
                 Separate = SeparateAsync,
+                PlaceSpeech = PlaceSpeechAsync,
                 SeparationStatus = _separationStatus,
                 CancelSeparation = cancel,
                 MoveClip = move => ShowAsync(_editor!.MoveClipAsync(move.Clip, move.Start, move.Track)),
@@ -498,6 +505,30 @@ public sealed partial class SessionPage
                 Undo = () => HistoryAsync(_editor!.UndoAsync(), "undo"),
                 Redo = () => HistoryAsync(_editor!.RedoAsync(), "redo"),
             };
+    }
+
+    private async Task PlaceSpeechAsync(MediaSummary file, TrackId? track, double start)
+    {
+        _ = Library.GeneratedAsync();
+        if (_editor is not { } editor)
+        {
+            return;
+        }
+        EditResult placed = await ShowAsync(track is { } id
+            ? editor.AddClipAsync(new MediaPlacement(file, id, start))
+            : editor.AddAudioTrackAsync(file, start));
+        if (_editor != editor)
+        {
+            return;
+        }
+        if (placed.Succeeded && placed.Created.Count == (track is null ? 2 : 1))
+        {
+            Selection.SelectClip(track ?? TrackId.From(placed.Created[0]), ClipId.From(placed.Created[^1]));
+        }
+        else
+        {
+            Toasts.Show(ToastKind.Info, $"The generated speech is available in Media as “{file.Name}”.");
+        }
     }
 
     private Task RenderBeatAsync(int repeats) => RenderTrackAsync(null, repeats);
@@ -521,6 +552,7 @@ public sealed partial class SessionPage
             MediaSummary file = instrument is { } track
                 ? await ClipMedia.BounceAsync(project.Id, track, token)
                 : await ClipMedia.RenderBeatAsync(project.Id, start, repeats, token);
+            _ = Library.GeneratedAsync();
             if (token.IsCancellationRequested || _editor != editor)
             {
                 return;
