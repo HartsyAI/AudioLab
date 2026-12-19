@@ -33,6 +33,18 @@
                     <Button Variant="ButtonVariant.Primary" Name="Save text" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason"
                             OnClick="SaveTextAsync">Save text</Button>
                 </div>
+                <div class="lyrics-text-actions">
+                    @if (ExportBlock is { } reason)
+                    {
+                        <Button Name="Export LRC" Disabled="true" DisabledReason="@reason">Export LRC</Button>
+                        <Button Name="Export SRT" Disabled="true" DisabledReason="@reason">Export SRT</Button>
+                    }
+                    else
+                    {
+                        <Button Name="Download lyrics with word times" Href="@(Download(found.Clip.Id, "lrc"))" download>Export LRC</Button>
+                        <Button Name="Download subtitles" Href="@(Download(found.Clip.Id, "srt"))" download>Export SRT</Button>
+                    }
+                </div>
                 <p class="lyrics-caption">Clear timing keeps the text and drops every word time. Saving changed words drops their times.</p>
             </div>
             <div class="lyrics-scroll">

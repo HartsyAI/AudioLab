@@ -8,6 +8,29 @@ namespace AudioLab.Core.Rules;
 /// <remarks>Word times are source seconds, so a clip that is moved, trimmed or split keeps valid word times.</remarks>
 public static partial class LyricsRules
 {
+    /// <summary>Projects reliable words onto the timeline, clipping both ends to the visible window regardless of mute.</summary>
+    public static IEnumerable<LyricWord> Placed(AudioClip clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        if (clip.Meta?.Lyrics is not { } lyrics)
+        {
+            yield break;
+        }
+        double end = clip.Duration - clip.TrimEnd;
+        foreach (LyricWord word in lyrics.Words)
+        {
+            if (word.Unsure == true || word.End <= clip.Offset || word.Start >= end)
+            {
+                continue;
+            }
+            yield return word with
+            {
+                Start = clip.Start + (Math.Max(word.Start, clip.Offset) - clip.Offset),
+                End = clip.Start + (Math.Min(word.End, end) - clip.Offset),
+            };
+        }
+    }
+
     /// <summary>A pause between transcribed words, in seconds, that starts a new line.</summary>
     public const double LinePause = 0.8;
 
