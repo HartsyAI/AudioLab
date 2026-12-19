@@ -70,6 +70,16 @@
     background: var(--surface-panel);
 }
 
+.drop-line {
+    position: absolute;
+    inset-inline: 0;
+    height: 2px;
+    transform: translateY(-50%);
+    background: var(--accent);
+    z-index: var(--z-lane-overlay);
+    pointer-events: none;
+}
+
 .lanes {
     position: relative;
     display: flex;

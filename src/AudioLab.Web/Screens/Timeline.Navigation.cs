@@ -16,7 +16,7 @@ public sealed partial class Timeline
     [Inject]
     private MediaDragState MediaDrag { get; set; } = default!;
 
-    private bool Dragging => _drag is not null || MediaDrag.Current is not null || Lanes.Drag is not null;
+    private bool Dragging => _moving is not null || _drag is not null || MediaDrag.Current is not null || Lanes.Drag is not null;
 
     /// <summary>Changes the shared scale before the parent redraws the lanes, ruler and lyrics together.</summary>
     public void ChangeZoom(int step)

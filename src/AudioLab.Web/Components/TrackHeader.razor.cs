@@ -77,7 +77,15 @@ public sealed partial class TrackHeader
 
     private const string RecordingReason = "Recording and input monitoring arrive with the audio engine.";
 
-    private string NameHint => $"Select {Track.Name}. Double-click to rename.";
+    /// <summary>Starts a possible reorder on the track name. The arrangement menu offers keyboard moves.</summary>
+    [Parameter]
+    public EventCallback<(TrackId Track, double Y)> OnMove { get; set; }
+
+    private string NameHint => $"Select {Track.Name}. Double-click to rename." +
+        (Editable && OnMove.HasDelegate ? " Drag to reorder." : string.Empty);
+
+    private Task BeginMove(Microsoft.AspNetCore.Components.Web.PointerEventArgs press) =>
+        Editable && press.Button == 0 ? OnMove.InvokeAsync((Track.Id, press.ClientY)) : Task.CompletedTask;
 
     private string Number => TrackText.Number(Index);
 

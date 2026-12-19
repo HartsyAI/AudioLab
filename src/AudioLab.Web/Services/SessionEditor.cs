@@ -23,9 +23,12 @@ public sealed class SessionEditor(LiveProject live)
     }
 
     /// <summary>Moves one track by one step, respecting group boundaries.</summary>
-    public Task<EditResult> MoveTrackAsync(TrackId track, MoveDirection direction)
+    public Task<EditResult> MoveTrackAsync(TrackId track, MoveDirection direction) => MoveTrackAsync(track, direction, null);
+
+    /// <summary>Moves one track to a target row or by one step when the target is absent.</summary>
+    public Task<EditResult> MoveTrackAsync(TrackId track, MoveDirection direction, TrackId? target)
     {
-        return RunAsync(project => live.SendAsync(new MoveTrack { Project = project, Track = track, Direction = direction }));
+        return RunAsync(project => live.SendAsync(new MoveTrack { Project = project, Track = track, Direction = direction, Target = target }));
     }
 
     /// <summary>Removes the named track and lets the server clean up its references.</summary>
