@@ -1,6 +1,6 @@
 <div id="timeline" class="timeline" role="region" aria-label="Arrangement">
     <div class="grid" style="grid-template-columns: var(--header-column) @Css.Px(LaneWidth); --rows: @Kinds.Count">
-        <div class="corner">
+        <div class="corner" id="timeline-corner">
             <span class="caption">TRACKS</span>
             <span class="corner-actions">
                 <Button Name="Add track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddTrack">

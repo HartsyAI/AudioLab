@@ -48,6 +48,23 @@ public sealed partial class RulerRow
 
     private double Width => Geometry.Width(Length);
 
+    private IEnumerable<BarLine> Labels
+    {
+        get
+        {
+            double next = 0;
+            foreach (BarLine bar in Bars)
+            {
+                double left = Left(bar.Time);
+                if (left >= next)
+                {
+                    yield return bar;
+                    next = left + 36;
+                }
+            }
+        }
+    }
+
     /// <summary>The id of a marker's element in the markers row, so the focus can be put on it.</summary>
     public static string MarkerElementId(MarkerId marker) => "marker-" + marker.Value;
 

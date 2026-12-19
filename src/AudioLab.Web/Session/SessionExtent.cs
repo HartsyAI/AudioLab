@@ -37,6 +37,6 @@ public static class SessionExtent
         double bars = Math.Ceiling(tempo.BeatsAt(end) / beatsPerBar) + TrailingBars;
         double minimum = tempo.TimeAtBeat(BarGrid.MinimumBars * beatsPerBar);
         double span = tempo.TimeAtBeat(Math.Min(bars, BarGrid.MaximumBars) * beatsPerBar);
-        return Math.Max(minimum, span);
+        return Math.Max(end, Math.Max(minimum, span));
     }
 }

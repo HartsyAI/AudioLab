@@ -1,7 +1,7 @@
 <div class="session">
     <TopBar Document="Document" Actions="Actions" />
-    <Timeline Document="Document" Actions="Actions" />
+    <Timeline @ref="_timeline" Document="Document" Actions="Actions" />
     <BottomPanel Document="Document" Selected="Selection.Track" Actions="Actions" />
-    <StatusBar Document="Document" Revision="Revision" Dot="Dot" State="@State" Retry="Actions.Reconnect" />
+    <StatusBar Document="Document" Revision="Revision" Dot="Dot" State="@State" Retry="Actions.Reconnect" ChangeZoom="ChangeZoom" />
     <MediaDragLayer />
 </div>

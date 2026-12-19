@@ -16,7 +16,12 @@
     flex: 1;
 }
 
-/* The bar is shorter than a control, so the retry button is the smallest one. */
+.zoom {
+    display: flex;
+    gap: var(--space-4);
+}
+
+/* The bar is shorter than a control, so its buttons use the smallest size. */
 .status-bar ::deep .button-root .button {
     min-height: var(--control-xs);
     padding: 0 var(--space-8);
