@@ -369,6 +369,7 @@ public sealed partial class SessionPage
                 Groups = GroupActions.For(_groups!, ShowAsync),
                 Sections = SectionActions.For(_sections!, ShowAsync),
                 Master = MasterActions.For(_master!, ShowAsync),
+                Score = ScoreActions.For(_live!),
                 Lyrics = LyricsActions.For(_lyrics!, ShowAsync),
                 Beats = BeatActions.For(_beats!, ShowAsync),
                 RenderBeat = RenderBeatAsync,

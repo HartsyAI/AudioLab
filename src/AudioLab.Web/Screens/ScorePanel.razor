@@ -1,0 +1,40 @@
+@implements IDisposable
+
+@if (Selected is { } clip)
+{
+    <div class="score-panel" @key="clip.Id">
+        <div class="score-text">
+            <Field Label="ABC notation" Value="@_abc" ValueChanged="EditText" Multiline="true" readonly="@_busy"
+                   MaxLength="@ProjectLimits.MaxLongText" Placeholder="Paste an ABC tune or write one here." spellcheck="false" />
+        </div>
+        <div class="score-details">
+            <span class="score-title">@clip.Name</span>
+            <Field Label="Version label" Value="@_label" ValueChanged="EditLabel" MaxLength="@ProjectLimits.MaxName"
+                   Placeholder="First take" readonly="@_busy" />
+            <div class="score-actions">
+                <Button Variant="ButtonVariant.Primary" OnClick="SaveAsync" Disabled="@(SaveBlock is not null)"
+                        DisabledReason="@SaveBlock">Save score</Button>
+                @if (Dirty || Conflict)
+                {
+                    <Button OnClick="Reload" Disabled="_busy" DisabledReason="@BusyReason">Discard edits</Button>
+                }
+                else if (!string.IsNullOrWhiteSpace(_saved?.Abc))
+                {
+                    <Button Href="@Download(clip.Id)" download>Export ABC</Button>
+                }
+                @if (_saved is not null)
+                {
+                    <Button OnClick="ConfirmClear" Disabled="@(ClearBlock is not null)" DisabledReason="@ClearBlock">Remove score</Button>
+                }
+            </div>
+            <span class="score-status" role="status">@Status</span>
+        </div>
+    </div>
+    <Dialog Title="Remove score" Description="Remove the score and version details from this clip? The audio and lyrics stay in the project."
+            ConfirmText="Remove score" ConfirmVariant="ButtonVariant.Danger" Open="_confirm" OpenChanged="SetConfirm"
+            ConfirmDisabled="@(ClearBlock is not null)" ConfirmDisabledReason="@ClearBlock" OnConfirm="ClearAsync" />
+}
+else
+{
+    <EmptyState Heading="Select an audio clip" Message="Choose a clip in the arrangement to attach an ABC score." />
+}

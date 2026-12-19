@@ -42,6 +42,9 @@ public sealed class SessionActions
     /// <summary>What can be done to MIDI clips.</summary>
     public MidiActions Midi { get; init; } = new();
 
+    /// <summary>The ABC notation and label of a clip.</summary>
+    public ScoreActions Score { get; init; } = new();
+
     /// <summary>What can be done to a clip's lyrics.</summary>
     public LyricsActions Lyrics { get; init; } = new();
 
