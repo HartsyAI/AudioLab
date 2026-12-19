@@ -33,14 +33,31 @@ public sealed class ExportService(
     /// <exception cref="ProjectNotFoundException">The user has no such project.</exception>
     /// <exception cref="ProjectFormatException">The stored project is not valid.</exception>
     /// <exception cref="IOException">The project store or the user's media cannot be read.</exception>
-    public async Task<PreparedExport> PrepareAsync(
+    public Task<PreparedExport> PrepareAsync(
         UserId user,
         ProjectId project,
         ExportKind kind,
         ExportRequest? body,
+        CancellationToken requestAborted) => PrepareCoreAsync(user, project, kind, body ?? new ExportRequest(), null, requestAborted);
+
+    internal Task<PreparedExport> PrepareBeatAsync(UserId user, ProjectId project, double start, int repeats, CancellationToken cancellationToken)
+    {
+        if (!double.IsFinite(start) || start < 0 || start > ProjectLimits.MaxSeconds || !BeatRules.ValidRepeats(repeats))
+        {
+            Bad("Choose a valid placement time and 1, 2, 4 or 8 repeats.");
+        }
+        ExportRequest request = new(Format: ExportFormat.Float32, Dither: ExportDither.None, Tail: false);
+        return PrepareCoreAsync(user, project, ExportKind.Mix, request, (start, repeats), cancellationToken);
+    }
+
+    private async Task<PreparedExport> PrepareCoreAsync(
+        UserId user,
+        ProjectId project,
+        ExportKind kind,
+        ExportRequest request,
+        (double Start, int Repeats)? pattern,
         CancellationToken requestAborted)
     {
-        ExportRequest request = body ?? new ExportRequest();
         CheckShape(request, kind);
         IDisposable lease = Enter(user);
         CancellationTokenSource limit = new(options.MaxTime, time);
@@ -49,11 +66,24 @@ public sealed class ExportService(
         try
         {
             ProjectDocument document = await reader.CurrentAsync(user, project, linked.Token);
+            ITrackSourceFactory? sources = null;
+            if (pattern is { } beat)
+            {
+                BeatRender render = BeatRender.Prepare(document, beat.Start, beat.Repeats)
+                    ?? throw new ExportRefusedException(ExportRefusal.Empty, "Choose a sample and enable a step on a lane with gain above zero.");
+                if (beat.Start + render.EndSeconds > ProjectLimits.MaxSeconds)
+                {
+                    Bad("The beat would extend beyond the project limit.");
+                }
+                document = render.Document with { Name = FormattableString.Invariant($"Beat {render.Bpm:0.##} bpm x{beat.Repeats}") };
+                request = request with { End = render.EndSeconds };
+                sources = render.Sources;
+            }
             CheckTracks(document, request);
             CheckLength(document, kind, request);
             await RequireMediaAsync(document, linked.Token);
             RenderMedia renderMedia = await media.OpenAsync(user, request.SampleRate, linked.Token);
-            PreparedExport export = await MeasureAsync(document, kind, request, renderMedia, new Hold(lease, limit, linked, requestAborted));
+            PreparedExport export = await MeasureAsync(document, kind, request, renderMedia, new Hold(lease, limit, linked, requestAborted), sources);
             prepared = true;
             return export;
         }
@@ -77,10 +107,15 @@ public sealed class ExportService(
         ExportKind kind,
         ExportRequest request,
         RenderMedia renderMedia,
-        Hold hold)
+        Hold hold,
+        ITrackSourceFactory? sources)
     {
         WavOptions wav = new() { Format = FormatOf(request.Format), Dither = DitherOf(request.Dither), Seed = request.Seed };
         OfflineOptions offline = OfflineOf(request, renderMedia, hold.Linked.Token);
+        if (sources is not null)
+        {
+            offline = offline with { Sources = sources };
+        }
         IReadOnlyList<TrackId>? tracks = request.Tracks;
         ExportSize size;
         try

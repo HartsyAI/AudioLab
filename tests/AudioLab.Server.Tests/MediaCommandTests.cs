@@ -14,7 +14,8 @@ public sealed partial class MediaCommandTests
 {
     // Every command that names a media file, each with its own tests below. A command that is added and names one fails
     // CommandsThatNameMediaAreAllCoveredHere until it has a test here and a place in this list.
-    private static readonly string[] _covered = ["beat_lane_add", "beat_lane_set_media", "clip_add", "clip_replace_media", "instrument_set_sample"];
+    private static readonly string[] _covered =
+        ["audio_track_add", "beat_lane_add", "beat_lane_set_media", "clip_add", "clip_replace_media", "instrument_set_sample"];
 
     private static readonly CancellationToken _none = CancellationToken.None;
 
@@ -59,6 +60,28 @@ public sealed partial class MediaCommandTests
     private static async Task<ProjectDocument> DocumentAsync(TestStore store, ProjectId project)
     {
         return (await store.Open.OpenAsync(Users.Alice, project, _none)).Snapshot.Document;
+    }
+
+    [Fact]
+    public async Task AudioTrackAddChecksTheOwnerAndDurationBeforeCreatingEitherObject()
+    {
+        using TempFolder folder = new();
+        (TestStore store, ProjectId project, MediaRecord own, MediaRecord foreign) = await StartAsync(folder);
+        await using TestStore scope = store;
+        const string Command = "audio_track_add";
+        string Add(string media, double duration) => $"\"start\":8.5,\"media\":\"{media}\",\"duration\":{Seconds(duration)}";
+
+        CommandError missing = await RefusedAsync(store, project, Command, Add("med_nothing", 0.5), CommandErrorCode.NotFound);
+        CommandError theirs = await RefusedAsync(store, project, Command, Add(foreign.Id.Value, foreign.Duration), CommandErrorCode.NotFound);
+        Assert.Equal(missing, theirs);
+        await RefusedAsync(store, project, Command, Add(own.Id.Value, own.Duration + 0.002), CommandErrorCode.Rejected);
+        Assert.Empty((await DocumentAsync(store, project)).Tracks);
+
+        CommandReply reply = await OkAsync(store, project, Command, Add(own.Id.Value, own.Duration));
+        Track track = Assert.Single((await DocumentAsync(store, project)).Tracks);
+        AudioClip clip = Assert.Single(track.Clips);
+        Assert.Equal([track.Id.Value, clip.Id.Value], reply.Created);
+        Assert.Equal((own.Id, own.Duration, 8.5), (clip.Media, clip.Duration, clip.Start));
     }
 
     [Fact]
