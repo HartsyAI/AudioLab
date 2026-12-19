@@ -40,6 +40,10 @@
     @if (_document is { } document)
     {
         <span class="transcription">Model @document.Model</span>
+        @if (document.Options is { } settings)
+        {
+            <span class="transcription">Source @settings.Language · @(settings.Translate ? "Translated to English" : "Transcribed")</span>
+        }
         @if (document.Segments.Count == 0)
         {
             <span class="transcription">No speech was found.</span>

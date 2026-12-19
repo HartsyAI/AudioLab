@@ -72,7 +72,7 @@ public static class TranscriptionRoutes
         {
             return BadChoice();
         }
-        return Results.Ok(await service.ChooseSpeechModelAsync(http.RequireUser(), choice.Model, cancellationToken));
+        return Results.Ok(await service.ChooseAsync(http.RequireUser(), choice, cancellationToken));
     }
 
     private static IResult BadChoice()

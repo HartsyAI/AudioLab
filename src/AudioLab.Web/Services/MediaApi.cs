@@ -71,6 +71,9 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
         return SpeechModelRequestAsync(new SpeechModelChoice(model), null, cancellationToken);
     }
 
+    internal Task<SpeechModelStatus> ChooseSpeechOptionsAsync(string model, SpeechOptions options, CancellationToken token) =>
+        SpeechModelRequestAsync(new SpeechModelChoice(model, options), null, token);
+
     /// <summary>Enables or disables automatic transcription of future uploads without changing the speech model.</summary>
     public Task<SpeechModelStatus> SetAutomaticAsync(bool enabled, CancellationToken cancellationToken) =>
         SpeechModelRequestAsync(null, new AutomaticTranscription(enabled), cancellationToken);

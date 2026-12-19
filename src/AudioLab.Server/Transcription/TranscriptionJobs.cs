@@ -72,8 +72,8 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
     public async Task<StartOutcome> StartAsync(UserId user, MediaRecord record, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(record);
-        string model = await _store.ReadSpeechModelAsync(user, cancellationToken) ?? SpeechModelCatalog.DefaultSpeechModel;
-        return await StartCoreAsync(user, record, model, false, cancellationToken);
+        SpeechModelChoice choice = await _store.ReadChoiceAsync(user, cancellationToken) ?? new(SpeechModelCatalog.DefaultSpeechModel);
+        return await StartCoreAsync(user, record, choice, false, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -86,10 +86,10 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
             {
                 return;
             }
-            string model = await _store.ReadSpeechModelAsync(record.Owner, cancellationToken) ?? SpeechModelCatalog.DefaultSpeechModel;
-            if (_models.Choosable.Contains(model, StringComparer.Ordinal))
+            SpeechModelChoice choice = await _store.ReadChoiceAsync(record.Owner, cancellationToken) ?? new(SpeechModelCatalog.DefaultSpeechModel);
+            if (_models.Choosable.Contains(choice.Model, StringComparer.Ordinal))
             {
-                await StartCoreAsync(record.Owner, record, model, true, cancellationToken);
+                await StartCoreAsync(record.Owner, record, choice, true, cancellationToken);
             }
         }
         catch (Exception exception) when (exception is not (OutOfMemoryException or OperationCanceledException))
@@ -100,7 +100,7 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
     }
 
     private async Task<StartOutcome> StartCoreAsync(
-        UserId user, MediaRecord record, string model, bool automatic, CancellationToken cancellationToken)
+        UserId user, MediaRecord record, SpeechModelChoice choice, bool automatic, CancellationToken cancellationToken)
     {
         await WhenLoadedAsync();
         double duration = _source.DurationOf(record);
@@ -117,7 +117,7 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
             }
             TranscriptionJob? existing = _jobs.TryGetValue(key, out TranscriptionJob? found) ? found : null;
             if (existing is not null && (automatic || existing.File.State != TranscriptionState.Waiting
-                && await AnswersStartAsync(existing, user, record, model, cancellationToken)))
+                && await AnswersStartAsync(existing, user, record, choice, cancellationToken)))
             {
                 return new StartOutcome(StatusOf(existing), false);
             }
@@ -133,8 +133,9 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
             // The chunk log of the job being replaced is parked, never read, until the new state is written; a failed write puts it back (D92).
             _store.ParkChunks(user, record.Id);
             DateTimeOffset now = _time.GetUtcNow();
-            TranscriptionJobFile file = NewFile(user, record, chunks, duration, now, model) with
+            TranscriptionJobFile file = NewFile(user, record, chunks, duration, now, choice.Model) with
             {
+                Options = choice.Options,
                 State = waiting ? TranscriptionState.Waiting : TranscriptionState.Queued,
                 Order = ++_sequence,
             };
@@ -371,6 +372,15 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
                 TranscriptionLog.StateSkipped(_logger);
                 continue;
             }
+            try
+            {
+                SpeechChoices.Checked(new SpeechModelChoice(file.Model, file.Options));
+            }
+            catch (SpeechModelChoiceException)
+            {
+                TranscriptionLog.StateSkipped(_logger);
+                continue;
+            }
             IReadOnlyList<ChunkRecord> kept = file.State == TranscriptionState.Done ? [] : await ReadProgressAsync(owner, media);
             await _mutex.WaitAsync();
             try
@@ -531,7 +541,7 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
         IReadOnlyList<SpeechSegment> answer;
         try
         {
-            answer = await AskModelAsync(model, window, samples, cancellationToken);
+            answer = await AskModelAsync(model, window, samples, job.File.Options, cancellationToken);
         }
         catch (SpeechModelException exception)
         {
@@ -594,6 +604,7 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
         ISpeechModel model,
         TranscriptionWindow window,
         ReadOnlyMemory<float> samples,
+        SpeechOptions? options,
         CancellationToken cancellationToken)
     {
         int attempt = 0;
@@ -601,7 +612,7 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
         {
             try
             {
-                return await AskOnceAsync(model, window, samples, cancellationToken);
+                return await AskOnceAsync(model, window, samples, options, cancellationToken);
             }
             catch (SpeechModelException exception) when (exception.Retryable && attempt < _options.Retries)
             {
@@ -626,6 +637,7 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
         ISpeechModel model,
         TranscriptionWindow window,
         ReadOnlyMemory<float> samples,
+        SpeechOptions? options,
         CancellationToken cancellationToken)
     {
         // A call the model gave up on still holds it, so no new call is made until it is free; a retry waits and asks again (D93).
@@ -638,7 +650,7 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
         ReadOnlyMemory<float> owned = window.IsLast
             ? samples
             : samples[..(int)Math.Min(samples.Length, TranscriptionWindows.StepFrames)];
-        Task<IReadOnlyList<SpeechSegment>> answer = model.TranscribeAsync(new SpeechWindow(window.StartSeconds, owned), call.Token);
+        Task<IReadOnlyList<SpeechSegment>> answer = model.TranscribeAsync(new SpeechWindow(window.StartSeconds, owned, options), call.Token);
         Task limit = Task.Delay(_options.ModelTimeout, _time, call.Token);
         Task finished = await Task.WhenAny(answer, limit);
         if (finished == answer)
@@ -724,7 +736,10 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
             job.File.Sha256,
             job.File.Model,
             job.Duration,
-            new ValueList<TranscriptSegment>(chunks.SelectMany(chunk => chunk.Segments)));
+            new ValueList<TranscriptSegment>(chunks.SelectMany(chunk => chunk.Segments)))
+        {
+            Options = job.File.Options,
+        };
         try
         {
             await _store.WriteTranscriptAsync(job.Owner, job.Media, document, cancellationToken);
@@ -779,18 +794,18 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
         TranscriptionJob job,
         UserId user,
         MediaRecord record,
-        string model,
+        SpeechModelChoice choice,
         CancellationToken cancellationToken)
     {
         if (job.File.State is TranscriptionState.Queued or TranscriptionState.Running or TranscriptionState.Paused)
         {
             return true;
         }
-        if (job.File.Model != model)
+        if (job.File.Model != choice.Model || job.File.Options != choice.Options)
         {
             return false;
         }
-        return job.File.State != TranscriptionState.Done || await HasUsableTranscriptAsync(user, record, cancellationToken);
+        return job.File.State != TranscriptionState.Done || await HasUsableTranscriptAsync(user, record, choice, cancellationToken);
     }
 
     /// <summary>The chunk log of a job, or none when it cannot be read; one unreadable file must not fault start-up for every route (D92).</summary>
@@ -824,11 +839,13 @@ public sealed class TranscriptionJobs : IMediaRemoval, IMediaAdded
         }
     }
 
-    private async Task<bool> HasUsableTranscriptAsync(UserId user, MediaRecord record, CancellationToken cancellationToken)
+    private async Task<bool> HasUsableTranscriptAsync(
+        UserId user, MediaRecord record, SpeechModelChoice choice, CancellationToken cancellationToken)
     {
         try
         {
-            return await _store.ReadTranscriptForAsync(user, record, cancellationToken) is not null;
+            TranscriptDocument? saved = await _store.ReadTranscriptForAsync(user, record, cancellationToken);
+            return saved is not null && saved.Model == choice.Model && saved.Options == choice.Options;
         }
         catch (TranscriptRefusedException)
         {

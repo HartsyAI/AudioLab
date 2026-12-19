@@ -37,4 +37,8 @@ public sealed record TranscriptionJobFile(
     /// <summary>Admission order across restarts, including files uploaded in the same clock tick.</summary>
     [JsonPropertyName("order")]
     public long Order { get; init; }
+
+    /// <summary>Language and task captured on admission, retained on retry and resume.</summary>
+    [JsonPropertyName("options")]
+    public SpeechOptions? Options { get; init; }
 }

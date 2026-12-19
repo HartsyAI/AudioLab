@@ -22,4 +22,8 @@ public sealed record TranscriptDocument(
 {
     /// <summary>The only format version the code writes and reads.</summary>
     public const int CurrentVersion = 1;
+
+    /// <summary>The source language and task used for every window, or the model defaults.</summary>
+    [JsonPropertyName("options")]
+    public SpeechOptions? Options { get; init; }
 }
