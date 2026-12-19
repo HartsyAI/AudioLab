@@ -14,8 +14,8 @@
     {
         <div class="lyric-next" @key="next">
             <span>Next</span>
-            <Button Name="@SeekName(next.Words[0])" OnClick="() => Playback.Seek(next.Words[0].Start)">
-                <span class="lyric-preview">@next.Preview</span>
+            <Button Name="@next.SeekName" OnClick="() => Playback.Seek(next.Start)">
+                <span class="lyric-preview">@next.Line.Preview</span>
             </Button>
         </div>
     }

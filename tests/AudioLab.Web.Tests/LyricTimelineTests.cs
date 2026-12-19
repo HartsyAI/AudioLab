@@ -34,6 +34,9 @@ public sealed class LyricTimelineTests
         LyricTimeline timeline = Build(voice, cover);
         Assert.Equal("first last", timeline.At(1).Current?.Preview);
         Assert.Equal("cover", timeline.At(3).Current?.Preview);
+        LyricTimeline.Cue returning = Assert.IsType<LyricTimeline.Cue>(timeline.At(3).Next);
+        Assert.Equal(4, returning.Start);
+        Assert.Equal("Seek to first last at 0:00:04.000", returning.SeekName);
         Assert.Equal("first last", timeline.At(8).Current?.Preview);
         Assert.Equal("first last", timeline.At(4).Current?.Preview);
         Assert.Null(timeline.At(8).Next);
@@ -51,11 +54,11 @@ public sealed class LyricTimelineTests
             Tracks = [Voice("long", 0, 8), Voice("middle", 1, 5), Voice("covered", 2, 1.5), Voice("short", 3, 1), Voice("verse", 11, 2)],
         });
         Assert.Equal("short", timeline.At(3.1).Current?.Preview);
-        Assert.Equal("middle", timeline.At(3.1).Next?.Preview);
+        Assert.Equal("middle", timeline.At(3.1).Next?.Line.Preview);
         Assert.Equal("middle", timeline.At(4.1).Current?.Preview);
         Assert.Equal("long", timeline.At(6).Current?.Preview);
         Assert.Null(timeline.At(10).Current);
-        Assert.Equal("verse", timeline.At(10).Next?.Preview);
+        Assert.Equal("verse", timeline.At(10).Next?.Line.Preview);
     }
 
     /// <summary>Line numbers belong to individual clips. A long gap shows the next line without extending the last word.</summary>
@@ -66,10 +69,10 @@ public sealed class LyricTimelineTests
         AudioClip second = Vocal("b", 10, new LyricWord("end", 1, 2, 0));
         LyricTimeline timeline = Build(second, first);
         Assert.Null(timeline.At(0).Current);
-        Assert.Equal("start", timeline.At(0).Next?.Preview);
+        Assert.Equal("start", timeline.At(0).Next?.Line.Preview);
         Assert.Equal("start", timeline.At(3.5).Current?.Preview);
         Assert.Null(timeline.At(3.51).Current);
-        Assert.Equal("end", timeline.At(3.51).Next?.Preview);
+        Assert.Equal("end", timeline.At(3.51).Next?.Line.Preview);
         Assert.Equal("end", timeline.At(11).Current?.Preview);
         Assert.Null(timeline.At(11).Next);
         Assert.Null(timeline.At(14).Current);
@@ -102,8 +105,8 @@ public sealed class LyricTimelineTests
     {
         AudioClip voice = Vocal("a", 15, new("left", 1, 3, 0), new("guess", 3, 4, 0, true), new("right", 4, 6, 1));
         LyricTimeline timeline = Build(voice with { Offset = 2, TrimEnd = 3 });
-        (LyricTimeline.Line? current, LyricTimeline.Line? next) = timeline.At(15);
+        (LyricTimeline.Line? current, LyricTimeline.Cue? next) = timeline.At(15);
         Assert.Equal(new LyricWord("left", 15, 16, 0), Assert.Single(current!.Words));
-        Assert.Equal(new LyricWord("right", 17, 18, 1), Assert.Single(next!.Words));
+        Assert.Equal(new LyricWord("right", 17, 18, 1), Assert.Single(next!.Line.Words));
     }
 }

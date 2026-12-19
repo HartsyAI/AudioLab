@@ -72,7 +72,7 @@ public sealed class LyricTimeline
     }
 
     // The latest line holds briefly after its end. During a longer gap preview only the next line.
-    internal (Line? Current, Line? Next) At(double time)
+    internal (Line? Current, Cue? Next) At(double time)
     {
         int next = 0;
         int high = _cues.Length;
@@ -89,7 +89,7 @@ public sealed class LyricTimeline
             }
         }
         Line? current = next > 0 && time <= _cues[next - 1].Line.End + Hold ? _cues[next - 1].Line : null;
-        return (current, next < _cues.Length ? _cues[next].Line : null);
+        return (current, next < _cues.Length ? _cues[next] : null);
     }
 
     private static bool Heard(AudibleSpan[] spans, double middle)
@@ -111,7 +111,10 @@ public sealed class LyricTimeline
         return low < spans.Length && spans[low].Start <= middle + 1e-6;
     }
 
-    private readonly record struct Cue(double Start, Line Line);
+    internal sealed record Cue(double Start, Line Line)
+    {
+        internal string SeekName => $"Seek to {Line.Preview} at {TimeText.Counter(Start)}";
+    }
 
     internal sealed record Line(LyricWord[] Words, double End)
     {

@@ -11,7 +11,7 @@ namespace AudioLab.Web.Screens;
 public sealed partial class LyricStrip : IDisposable
 {
     private LyricTimeline.Line? _current;
-    private LyricTimeline.Line? _next;
+    private LyricTimeline.Cue? _next;
     private double _time;
 
     /// <summary>The arrangement's audible lines.</summary>
@@ -41,7 +41,7 @@ public sealed partial class LyricStrip : IDisposable
         {
             return;
         }
-        (LyricTimeline.Line? current, LyricTimeline.Line? next) = Timeline.At(time);
+        (LyricTimeline.Line? current, LyricTimeline.Cue? next) = Timeline.At(time);
         _time = time;
         if (current is null && _current is null && ReferenceEquals(next, _next))
         {
