@@ -23,12 +23,14 @@
 
 .brand {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: var(--space-10);
 }
 
 .mark {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     width: 1.625rem;
@@ -45,8 +47,16 @@
 
 .titles {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: var(--space-4);
+}
+
+.name,
+.sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .name {

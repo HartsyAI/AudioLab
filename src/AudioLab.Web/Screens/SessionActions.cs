@@ -67,6 +67,9 @@ public sealed class SessionActions
     /// <summary>Edits one visual property of a track at a time.</summary>
     public AppearanceActions Appearance { get; init; } = new();
 
+    /// <summary>Single-property edits for an audio or MIDI clip.</summary>
+    public ClipEditorActions Clips { get; init; } = new();
+
     /// <summary>Moves a track one step within the list or its group.</summary>
     public Func<TrackId, MoveDirection, Task<EditResult>> MoveTrack { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 
@@ -108,6 +111,10 @@ public sealed class SessionActions
 
     /// <summary>Adds a media file as a clip at a place on an audio track.</summary>
     public Func<MediaPlacement, Task> AddClip { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Applies the changed arrangement settings in a single edit.</summary>
+    public Func<EditMode?, string?, Task<EditResult>> SetPlacement { get; init; } =
+        (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 
     /// <summary>Turns the metronome on or off.</summary>
     public Func<bool, Task> SetMetronome { get; init; } = _ => Task.CompletedTask;

@@ -2,8 +2,8 @@
     <div class="brand">
         <a class="mark" href="" aria-label="AudioLab: all projects"><Icon Name="IconName.Logo" Size="16" /></a>
         <div class="titles">
-            <h1 class="name">@Document.Name</h1>
-            <span class="sub">@Summary</span>
+            <h1 class="name" title="@Document.Name">@Document.Name</h1>
+            <span class="sub" title="@Summary">@Summary</span>
         </div>
     </div>
     <div class="history">
@@ -25,15 +25,22 @@
     </div>
     <div class="spacer"></div>
     <Segmented Label="Tool" Items="ToolItems" Value="@(RangeTool ? "range" : "pointer")" ValueChanged="ToolChangedAsync" />
-    <Button Name="Grid" Disabled="true" DisabledReason="Choosing the grid arrives with the select control.">
-        <span class="grid-label">Grid</span>
-        <span>@GridText</span>
+    <Button Name="@PlacementName" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="OpenPlacement">
+        <span class="grid-label">@Document.View.EditMode</span>
+        @if (Document.View.EditMode != EditMode.Slip)
+        {
+            <span>@GridText</span>
+        }
         <Icon Name="IconName.Chevron" Size="9" />
     </Button>
     <Presence Members="People" />
     <Button Variant="ButtonVariant.Primary" Name="Export" OnClick="() => _export = true" Disabled="@(!Actions.CanEdit)"
             DisabledReason="@Actions.Reason">Export</Button>
 </header>
+@if (_placementOpen)
+{
+    <PlacementDialog @key="Document.Id" View="Document.View" Actions="Actions" OnClose="ClosePlacement" />
+}
 @if (_export)
 {
     <ExportDialog @key="Document.Id" Project="Document.Id" Loop="Playback.LoopRange" Selection="Bounds" OnClose="() => _export = false" />

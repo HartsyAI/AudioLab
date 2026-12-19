@@ -4,20 +4,7 @@
     <Segmented Label="Property to change" Words="true" Items="_choices" Value="@_property" ValueChanged="Choose" />
     @if (_property == "color")
     {
-        <div class="swatches" role="group" aria-label="Track colour">
-            @for (int index = 0; index < Colors.Values.Count; index++)
-            {
-                int choice = index;
-                <Button Name="@ColorName(choice)" OnClick="() => _color = choice" aria-pressed="@(_color == choice ? "true" : "false")">
-                    <span class="swatch" style="background: @Colors.Token(Colors.Values[choice])">
-                        @if (_color == choice)
-                        {
-                            <span class="chosen"></span>
-                        }
-                    </span>
-                </Button>
-            }
-        </div>
+        <ColorPalette Label="Track colour" Value="_color" ValueChanged="choice => _color = choice" />
     }
     else if (_property == "height")
     {

@@ -3,7 +3,7 @@ using AudioLab.Core.Rules;
 
 namespace AudioLab.Web.Session;
 
-/// <summary>The keyboard path to moving a clip: Alt with an arrow key nudges it one grid step in time, or to the next track of its kind.</summary>
+/// <summary>Alt with an arrow nudges a clip by one grid step (10 ms in Slip) or to the next track of its kind.</summary>
 public static class ClipMoves
 {
     /// <summary>The move an arrow key makes from the clip's place, or null when it moves nowhere (the project start, or no further track).</summary>
@@ -23,7 +23,7 @@ public static class ClipMoves
         {
             case "ArrowLeft":
             case "ArrowRight":
-                double step = GridRules.StepSeconds(document.View.Grid, TempoMap.From(document), document.TimeSignature, start);
+                double step = new GridSnap(document).NudgeStep(start);
                 double moved = Math.Max(0, start + (key == "ArrowRight" ? step : -step));
                 return Math.Abs(moved - start) < TimelineRules.NoMove ? null : new ClipMove(clip, moved, null);
             case "ArrowUp":

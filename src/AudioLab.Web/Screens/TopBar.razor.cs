@@ -15,6 +15,8 @@ public sealed partial class TopBar : IDisposable
 
     private (bool Playing, bool Available, bool Looping) _drawn;
 
+    private bool _placementOpen;
+
     private bool _export;
 
     /// <summary>Whether a drag selects a range.</summary>
@@ -127,6 +129,14 @@ public sealed partial class TopBar : IDisposable
     }
 
     private string GridText => Document.View.Grid.Length == 0 ? string.Empty : char.ToUpperInvariant(Document.View.Grid[0]) + Document.View.Grid[1..];
+
+    private string PlacementName => Document.View.EditMode == EditMode.Slip
+        ? "Slip, edit mode and grid"
+        : $"{Document.View.EditMode} {GridText}, edit mode and grid";
+
+    private void OpenPlacement() => _placementOpen = Actions.CanEdit;
+
+    private void ClosePlacement() => _placementOpen = false;
 
     private static string Plural(int count, string noun) => count == 1 ? noun : noun + "s";
 }

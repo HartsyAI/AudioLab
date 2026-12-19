@@ -96,7 +96,7 @@ public sealed partial class RangeSurface : IDisposable
         Pointer.Begin(Move, End, Cancel);
     }
 
-    private double Seconds(double x) => Math.Clamp(_grid!.Snap(Geometry.Seconds(Math.Max(0, x))), 0, ProjectLimits.MaxSeconds);
+    private double Seconds(double x) => Math.Min(_grid!.Place(Geometry.Seconds(x)), ProjectLimits.MaxSeconds);
 
     private void Move(double x, double y)
     {
