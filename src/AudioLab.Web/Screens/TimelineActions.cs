@@ -11,6 +11,18 @@ public sealed class TimelineActions
     /// <summary>Sets the project tempo, in beats per minute.</summary>
     public Func<double, Task<EditResult>> SetTempo { get; init; } = _ => Task.FromResult(EditResult.Refused(NotAvailable));
 
+    /// <summary>Adds a tempo change at an absolute time in seconds.</summary>
+    public Func<double, double, Task<EditResult>> AddChange { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
+    /// <summary>Edits a tempo change in beats per minute.</summary>
+    public Func<TempoChangeId, double, Task<EditResult>> ChangeBpm { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
+    /// <summary>Moves a tempo change to a new absolute time.</summary>
+    public Func<TempoChangeId, double, Task<EditResult>> MoveChange { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
+    /// <summary>Removes a tempo change.</summary>
+    public Func<TempoChangeId, Task<EditResult>> DeleteChange { get; init; } = _ => Task.FromResult(EditResult.Refused(NotAvailable));
+
     /// <summary>Sets the time signature: beats per bar, then the note value of a beat.</summary>
     public Func<int, int, Task<EditResult>> SetTimeSignature { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
 
@@ -37,6 +49,10 @@ public sealed class TimelineActions
         return new TimelineActions
         {
             SetTempo = bpm => show(editor.SetTempoAsync(bpm)),
+            AddChange = editor.AddTempoChangeAsync,
+            ChangeBpm = editor.SetChangeBpmAsync,
+            MoveChange = editor.MoveTempoChangeAsync,
+            DeleteChange = editor.RemoveTempoChangeAsync,
             SetTimeSignature = (numerator, denominator) => show(editor.SetTimeSignatureAsync(numerator, denominator)),
             AddMarker = time => show(editor.AddMarkerAsync(time)),
             RenameMarker = (marker, name) => editor.RenameMarkerAsync(marker, name),

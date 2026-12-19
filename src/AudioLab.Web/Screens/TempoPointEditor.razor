@@ -1,0 +1,16 @@
+<Dialog Title="@(Adding ? "Add tempo change" : "Edit tempo change")" Description="@Description" Open="_open" OpenChanged="ChangeOpen"
+        OnClosed="OnClose" OnConfirm="CommitAsync" ConfirmText="@ConfirmText" ConfirmDisabled="@(Block is not null)"
+        ConfirmDisabledReason="@Block" Error="@_error" ConfirmVariant="@(_mode == "remove" ? ButtonVariant.Danger : ButtonVariant.Primary)">
+    @if (!Adding)
+    {
+        <Segmented Label="Tempo change action" Words="true" Items="_modes" Value="@_mode" ValueChanged="Choose" />
+    }
+    @if (Adding || _mode == "move")
+    {
+        <Field Label="Position (seconds)" @bind-Value="_position" inputmode="decimal" />
+    }
+    @if (_mode == "tempo")
+    {
+        <Field Label="Beats per minute" @bind-Value="_bpm" inputmode="decimal" />
+    }
+</Dialog>

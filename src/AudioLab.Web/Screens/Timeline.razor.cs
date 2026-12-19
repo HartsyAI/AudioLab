@@ -38,6 +38,8 @@ public sealed partial class Timeline : IDisposable
 
     private Menu? _rulerMenu;
 
+    private TempoChange? _tempoPoint;
+
     private IReadOnlyList<MenuItem> _rulerItems = [];
 
     private double _rulerSeconds;
@@ -143,6 +145,10 @@ public sealed partial class Timeline : IDisposable
         get
         {
             List<RulerRowKind> kinds = [RulerRowKind.Sections];
+            if (Document.TempoMap.Count > 0)
+            {
+                kinds.Add(RulerRowKind.Tempo);
+            }
             if (Document.Markers.Count > 0)
             {
                 kinds.Add(RulerRowKind.Markers);
@@ -224,6 +230,14 @@ public sealed partial class Timeline : IDisposable
     private Task AddTrack() => Actions.AddTrack();
 
     private Task AddInstrument() => Actions.AddInstrumentTrack();
+    private void AddTempoPoint(double time)
+    {
+        double at = time < AudioLab.Core.Rules.TimelineRules.MinTempoChangeTime ? Bars[1].Time : time;
+        _tempoPoint = new TempoChange(default, at, AudioLab.Core.Rules.TempoMap.From(Document).BpmAt(at));
+    }
+
+    private void EditTempoPoint(TempoChange point) => _tempoPoint = point;
+
     // The lanes start where the ruler does, so a press in the bars row is a time in the lanes' own pixels once their left edge is taken off.
     private void RulerSeek(MouseEventArgs press)
     {
