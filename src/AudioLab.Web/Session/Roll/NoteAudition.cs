@@ -18,6 +18,8 @@ public sealed class NoteAudition(IAuditionSink sink, TimeProvider clock)
 
     private (TrackId Track, int Pitch)? _sounding;
 
+    private (object Source, int Channel)? _midi;
+
     private CancellationTokenSource? _timer;
 
     private int _generation;
@@ -58,7 +60,42 @@ public sealed class NoteAudition(IAuditionSink sink, TimeProvider clock)
         }
     }
 
-    private async Task StartAsync(TrackId track, int pitch, int velocity, TimeSpan? hold)
+    // The port owns only the key it actually started. A late note-off must never silence a newer key or a local audition.
+    internal Task MidiAsync(object source, TrackId track, int status, int pitch, int velocity)
+    {
+        if (status is < 128 or > 255 || pitch is < 0 or > 127 || velocity is < 0 or > 127)
+        {
+            return Task.CompletedTask;
+        }
+        int channel = status & 15;
+        return (status & 240) switch
+        {
+            144 when velocity > 0 => StartAsync(track, pitch, velocity, null, (source, channel)),
+            128 or 144 => ReleaseMidiAsync(source, channel, pitch),
+            176 when pitch is 120 or 123 => ReleaseMidiAsync(source, channel),
+            _ when status == 255 => ReleaseMidiAsync(source),
+            _ => Task.CompletedTask
+        };
+    }
+
+    internal async Task ReleaseMidiAsync(object source, int? channel = null, int? pitch = null)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (_midi is { } key && ReferenceEquals(key.Source, source)
+                && (channel is null || key.Channel == channel) && (pitch is null || _sounding?.Pitch == pitch))
+            {
+                await StopCoreAsync();
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task StartAsync(TrackId track, int pitch, int velocity, TimeSpan? hold, (object Source, int Channel)? midi = null)
     {
         if (!Available)
         {
@@ -73,6 +110,7 @@ public sealed class NoteAudition(IAuditionSink sink, TimeProvider clock)
             int sounded = Math.Clamp(pitch, 0, 127);
             starting = sink.NoteOnAsync(track, sounded, Math.Clamp(velocity, 1, 127));
             _sounding = (track, sounded);
+            _midi = midi;
             generation = ++_generation;
         }
         finally
@@ -147,6 +185,7 @@ public sealed class NoteAudition(IAuditionSink sink, TimeProvider clock)
 
     private async Task StopCoreAsync()
     {
+        _midi = null;
         _timer?.Cancel();
         _timer?.Dispose();
         _timer = null;
