@@ -5,6 +5,23 @@ namespace AudioLab.Web.Tests;
 /// <summary>Checks the common scale and scroll offsets used for arrangement navigation.</summary>
 public sealed class TimelineZoomTests
 {
+    /// <summary>Extending the same project at high zoom must keep the last marker reachable without losing Follow.</summary>
+    [Fact]
+    public void LaterEditsKeepTheFullTimelineWithinLayoutLimits()
+    {
+        TimelineZoom zoom = new() { Follow = true };
+        for (int step = 0; step < 4; step++)
+        {
+            zoom.Change(1, 800, 48, 0, 0);
+        }
+        Assert.Equal(544, zoom.Geometry.PixelsPerSecond);
+        zoom.Limit(1_000_000);
+        Assert.Equal(8_000_000, zoom.Geometry.Width(1_000_000));
+        Assert.True(zoom.Follow);
+        zoom.Limit(48);
+        Assert.Equal(8, zoom.Geometry.PixelsPerSecond);
+    }
+
     /// <summary>Opening a different project never carries over Fit or Follow, even for a very long timeline.</summary>
     [Fact]
     public void ANewProjectStartsAtItsOwnScale()

@@ -18,8 +18,16 @@ public sealed class TimelineZoom
     public void Reset(double length)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
-        Geometry = new TimelineGeometry(Math.Min(TimelineGeometry.Default.PixelsPerSecond, MaximumWidth / length));
+        Geometry = TimelineGeometry.Default;
+        Limit(length);
         Follow = false;
+    }
+
+    /// <summary>Keep a newly extended timeline reachable without changing Follow or zooming back in on shorter edits.</summary>
+    public void Limit(double length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+        Geometry = new TimelineGeometry(Math.Min(Geometry.PixelsPerSecond, MaximumWidth / length));
     }
 
     /// <summary>Changes the scale around the visible playhead, or the centre if it is outside. Zero fits the whole arrangement.</summary>

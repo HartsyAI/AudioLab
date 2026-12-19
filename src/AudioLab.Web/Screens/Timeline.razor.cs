@@ -156,6 +156,7 @@ public sealed partial class Timeline : IDisposable
         _laidOut = Document;
         _layout = TrackLayout.Of(Document);
         _length = SessionExtent.LengthSeconds(Document);
+        Zoom.Limit(_length);
         _bars = BarGrid.Lines(Document, _length);
         Selection.Prune(Document);
         PruneAutomation();
