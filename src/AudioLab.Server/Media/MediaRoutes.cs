@@ -1,3 +1,4 @@
+using AudioLab.Audio.Wav;
 using AudioLab.Core.Model;
 using AudioLab.Server.Decoding;
 using AudioLab.Server.Doors;
@@ -45,7 +46,30 @@ public static class MediaRoutes
         media.MapGet("/{id}", Get);
         media.MapMethods("/{id}/content", ["GET", "HEAD"], Content);
         media.MapMethods("/{id}/peaks", ["GET", "HEAD"], PeaksAsync);
+        media.MapGet("/{id}/tempo", TempoAsync);
         media.MapDelete("/{id}", DeleteAsync);
+    }
+
+    private static async Task<IResult> TempoAsync(
+        HttpContext http, string id, double offset, double length, MediaService service, CancellationToken cancellationToken)
+    {
+        if (!TryParse(id, out MediaId media))
+        {
+            return NotAnId();
+        }
+        if (!double.IsFinite(offset) || !double.IsFinite(length) || offset < 0 || length <= 0)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Choose a valid interval in the source audio.");
+        }
+        await using FileStream stream = service.OpenContent(http.RequireUser(), media);
+        try
+        {
+            return Results.Ok(new TempoEstimate(await TempoDetector.EstimateAsync(stream, offset, length, cancellationToken)));
+        }
+        catch (WavFormatException exception)
+        {
+            throw new MediaRejectedException(exception.Message);
+        }
     }
 
     private static IResult List(HttpContext http, MediaService service) => Results.Ok(service.List(http.RequireUser()));

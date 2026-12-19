@@ -381,6 +381,13 @@ public sealed class MediaPeaksTests
             request.Headers.Add("X-AudioLab-User", user);
             using HttpResponseMessage response = await server.Client.SendAsync(request);
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            using HttpRequestMessage tempo = new(HttpMethod.Get, $"/api/media/{id}/tempo?offset=0&length=3");
+            foreach ((string key, IEnumerable<string> values) in request.Headers)
+            {
+                tempo.Headers.TryAddWithoutValidation(key, values);
+            }
+            using HttpResponseMessage estimate = await server.Client.SendAsync(tempo);
+            Assert.Equal(HttpStatusCode.NotFound, estimate.StatusCode);
         }
     }
 
