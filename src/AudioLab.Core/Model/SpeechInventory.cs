@@ -5,4 +5,7 @@ public sealed record SpeechInventory(string Model, IReadOnlyList<SpeechVoice> Vo
 {
     /// <summary>Every installed speaker pack can supply a blend. Only the main voice needs pronunciation files.</summary>
     public IReadOnlyList<SpeechVoice> BlendVoices { get; init; } = [];
+
+    /// <summary>Setup guidance for Chatterbox, or null when all four local files are present.</summary>
+    public string? ReferenceSetup { get; init; }
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using AudioLab.Audio.Tests.Support;
 using AudioLab.Core.Model;
 using AudioLab.Server.Generation;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,8 +13,17 @@ public sealed class SpeechGenerationTests
     private const string Endpoint = "/api/generation/speech";
     private static readonly GenerateSpeech _speech = new("kokoro", "Two short lines.\nOne voice.", "af_heart");
 
-    private sealed class Synthesizer : ISpeechSynthesizer
+    private sealed class Synthesizer : ISpeechSynthesizer, IReferenceSpeech
     {
+        public float[]? Reference { get; private set; }
+
+        public float[] Synthesize(ChatterboxFiles files, string text, float[] reference, CancellationToken cancellationToken)
+        {
+            Assert.True(File.Exists(files.Text) && File.Exists(files.Flow) && File.Exists(files.Voice) && File.Exists(files.Tokenizer));
+            Reference = reference;
+            return Samples;
+        }
+
         public GenerateSpeech? Received { get; private set; }
         public KokoroFiles? Paths { get; private set; }
         public float[] Samples { get; init; } = [0.125f, -0.125f, 0.5f, 0];
@@ -45,11 +55,58 @@ public sealed class SpeechGenerationTests
         }
         Dictionary<string, string?> settings = shared ? Swarm() : [];
         settings["AudioLab:ModelsRoot"] = folder.Path;
-        return RunningServer.StartAsync(settings, services => services.AddSingleton<ISpeechSynthesizer>(synth));
+        return RunningServer.StartAsync(settings, services => services.AddSingleton<ISpeechSynthesizer>(synth)
+            .AddSingleton<IReferenceSpeech>(synth));
     }
 
     private static Task<HttpResponseMessage> SpeakAsync(RunningServer server, GenerateSpeech request) =>
         server.Client.PostAsJsonAsync(Endpoint, request, MediaJsonContext.Default.GenerateSpeech);
+
+    [Fact]
+    public async Task ReferenceSpeechChecksFilesAndUsesOnlyTheSelectedSourceInterval()
+    {
+        using TempFolder root = new();
+        Synthesizer synth = new();
+        await using RunningServer server = await StartAsync(root, synth);
+        string folder = Path.Combine(root.Path, "Audio", "tts", "ResembleAI--chatterbox");
+        Directory.CreateDirectory(folder);
+        MediaSummary source = await UploadAsync(server, TestWav.Build(SampleEncoding.Pcm16, 2, 48000, 96000,
+            (frame, channel) => frame is >= 24000 and < 72000 ? channel == 0 ? 0.25 : 0.75 : -1));
+        SpeechReference excerpt = new(MediaId.From(source.Id), 0.5, 1);
+        GenerateSpeech request = new("chatterbox", "Test sentence.", "clip", Reference: excerpt);
+        foreach (string file in new[] { "t3_cfg.safetensors", "s3gen.safetensors", "ve.safetensors", "tokenizer.json" })
+        {
+            SpeechInventory? list = await server.Client.GetFromJsonAsync(Endpoint, MediaJsonContext.Default.SpeechInventory);
+            Assert.Contains(file, list!.ReferenceSetup);
+            using HttpResponseMessage missing = await SpeakAsync(server, request);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, missing.StatusCode);
+            Assert.False(File.Exists(Path.Combine(folder, file)));
+            File.WriteAllText(Path.Combine(folder, file), "fixture");
+        }
+        foreach (GenerateSpeech invalid in new[]
+        {
+            request with { Speed = 1 }, request with { BlendVoice = "af_heart" }, request with { Model = "kokoro" },
+            request with { Reference = null }, request with { Reference = excerpt with { Length = 11 } },
+            request with { Reference = excerpt with { Length = 0.5 } }, request with { Reference = excerpt with { Offset = 5 } },
+        })
+        {
+            using HttpResponseMessage refused = await SpeakAsync(server, invalid);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        }
+        using HttpResponseMessage unknown = await SpeakAsync(server, request with { Reference = excerpt with { Media = MediaId.From("missing") } });
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        MediaSummary silence = await UploadAsync(server, TestWav.Build(SampleEncoding.Pcm16, 1, 24000, 24000, (_, _) => 0));
+        SpeechReference silent = new(MediaId.From(silence.Id), 0, 1);
+        using HttpResponseMessage muted = await SpeakAsync(server, request with { Reference = silent });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, muted.StatusCode);
+        Assert.Null(synth.Reference);
+        using HttpResponseMessage result = await SpeakAsync(server, request);
+        Assert.Equal(HttpStatusCode.Created, result.StatusCode);
+        Assert.Null(synth.Received);
+        Assert.Equal(24000, synth.Reference!.Length);
+        Assert.Equal(0.5f, synth.Reference[12000], 3);
+        Assert.All(synth.Reference, sample => Assert.True(sample > 0));
+    }
 
     [Fact]
     public async Task DiscoveryIsReadOnlyAndRequiresAllPronunciationFilesForThePrimaryVoice()

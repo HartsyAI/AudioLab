@@ -1,4 +1,5 @@
 using AudioLab.Core.Model;
+using AudioLab.Server.Configuration;
 using AudioLab.Server.Doors;
 using AudioLab.Server.Media;
 using HartsyInference.Audio.Models.Kokoro;
@@ -7,7 +8,8 @@ namespace AudioLab.Server.Generation;
 
 /// <summary>Generates a local speech clip on CPU and writes it to the current user's media library.</summary>
 internal sealed partial class SpeechGeneration(
-    LocalGeneration jobs, SpeechCatalog catalog, ISpeechSynthesizer synthesizer, ILogger<SpeechGeneration> logger)
+    LocalGeneration jobs, SpeechCatalog catalog, ISpeechSynthesizer synthesizer, IReferenceSpeech referenceSpeech,
+    MediaService media, AudioLabOptions options, ILogger<SpeechGeneration> logger)
 {
     private static readonly int _sampleRate = KokoroConfig.V1.SampleRate;
 
@@ -23,10 +25,34 @@ internal sealed partial class SpeechGeneration(
         jobs.RunAsync(user, _sampleRate, $"Speech {request.Voice}.wav", maxFrames =>
         {
             Validate(request);
+            if (request.Reference is { } reference)
+            {
+                if (request.Model != "chatterbox" || request.Voice != "clip" || request.Speed is not null || request.BlendVoice is not null)
+                {
+                    throw new MediaRejectedException("Use a clip with Chatterbox only, without speed or voice blending.");
+                }
+                ChatterboxFiles installed = catalog.ResolveReference();
+                float[] audio = ReferenceAudio.Read(media, user, reference, options, token);
+                float[] speech = FromClip(installed, request.Text, audio, token);
+                return (speech, speech);
+            }
             KokoroFiles files = catalog.Resolve(request);
             float[] mono = Synthesize(files, request, maxFrames, token);
             return (mono, mono);
         }, token);
+
+    private float[] FromClip(ChatterboxFiles files, string text, float[] audio, CancellationToken token)
+    {
+        try
+        {
+            return referenceSpeech.Synthesize(files, text, audio, token);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException and not MediaRejectedException)
+        {
+            SynthesisFailed(logger, exception.GetType().Name);
+            throw new MediaRejectedException("Chatterbox failed. Check its files or choose another voice reference.");
+        }
+    }
 
     private static void Validate(GenerateSpeech request)
     {

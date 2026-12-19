@@ -22,7 +22,7 @@ public sealed partial class GeneratePanel
 
     private bool Speech => _mode == "speech";
     private bool Music => _mode == "music";
-    private bool Ready => Speech ? _voices.Count > 0 : _maxSeconds > 0 && _setup is null;
+    private bool Ready => Speech ? SpeechReady : _maxSeconds > 0 && _setup is null;
     private bool Pad => !Speech && !Music && _toPad;
 
     private bool Ace => _model == "acestep";
