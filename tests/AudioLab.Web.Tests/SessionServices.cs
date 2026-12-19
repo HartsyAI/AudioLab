@@ -41,6 +41,7 @@ internal static class SessionServices
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.TryAddSingleton(new ToastService(TimeProvider.System));
+        services.TryAddScoped<TranscriptionApi>();
         services.TryAddScoped(provider => new MediaApi(
             provider.GetRequiredService<HttpClient>(),
             new HttpClient { BaseAddress = http.BaseAddress, Timeout = Timeout.InfiniteTimeSpan }));

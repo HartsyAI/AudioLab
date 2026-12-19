@@ -136,6 +136,29 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
             cancellationToken);
     }
 
+    /// <summary>Reuses the source for an untrimmed clip. Check the model before spending quota on a new excerpt.</summary>
+    public async Task<MediaSummary> SpeechSourceAsync(AudioClip clip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        if (clip.Offset == 0 && clip.TrimEnd == 0)
+        {
+            MediaSummary file = await GetAsync(clip.Media.Value, cancellationToken);
+            if (file.Id != clip.Media.Value || file.Duration != clip.Duration)
+            {
+                throw new ApiException(HttpStatusCode.Conflict, "The file no longer matches the clip.");
+            }
+            return file;
+        }
+        SpeechModelStatus choice = await SpeechModelAsync(cancellationToken);
+        if (!choice.Installed.Contains(choice.Model))
+        {
+            throw new ApiException(HttpStatusCode.UnprocessableEntity,
+                "No sample saved. Open Speech model in Media to set up an installed model.");
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return await SaveSampleAsync(clip, cancellationToken);
+    }
+
     /// <summary>Stores the visible portion of a clip as independent, unprocessed media.</summary>
     public Task<MediaSummary> SaveSampleAsync(AudioClip clip, CancellationToken cancellationToken)
     {

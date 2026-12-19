@@ -13,6 +13,8 @@ public sealed partial class MediaTranscription : IDisposable
     private static readonly TimeSpan _poll = TimeSpan.FromSeconds(1);
     private CancellationTokenSource? _request;
     private MediaSummary? _target;
+    private MediaSummary? _sample;
+    private bool _open;
     private TranscriptionStatus? _status;
     private TranscriptDocument? _document;
     private int _first;
@@ -22,6 +24,17 @@ public sealed partial class MediaTranscription : IDisposable
     /// <summary>The selection when the user opens the dialog. Changing it later cannot redirect a running command.</summary>
     [Parameter]
     public MediaSummary? File { get; set; }
+
+    /// <summary>The visible audio. The Lyrics panel keys this component by the clip and its source interval.</summary>
+    [Parameter]
+    public AudioClip? Clip { get; set; }
+
+    [Inject]
+    private MediaApi Media { get; set; } = default!;
+
+    private bool Trimmed => Clip is { Offset: > 0 } or { TrimEnd: > 0 };
+
+    private bool NeedsSample => Trimmed && _target is null;
 
     [Inject]
     private TranscriptionApi Api { get; set; } = default!;
@@ -33,7 +46,12 @@ public sealed partial class MediaTranscription : IDisposable
 
     private string StartLabel => _status is null ? "Transcribe file" : "Transcribe with selected model";
 
-    private string Message => _busy ? "Contacting the server." : _status switch
+    private string Message => _busy ? "Contacting the server." : NeedsSample
+        ? "This saves just the visible audio as a new WAV in Media and transcribes that sample. Open it in Media to return to the job. "
+            + "Your lyrics stay unchanged."
+        : JobMessage;
+
+    private string JobMessage => _status switch
     {
         null => _error is null ? "No transcription yet. Transcribe the entire file with your selected speech model." : string.Empty,
         { CancelRequested: true, State: TranscriptionState.Running } => "Stopping after the current audio window.",
@@ -65,9 +83,12 @@ public sealed partial class MediaTranscription : IDisposable
 
     private Task OpenAsync()
     {
-        _target = File;
+        _open = true;
+        _target = File ?? _sample;
+        _error = null;
         _status = null;
-        return RefreshAsync();
+        _busy = false;
+        return NeedsSample ? Task.CompletedTask : RefreshAsync();
     }
 
     private void SetOpen(bool open)
@@ -80,6 +101,7 @@ public sealed partial class MediaTranscription : IDisposable
 
     private void Close()
     {
+        _open = false;
         _target = null;
         _request?.Cancel();
         _document = null;
@@ -95,7 +117,7 @@ public sealed partial class MediaTranscription : IDisposable
 
     private async Task FollowAsync(Func<string, CancellationToken, Task<TranscriptionStatus>>? command)
     {
-        if (_target is not { } file)
+        if (!_open || _busy && command is not null)
         {
             return;
         }
@@ -109,6 +131,25 @@ public sealed partial class MediaTranscription : IDisposable
         _first = 0;
         try
         {
+            if (_target is null && Clip is { } clip)
+            {
+                MediaSummary source = await Media.SpeechSourceAsync(clip, token);
+                token.ThrowIfCancellationRequested();
+                _target = source;
+                if (Trimmed)
+                {
+                    _sample = source;
+                }
+            }
+            if (_target is not { } file)
+            {
+                return;
+            }
+            if (command is null && file == _sample)
+            {
+                await Media.GetAsync(file.Id, token);
+                token.ThrowIfCancellationRequested();
+            }
             while (true)
             {
                 TranscriptionStatus? status = command is null ? await Api.StatusAsync(file.Id, token) : await command(file.Id, token);
@@ -130,10 +171,14 @@ public sealed partial class MediaTranscription : IDisposable
                 await Task.Delay(_poll, token);
             }
         }
-        catch (Exception exception) when (exception is ApiException or HttpRequestException or OperationCanceledException)
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or OperationCanceledException or TimeoutException)
         {
             if (!token.IsCancellationRequested)
             {
+                if (_sample is not null && exception is ApiException { Status: System.Net.HttpStatusCode.NotFound })
+                {
+                    _sample = null;
+                }
                 _error = exception is ApiException ? exception.Message : "The server did not respond. Refresh to check the job.";
             }
         }

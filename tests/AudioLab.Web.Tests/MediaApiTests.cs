@@ -23,6 +23,52 @@ public sealed class MediaApiTests
         return new MediaApi(new HttpClient(handler, false) { BaseAddress = _site }, new HttpClient(handler, false) { BaseAddress = _site });
     }
 
+    /// <summary>Reading a whole clip needs no copy or installed model, even to view an older transcript.</summary>
+    [Fact]
+    public async Task WholeSpeechSourceReadsExistingMedia()
+    {
+        AudioClip clip = Song.Audio("take", 88, 1.5) with { Media = MediaId.From("m1") };
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, Encoding.UTF8.GetBytes(Summary), "application/json");
+        MediaApi api = Api(handler);
+        Assert.Equal("m1", (await api.SpeechSourceAsync(clip, CancellationToken.None)).Id);
+        Assert.Equal("/audiolab/api/media/m1", Assert.Single(handler.Requests).Path);
+        await Assert.ThrowsAsync<ApiException>(() => api.SpeechSourceAsync(clip with { Duration = 1 }, CancellationToken.None));
+        Assert.All(handler.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
+    }
+
+    /// <summary>A missing saved model never leaves an unwanted WAV in the library.</summary>
+    [Fact]
+    public async Task MissingSpeechModelCostsNoQuota()
+    {
+        AudioClip clip = Song.Audio("take", 88, 12) with { TrimEnd = 1 };
+        byte[] body = Encoding.UTF8.GetBytes("""{"model":"old","installed":["another"]}""");
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        await Assert.ThrowsAsync<ApiException>(() => Api(handler).SpeechSourceAsync(clip, CancellationToken.None));
+        Assert.Equal("/audiolab/api/transcription/speech-model", Assert.Single(handler.Requests).Path);
+    }
+
+    /// <summary>Either trim makes a different job target, even when the source already has a full transcript.</summary>
+    [Theory]
+    [InlineData(0, 1.5)]
+    [InlineData(1.5, 0)]
+    [InlineData(0.5, 1)]
+    public async Task SpeechSourceIsTheVisibleSample(double offset, double trim)
+    {
+        AudioClip clip = Song.Audio("take", 88, 3) with { Offset = offset, TrimEnd = trim, Name = "A" };
+        RecordingHandler handler = new(request => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(request.Method == HttpMethod.Get ? """{"model":"en","installed":["en"]}""" : Summary,
+                Encoding.UTF8, "application/json")
+        });
+        MediaSummary target = await Api(handler).SpeechSourceAsync(clip, CancellationToken.None);
+        Assert.Equal("m1", target.Id);
+        Assert.NotEqual(clip.Media.Value, target.Id);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(HttpMethod.Post, handler.Requests[1].Method);
+        Assert.Equal(FormattableString.Invariant($"/audiolab/api/media/media-take/excerpt?offset={offset}&length=1.5&name=A%20sample.wav"),
+            handler.Requests[1].Path);
+    }
+
     /// <summary>The saved model is not evidence of an installation. Opening settings never writes a choice.</summary>
     [Fact]
     public async Task SpeechModelListsAnUnavailableChoiceUnderTheBasePath()

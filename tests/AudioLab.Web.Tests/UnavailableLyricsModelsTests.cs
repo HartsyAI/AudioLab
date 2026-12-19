@@ -13,7 +13,7 @@ public sealed class UnavailableLyricsModelsTests
     public async Task BothRequestsAreRefusedWithTheReasonTheSeamNames()
     {
         ClipId clip = ClipId.From("a");
-        Assert.Equal("Needs the speech model, which is not built yet.", _models.Unavailable);
+        Assert.Equal("Speech transcripts are available. Lyric alignment and singing recognition are unavailable.", _models.Unavailable);
 
         EditResult align = await _models.AlignAsync(clip, "some words");
         EditResult transcribe = await _models.TranscribeAsync(clip);
