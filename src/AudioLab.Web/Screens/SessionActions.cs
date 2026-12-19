@@ -88,6 +88,15 @@ public sealed class SessionActions
     /// <summary>Sets the pan of a track, from -1 (left) to 1 (right).</summary>
     public Func<TrackId, double, Task<EditResult>> SetPan { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 
+    /// <summary>Copies a clip on its track.</summary>
+    public Func<ClipId, Task<EditResult>> DuplicateClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Splits an audio clip at a time on the timeline.</summary>
+    public Func<ClipId, double, Task<EditResult>> SplitClip { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Deletes a clip.</summary>
+    public Func<ClipId, Task<EditResult>> DeleteClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Moves a clip.</summary>
     public Func<ClipMove, Task> MoveClip { get; init; } = _ => Task.CompletedTask;
 
