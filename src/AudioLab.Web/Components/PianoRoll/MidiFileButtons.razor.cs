@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components.Forms;
 
 namespace AudioLab.Web.Components.PianoRoll;
 
-/// <summary>The Import and Export buttons of the roll, over the seam of <see cref="IMidiTransfer"/>; off, with a reason, until it is built.</summary>
+/// <summary>The piano roll's MIDI file import and export controls.</summary>
 /// <remarks>
 /// Choosing a file is the framework's <c>InputFile</c>, which a button opens; the file's stream goes to the seam through the roll, so no script is
 /// needed. Export is a link to the server's route, which sends the download headers.
@@ -20,9 +20,9 @@ public sealed partial class MidiFileButtons
     [Parameter, EditorRequired]
     public ProjectId Project { get; set; }
 
-    /// <summary>The MIDI clip that Export sends.</summary>
-    [Parameter, EditorRequired]
-    public ClipId Clip { get; set; }
+    /// <summary>The MIDI clip to export, or null when the track has no selection yet.</summary>
+    [Parameter]
+    public ClipId? Clip { get; set; }
 
     /// <summary>Whether the project can be edited, which an import does.</summary>
     [Parameter]

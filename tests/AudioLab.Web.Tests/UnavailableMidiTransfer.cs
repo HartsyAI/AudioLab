@@ -1,12 +1,13 @@
 using AudioLab.Core.Api;
 using AudioLab.Core.Model;
+using AudioLab.Web.Services;
 
-namespace AudioLab.Web.Services;
+namespace AudioLab.Web.Tests;
 
-/// <summary>The transfer the page has until the typed client of the server's MIDI routes is written: it says why, and sends nothing.</summary>
-public sealed class UnavailableMidiTransfer : IMidiTransfer
+/// <summary>A test client that refuses transfers and catches calls made while the controls are disabled.</summary>
+internal sealed class UnavailableMidiTransfer : IMidiTransfer
 {
-    private const string Reason = "Importing and exporting .mid files waits for the page's client of the server's MIDI routes, not written yet.";
+    private const string Reason = "MIDI file transfer is unavailable.";
 
     /// <inheritdoc />
     public string? Unavailable => Reason;

@@ -3,14 +3,13 @@ using AudioLab.Core.Model;
 
 namespace AudioLab.Web.Services;
 
-/// <summary>SEAM: bringing a Standard MIDI File into the project as a clip and sending a clip out as one. Not built, and not faked.</summary>
+/// <summary>Imports a Standard MIDI File as a clip and provides a download link for a clip.</summary>
 /// <remarks>
 /// The server's routes that do the work are in <c>docs/midi.md</c>: a file is the body of
 /// <c>POST /api/projects/{id}/tracks/{track}/midi?start=&amp;name=</c> with the content type <c>audio/midi</c>, and a clip comes out of
 /// <c>GET /api/projects/{id}/clips/{clip}/midi</c> as <c>audio/midi</c>. Choosing the file is the component's work (the framework's
 /// <c>InputFile</c>, as the media library does, D56): it hands the seam a stream, so no script is needed and a service never calls a component.
-/// Saving a clip is a link to the GET route, which sends the download headers. Until the typed client of the two routes is written the page
-/// registers <see cref="UnavailableMidiTransfer"/>, which says why.
+/// Saving a clip is a link to the GET route, which sends the download headers.
 /// </remarks>
 public interface IMidiTransfer
 {

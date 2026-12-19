@@ -21,6 +21,24 @@ public sealed class SessionEditorTests
 
     private string[] Applied() => [.. _hub.Sent.Select(sent => sent.Command)];
 
+    /// <summary>Bus creation uses the existing track command without an implicit send.</summary>
+    [Fact]
+    public async Task AddBusSendsOneTrackCommandWithTheBusKind()
+    {
+        (LiveProject live, SessionEditor editor) = await OpenAsync();
+        await using (live)
+        {
+            _hub.Reply = new CommandReply(true, true, 1, [], ["trk_bus"]);
+            EditResult result = await editor.AddTrackAsync(TrackKind.Bus);
+            (string command, string json, string? gesture) = Assert.Single(_hub.Sent);
+            Assert.Equal("track_add", command);
+            Assert.Null(gesture);
+            AddTrack sent = Assert.IsType<AddTrack>(CoreCommands.CreateRegistry().Parse(command, json).Command);
+            Assert.Equal(TrackKind.Bus, sent.Kind);
+            Assert.Equal(["trk_bus"], result.Created);
+        }
+    }
+
     /// <summary>Each edit is one command under its wire name.</summary>
     [Fact]
     public async Task EachEditIsOneCommandUnderItsWireName()

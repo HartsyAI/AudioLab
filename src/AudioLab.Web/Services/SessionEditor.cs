@@ -1,6 +1,7 @@
 using AudioLab.Core.Commands;
 using AudioLab.Core.Model;
 using AudioLab.Core.Realtime;
+using AudioLab.Core.Rules;
 using AudioLab.Web.Media;
 
 namespace AudioLab.Web.Services;
@@ -12,6 +13,24 @@ public sealed class SessionEditor(LiveProject live)
     public Task<EditResult> AddTrackAsync(TrackKind kind = TrackKind.Audio)
     {
         return RunAsync(project => live.SendAsync(new AddTrack { Project = project, Kind = kind }));
+    }
+
+    /// <summary>Duplicates the track and returns its id followed by the copied clip and effect ids.</summary>
+    public Task<EditResult> DuplicateTrackAsync(TrackId track)
+    {
+        return RunAsync(project => live.SendAsync(new DuplicateTrack { Project = project, Track = track }));
+    }
+
+    /// <summary>Moves one track by one step, respecting group boundaries.</summary>
+    public Task<EditResult> MoveTrackAsync(TrackId track, MoveDirection direction)
+    {
+        return RunAsync(project => live.SendAsync(new MoveTrack { Project = project, Track = track, Direction = direction }));
+    }
+
+    /// <summary>Removes the named track and lets the server clean up its references.</summary>
+    public Task<EditResult> RemoveTrackAsync(TrackId track)
+    {
+        return RunAsync(project => live.SendAsync(new RemoveTrack { Project = project, Track = track }));
     }
 
     /// <summary>Renames a track.</summary>
@@ -53,6 +72,18 @@ public sealed class SessionEditor(LiveProject live)
     {
         return RunAsync(project => live.SendAsync(new SetMetronome { Project = project, Enabled = on }));
     }
+
+    /// <summary>Copies an audio or MIDI clip with the placement chosen by Core.</summary>
+    public Task<EditResult> DuplicateClipAsync(ClipId clip) => EditRunner.RunInGestureAsync(
+        live, (project, gesture) => live.SendAsync(new DuplicateClip { Project = project, Clip = clip }, gesture));
+
+    /// <summary>Splits an audio clip at the playhead in seconds.</summary>
+    public Task<EditResult> SplitClipAsync(ClipId clip, double at) => EditRunner.RunInGestureAsync(
+        live, (project, gesture) => live.SendAsync(new SplitClip { Project = project, Clip = clip, At = at }, gesture));
+
+    /// <summary>Deletes a clip using the project's edit mode.</summary>
+    public Task<EditResult> DeleteClipAsync(ClipId clip) => EditRunner.RunInGestureAsync(
+        live, (project, gesture) => live.SendAsync(new DeleteClip { Project = project, Clip = clip }, gesture));
 
     /// <summary>Moves a clip to an absolute start, and to another track when one is given: one gesture, one command, one undo step.</summary>
     public Task<EditResult> MoveClipAsync(ClipId clip, double start, TrackId? track)

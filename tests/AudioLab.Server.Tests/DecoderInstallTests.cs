@@ -49,6 +49,13 @@ public sealed class DecoderInstallTests
         Assert.Contains("archive does not match", status.GetProperty("reason").GetString());
         Assert.False(File.Exists(DecoderTestSupport.BinaryPath(server, build)));
         Assert.Empty(DecoderTestSupport.TempFiles(server));
+
+        downloader.Payload = archive;
+        using HttpResponseMessage retry = await DecoderTestSupport.PostInstallAsync(server, build.Package.Version, build.Package.Sha256);
+        Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
+        JsonElement retried = await DecoderTestSupport.WaitForPhaseAsync(server, DecoderPhases.Installed, DecoderPhases.Failed);
+        Assert.Equal(DecoderPhases.Installed, retried.GetProperty("phase").GetString());
+        Assert.Empty(DecoderTestSupport.TempFiles(server));
     }
 
     [Fact]

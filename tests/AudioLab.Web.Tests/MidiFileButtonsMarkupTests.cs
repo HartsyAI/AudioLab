@@ -1,4 +1,3 @@
-using AudioLab.Core.Api;
 using AudioLab.Core.Model;
 using AudioLab.Web.Components.PianoRoll;
 using AudioLab.Web.Interop;
@@ -40,29 +39,12 @@ public sealed class MidiFileButtonsMarkupTests
     [Fact]
     public async Task WithAnImplementationExportIsADownloadLinkToTheClip()
     {
-        RenderedMarkup export = await RenderAsync<MidiExportButton>(new Available());
+        using HttpClient client = new();
+        RenderedMarkup export = await RenderAsync<MidiExportButton>(new MidiTransfer(client));
 
-        Assert.Equal(["/api/projects/song/clips/clp_1/midi"], export.Values("href"));
+        Assert.Equal(["api/projects/song/clips/clp_1/midi"], export.Values("href"));
         Assert.Contains("download", export.Attributes.Select(attribute => attribute.Name));
         Assert.DoesNotContain("true", export.Values("aria-disabled"));
-    }
-
-    private sealed class Available : IMidiTransfer
-    {
-        public string? Unavailable => null;
-
-        public Task<MidiImportResult> ImportAsync(
-            ProjectId project,
-            TrackId track,
-            string name,
-            double start,
-            Stream file,
-            CancellationToken cancellationToken = default)
-        {
-            throw new InvalidOperationException("Not used by this test.");
-        }
-
-        public Uri? ExportAddress(ProjectId project, ClipId clip) => new($"/api/projects/{project.Value}/clips/{clip.Value}/midi", UriKind.Relative);
     }
 
     private sealed class NoClick : IElementClick

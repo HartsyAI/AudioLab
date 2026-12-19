@@ -1,7 +1,8 @@
 .timeline {
     position: relative;
     flex: 1;
-    min-height: 0;
+    /* Leave the ruler and a lane reachable when the piano roll fills a short window. */
+    min-height: 8rem;
     overflow: auto;
     background: var(--surface-lane);
     scrollbar-color: var(--control-fill) var(--surface-lane);
