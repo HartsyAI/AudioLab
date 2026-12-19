@@ -4,12 +4,14 @@ namespace AudioLab.Server.Tests;
 public sealed class ManualTimeProvider : TimeProvider
 {
     private readonly List<ManualTimer> _timers = [];
-    private readonly object _sync = new();
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
+
+    /// <summary>Protects clock changes, timer deadlines and callback ownership as a single operation.</summary>
+    internal object Sync { get; } = new();
 
     public override DateTimeOffset GetUtcNow()
     {
-        lock (_sync)
+        lock (Sync)
         {
             return _now;
         }
@@ -18,9 +20,9 @@ public sealed class ManualTimeProvider : TimeProvider
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         ManualTimer timer = new(this, callback, state);
-        timer.Change(dueTime, period);
-        lock (_sync)
+        lock (Sync)
         {
+            timer.Change(dueTime, period);
             _timers.Add(timer);
         }
         return timer;
@@ -32,7 +34,7 @@ public sealed class ManualTimeProvider : TimeProvider
         while (true)
         {
             ManualTimer? next;
-            lock (_sync)
+            lock (Sync)
             {
                 next = _timers.Where(timer => timer.Due is { } due && due <= target).OrderBy(timer => timer.Due).FirstOrDefault();
                 if (next is null)
@@ -41,7 +43,7 @@ public sealed class ManualTimeProvider : TimeProvider
                     return;
                 }
                 _now = next.Due!.Value;
-                next.Due = null;
+                next.Claim();
             }
             next.Fire();
         }
@@ -52,7 +54,7 @@ public sealed class ManualTimeProvider : TimeProvider
     {
         get
         {
-            lock (_sync)
+            lock (Sync)
             {
                 DateTimeOffset[] due = [.. _timers.Where(timer => timer.Due is not null).Select(timer => timer.Due!.Value)];
                 return due.Length == 0 ? null : due.Min() - _now;
@@ -65,12 +67,13 @@ public sealed class ManualTimeProvider : TimeProvider
     {
         get
         {
-            lock (_sync)
+            lock (Sync)
             {
                 return _timers.Count(timer => timer.Due is not null);
             }
         }
     }
 
-    internal DateTimeOffset Now => GetUtcNow();
+    /// <summary>Removes a disposed timer while holding the clock lock.</summary>
+    internal void Remove(ManualTimer timer) => _timers.Remove(timer);
 }

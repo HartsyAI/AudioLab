@@ -8,6 +8,62 @@ public sealed class TrackCommandTests
 {
     private readonly CommandRig _rig = new();
 
+    [Fact]
+    public void DuplicateKeepsTheGroupAndMediaButAllocatesNewTrackClipAndInsertIdsInOneStep()
+    {
+        TrackId source = Add(name: "Lead");
+        TrackId next = Add();
+        _rig.Ok(new CreateGroup { Project = _rig.Id, Tracks = [source, next], Name = "Band" });
+        _rig.Ok(new AddClip { Project = _rig.Id, Track = source, Media = MediaId.From("med_1"), Duration = 5, Start = 3 });
+        _rig.Ok(new AddEffect { Project = _rig.Id, Track = source, Kind = EffectKind.Eq });
+        _rig.Ok(new SetTrackSoloed { Project = _rig.Id, Track = source, Soloed = true });
+        ProjectDocument before = _rig.Project;
+        IReadOnlyList<string> created = _rig.Created(new DuplicateTrack { Project = _rig.Id, Track = source });
+        ProjectDocument after = _rig.Project;
+        Track original = after.Tracks[0];
+        Track copy = after.Tracks[1];
+        Assert.Equal(next, after.Tracks[2].Id);
+        Assert.Equal(source, original.Id);
+        Assert.NotEqual(source, copy.Id);
+        Assert.Equal([copy.Id.Value, copy.Clips[0].Id.Value, copy.Effects[0].Id.Value], created);
+        Assert.Equal("Lead (copy)", copy.Name);
+        Assert.False(copy.Soloed);
+        Assert.Equal(original.Group, copy.Group);
+        Assert.NotNull(copy.Group);
+        Assert.NotEqual(original.Clips[0].Id, copy.Clips[0].Id);
+        Assert.Equal(original.Clips[0] with { Id = copy.Clips[0].Id }, copy.Clips[0]);
+        Assert.NotEqual(original.Effects[0].Id, copy.Effects[0].Id);
+        Assert.Equal(original.Effects[0] with { Id = copy.Effects[0].Id }, copy.Effects[0]);
+        _rig.History.Undo();
+        Assert.Equal(before, _rig.Project);
+        _rig.History.Redo();
+        Assert.Equal(after, _rig.Project);
+    }
+
+    [Fact]
+    public void DuplicatePreservesMidiClipMuteColorAndInstrument()
+    {
+        TrackId source = Add(TrackKind.Instrument, "Keys (copy 999999999999999999)", "Bell");
+        ClipId clip = ClipId.From(_rig.Created(new AddMidiClip { Project = _rig.Id, Track = source, Start = 4, Length = 1 })[0]);
+        _rig.Ok(new SetClipMuted { Project = _rig.Id, Clip = clip, Muted = true });
+        _rig.Ok(new SetClipColor { Project = _rig.Id, Clip = clip, Color = "#abc" });
+        IReadOnlyList<string> created = _rig.Created(new DuplicateTrack { Project = _rig.Id, Track = source });
+        ProjectDocument result = _rig.Project;
+        Assert.Equal(result.Tracks[0].Instrument, result.Tracks[1].Instrument);
+        MidiClip copy = Assert.Single(result.Tracks[1].MidiClips);
+        Assert.Equal([result.Tracks[1].Id.Value, copy.Id.Value], created);
+        Assert.True(copy.Muted);
+        Assert.Equal("#abc", copy.Color);
+        Assert.Equal(4, copy.Start);
+        Assert.NotEqual(clip, copy.Id);
+    }
+
+    [Fact]
+    public void DuplicatingAMissingTrackLeavesHistoryUntouched()
+    {
+        _rig.RefusedWith(new DuplicateTrack { Project = _rig.Id, Track = TrackId.From("missing") }, CommandErrorCode.NotFound);
+    }
+
     private TrackId Add(TrackKind? kind = null, string? name = null, string? preset = null)
     {
         return TrackId.From(_rig.Created(new AddTrack { Project = _rig.Id, Kind = kind, Name = name, Preset = preset })[0]);

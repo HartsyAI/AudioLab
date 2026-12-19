@@ -64,11 +64,17 @@ public sealed class SessionActions
     /// <summary>Asks for the new name of a track.</summary>
     public Func<TrackId, Task> RenameTrack { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>Edits one visual property of a track at a time.</summary>
+    public AppearanceActions Appearance { get; init; } = new();
+
     /// <summary>Moves a track one step within the list or its group.</summary>
     public Func<TrackId, MoveDirection, Task<EditResult>> MoveTrack { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 
     /// <summary>Removes a track after confirmation.</summary>
     public Func<TrackId, Task<EditResult>> RemoveTrack { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Copies a track beside the original in the same group.</summary>
+    public Func<TrackId, Task<EditResult>> DuplicateTrack { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
     /// <summary>Toggles the mute of a track.</summary>
     public Func<TrackId, Task> ToggleMute { get; init; } = _ => Task.CompletedTask;

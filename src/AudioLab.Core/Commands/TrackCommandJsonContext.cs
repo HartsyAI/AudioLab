@@ -24,6 +24,7 @@ namespace AudioLab.Core.Commands;
 [JsonSerializable(typeof(SetGroupVolume))]
 [JsonSerializable(typeof(MoveGroup))]
 [JsonSerializable(typeof(AddTrack))]
+[JsonSerializable(typeof(DuplicateTrack))]
 [JsonSerializable(typeof(RemoveTrack))]
 [JsonSerializable(typeof(RenameTrack))]
 [JsonSerializable(typeof(SetTrackColor))]

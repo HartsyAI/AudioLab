@@ -418,14 +418,17 @@ public static class Shortcuts
     /// <summary>Move the selected track down a step.</summary>
     public static readonly Shortcut TrackDown = new("track.down", "Move track down", "ArrowDown", Session, Shift: true, Alt: true);
 
+    /// <summary>Duplicate the selected track.</summary>
+    public static readonly Shortcut TrackDuplicate = new("track.duplicate", "Duplicate track", "d", Session, Shift: true);
+
     /// <summary>Ask to remove the selected track.</summary>
     public static readonly Shortcut TrackRemove = new("track.remove", "Remove track", "Delete", Session, Alt: true);
 
     /// <summary>The keys of the section and group menu, in the order they are listed.</summary>
     public static readonly IReadOnlyList<Shortcut> Arrangement =
     [
-        TrackUp, TrackDown, TrackRemove, SectionAdd, SectionRename, SectionDelete, GroupCreate, GroupRename, GroupLeave, GroupUngroup, ArrangementMenu,
-        GroupUp, GroupDown,
+        TrackUp, TrackDown, TrackDuplicate, TrackRemove, SectionAdd, SectionRename, SectionDelete,
+        GroupCreate, GroupRename, GroupUp, GroupDown, GroupLeave, GroupUngroup, ArrangementMenu,
     ];
 
     /// <summary>Every shortcut of the effects panel, in the order they are listed.</summary>
