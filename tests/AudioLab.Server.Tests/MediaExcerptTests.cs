@@ -72,6 +72,36 @@ public sealed class MediaExcerptTests
         Assert.Equal(HttpStatusCode.NotFound, absent.StatusCode);
     }
 
+    [Fact]
+    public async Task ConformCannotReadSomebodyElsesAudio()
+    {
+        await using RunningServer server = await RunningServer.StartAsync(ExportTestSupport.Swarm());
+        byte[] wav = TestWav.Build(SampleEncoding.Pcm16, 1, 48000, 48000);
+        MediaSummary source = await ExportTestSupport.UploadAsync(server, wav, "alice");
+        string path = $"/api/media/{source.Id}/conform?offset=0&length=1&name=test.wav&rate=2";
+        using HttpRequestMessage request = ExportTestSupport.Request(HttpMethod.Post, path, "bob");
+        using HttpResponseMessage response = await server.Client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ConformSavesOnlyTheRequestedIntervalAndLeavesTheOriginalAlone()
+    {
+        await using RunningServer server = await RunningServer.StartAsync();
+        byte[] wav = TestWav.Build(SampleEncoding.Pcm16, 1, 48000, 48000);
+        MediaSummary source = await UploadAsync(server, wav);
+        string path = $"/api/media/{source.Id}/conform?offset=0.25&length=0.5&name=Faster.wav&rate=";
+        using HttpResponseMessage refused = await server.Client.PostAsync(path + "5", null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        using HttpResponseMessage response = await server.Client.PostAsync(path + "2", null);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        MediaSummary result = (await response.Content.ReadFromJsonAsync(MediaJsonContext.Default.MediaSummary))!;
+        Assert.Equal(0.25, result.Duration);
+        Assert.NotEqual(source.Id, result.Id);
+        Assert.Equal("Faster.wav", result.Name);
+        Assert.Equal(wav, await server.Client.GetByteArrayAsync($"/api/media/{source.Id}/content"));
+    }
+
     private static async Task<MediaSummary> UploadAsync(RunningServer server, byte[] bytes)
     {
         using ByteArrayContent content = new(bytes);

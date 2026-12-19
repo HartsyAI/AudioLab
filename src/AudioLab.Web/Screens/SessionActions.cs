@@ -111,6 +111,9 @@ public sealed class SessionActions
     /// <summary>Reads the estimated tempo of the visible source interval.</summary>
     public Func<AudioClip, CancellationToken, Task<TempoEstimate>>? EstimateTempo { get; init; }
 
+    /// <summary>Conforms the selected audio from its measured or entered tempo to the tempo at the clip start.</summary>
+    public Func<AudioClip, double, double, CancellationToken, Task<EditResult>>? Conform { get; init; }
+
     /// <summary>Save the visible source interval in Media without editing the arrangement.</summary>
     public Func<AudioClip, Task<EditResult>>? SaveSample { get; init; }
 

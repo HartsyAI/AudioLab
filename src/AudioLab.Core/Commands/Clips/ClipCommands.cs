@@ -18,6 +18,7 @@ internal static class ClipCommands
             .Add("clip_use_take", "Places the selected part of an audio take on top of its track.", json.UseTake, Take)
             .Add("clip_duplicate", "Copies an audio or MIDI clip onto its track and allocates the copy's id.", json.DuplicateClip, Duplicate)
             .Add("clip_replace_media", "Makes an audio clip play another media file in the same place.", json.ReplaceClipMedia, ReplaceMedia)
+            .Add("clip_conform", "Plays a tempo-conformed file in place of its source selection.", json.ConformClip, Conform)
             .Add("clip_delete", "Removes an audio or MIDI clip; shuffle edit mode closes the gap.", json.DeleteClip, Delete)
             .Add("clip_set_gain", "Sets the gain of an audio clip.", json.SetClipGain, SetGain)
             .Add("clip_set_fades", "Sets the fades of an audio clip.", json.SetClipFades, SetFades)
@@ -332,6 +333,25 @@ internal static class ClipCommands
         return CommandResult.Ok(ClipEdits.WithTrack(document, at.Track, current => current with { MidiClips = [.. current.MidiClips, midiCopy] }), id.Value);
     }
 
+    private static CommandResult Conform(ProjectDocument document, ConformClip command, IIdService ids)
+    {
+        if (MetaEdits.Audio(document, command.Clip, out AudioClip clip) is { } missing)
+        {
+            return missing;
+        }
+        if (clip.Media != command.Original || clip.Offset != command.Offset || ClipRules.VisibleLength(clip) != command.Length
+            || TempoMap.From(document).BpmAt(clip.Start) != command.TargetBpm)
+        {
+            return CommandChecks.Rejected("The source selection or target tempo changed. The rendered file is still in Media.");
+        }
+        if (!double.IsFinite(command.Duration) || command.Duration is < ProjectLimits.Tolerance or > ProjectLimits.MaxSeconds)
+        {
+            return CommandChecks.OutOfRange("The rendered file has an invalid duration.");
+        }
+        AudioClip replaced = ClipRules.FitFades(clip with { Media = command.Media, Offset = 0, TrimEnd = 0, Duration = command.Duration });
+        return ReplaceAudio(document, clip, replaced);
+    }
+
     private static CommandResult ReplaceMedia(ProjectDocument document, ReplaceClipMedia command, IIdService ids)
     {
         if (MetaEdits.Audio(document, command.Clip, out AudioClip clip) is { } missing)
@@ -351,9 +371,14 @@ internal static class ClipCommands
         {
             return CommandResult.Ok(document);
         }
+        return ReplaceAudio(document, clip, replaced);
+    }
+
+    private static CommandResult ReplaceAudio(ProjectDocument document, AudioClip clip, AudioClip replaced)
+    {
         // The lyrics were timed on the old file, so they go with those of the vocal stems that follow them (D26); stem cuts past the new end are clamped to it.
         ProjectDocument edited = clip.Meta?.Lyrics is null ? MetaEdits.Replace(document, replaced) : MetaEdits.SetLyrics(document, replaced, null);
-        return CommandResult.Ok(MetaEdits.ClampStemCuts(edited, clip.Id, command.Duration));
+        return CommandResult.Ok(MetaEdits.ClampStemCuts(edited, clip.Id, replaced.Duration));
     }
 
     private static CommandResult Delete(ProjectDocument document, DeleteClip command, IIdService ids)

@@ -1,6 +1,14 @@
 <Button Name="Detect tempo" OnClick="DetectAsync" Disabled="_busy" DisabledReason="@(_busy ? "Listening for a pulse." : null)">
     @(_busy ? "Analyzing…" : "Detect tempo")
 </Button>
+@if (Conform is not null)
+{
+    <Button OnClick="Open" Disabled="_busy" DisabledReason="@(_busy ? "Processing the selection." : null)">Conform tempo</Button>
+    <Dialog Title="Conform tempo" Description="@Description" Open="_open" OpenChanged="SetOpen" ConfirmText="Conform clip"
+            ConfirmDisabled="@(Reason is not null)" ConfirmDisabledReason="@Reason" OnConfirm="ConformAsync" Error="@_error">
+        <Field Label="Source BPM" Value="@_source" ValueChanged="Enter" MaxLength="12" Placeholder="20 to 400" readonly="@_busy" />
+    </Dialog>
+}
 @if (_message is not null)
 {
     <span role="status">@_message</span>

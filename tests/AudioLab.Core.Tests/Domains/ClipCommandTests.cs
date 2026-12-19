@@ -29,6 +29,40 @@ public sealed class ClipCommandTests
     }
 
     [Fact]
+    public void ConformingUsesTheWholeRenderAndRefusesStaleSelectionsWithoutAnUndoStep()
+    {
+        ClipId id = AddAudio(_a, 10, 2);
+        _rig.Ok(new TrimClip { Project = _rig.Id, Clip = id, Edge = ClipEdge.Start, Time = 3 });
+        _rig.Ok(new TrimClip { Project = _rig.Id, Clip = id, Edge = ClipEdge.End, Time = 9 });
+        _rig.Ok(new SetClipGain { Project = _rig.Id, Clip = id, Gain = 0.5 });
+        ProjectDocument original = _rig.Project;
+        int before = _rig.History.UndoCount;
+        ConformClip change = new()
+        {
+            Project = _rig.Id,
+            Clip = id,
+            Original = Audio(id).Media,
+            Offset = 1,
+            Length = 6,
+            TargetBpm = TempoMap.From(original).BpmAt(3),
+            Media = MediaId.From("conformed"),
+            Duration = 12,
+        };
+        _rig.RefusedWith(change with { Offset = 0 }, CommandErrorCode.Rejected);
+        _rig.RefusedWith(change with { Length = 5 }, CommandErrorCode.Rejected);
+        _rig.RefusedWith(change with { TargetBpm = change.TargetBpm + 1 }, CommandErrorCode.Rejected);
+        _rig.RefusedWith(change with { Original = change.Media }, CommandErrorCode.Rejected);
+        Assert.Equal(before, _rig.History.UndoCount);
+        _rig.Ok(change);
+        AudioClip result = Audio(id);
+        Assert.Equal((change.Media, 3.0, 12.0, 0.0, 0.0, 0.5),
+            (result.Media, result.Start, result.Duration, result.Offset, result.TrimEnd, result.Gain));
+        Assert.Equal(before + 1, _rig.History.UndoCount);
+        _rig.History.Undo();
+        Assert.Equal(original, _rig.Project);
+    }
+
+    [Fact]
     public void PlacingRenderedAudioIsOneUndoAndARejectedClipCannotLeaveATrack()
     {
         ProjectDocument before = _rig.Project;

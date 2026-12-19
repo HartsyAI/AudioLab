@@ -20,6 +20,10 @@ public sealed partial class ClipInspector
     [Parameter]
     public AudioClip? Audio { get; set; }
 
+    /// <summary>The tempo at the start of the selected audio.</summary>
+    [Parameter]
+    public double TargetBpm { get; set; }
+
     /// <summary>The selected MIDI clip, absent for audio.</summary>
     [Parameter]
     public MidiClip? Midi { get; set; }

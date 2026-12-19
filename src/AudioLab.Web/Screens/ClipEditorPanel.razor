@@ -1,6 +1,7 @@
 @if (Selection.Clip is { } id && LyricsTiming.Find(Document, id) is { } audio)
 {
-    <ClipInspector @key="(Document.Id, id)" Audio="audio.Clip" Track="audio.Track" Actions="Actions" />
+    <ClipInspector @key="(Document.Id, id)" Audio="audio.Clip" Track="audio.Track" Actions="Actions"
+                   TargetBpm="@AudioLab.Core.Rules.TempoMap.From(Document).BpmAt(audio.Clip.Start)" />
 }
 else if (Selection.Clip is { } midiId && MidiClipPlan.Find(Document, midiId) is { } midi)
 {
