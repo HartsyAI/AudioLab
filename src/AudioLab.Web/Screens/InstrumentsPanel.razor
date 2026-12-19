@@ -9,9 +9,12 @@
 else
 {
     Instrument defaults = Defaults(sound);
+    string? block = BounceReason(track);
     <section class="instruments" aria-label="Instrument settings" @key="track.Id">
         <header class="sound-bar">
             <strong>@track.Name</strong>
+            <Button Name="Bounce to an audio track" Disabled="@(!Actions.CanEdit || block is not null)" DisabledReason="@block"
+                    OnClick="() => BounceAsync(track)">@(_bouncing ? "Bouncing…" : "Bounce to audio")</Button>
             @if (Actions.CanEdit)
             {
                 <Menu Id="instrument-presets" Label="Presets" Items="_presets" OnSelect="item => PresetAsync(track.Id, item)" />

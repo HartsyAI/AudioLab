@@ -12,6 +12,8 @@ public sealed partial class InstrumentsPanel
     private static readonly IReadOnlyList<MenuItem> _waves =
         [.. Enum.GetNames<OscillatorWave>().Select(name => new MenuItem(name, name, string.Empty))];
 
+    private bool _bouncing;
+
     /// <summary>The current project.</summary>
     [Parameter, EditorRequired]
     public ProjectDocument Document { get; set; } = null!;
@@ -41,6 +43,26 @@ public sealed partial class InstrumentsPanel
     internal static int Root(double position) => (int)Math.Round((Math.Clamp(position, -1, 1) + 1) * InstrumentRules.HighestNote / 2);
 
     private static string RootName(double position) => NoteRules.Name(Root(position));
+
+    private string? BounceReason(Track track) => !Actions.CanEdit ? Actions.Reason
+        : _bouncing ? "Rendering the instrument." : InstrumentRules.BounceBlock(track, Document.Groups);
+
+    private async Task BounceAsync(Track track)
+    {
+        if (!Actions.CanEdit || BounceReason(track) is not null)
+        {
+            return;
+        }
+        _bouncing = true;
+        try
+        {
+            await Actions.Bounce(track.Id);
+        }
+        finally
+        {
+            _bouncing = false;
+        }
+    }
 
     private Task PresetAsync(TrackId track, MenuItem item) => Actions.Instruments.Preset(track, item.Id);
 

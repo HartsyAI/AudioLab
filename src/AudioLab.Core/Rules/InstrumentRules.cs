@@ -5,6 +5,25 @@ namespace AudioLab.Core.Rules;
 /// <summary>The instrument rules: each kind's numeric settings with their ranges, and the notes a sampler may be rooted at.</summary>
 public static class InstrumentRules
 {
+    /// <summary>Why this instrument cannot be bounced, or null when it can be prepared as a stem. Solo does not apply.</summary>
+    public static string? BounceBlock(Track track, IReadOnlyList<TrackGroup> groups)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        if (track.Kind != TrackKind.Instrument || track.Instrument is null)
+        {
+            return "Choose an instrument track.";
+        }
+        if (MixRules.IsMuted(track, groups))
+        {
+            return "Unmute the instrument and its group first.";
+        }
+        if (track.Instrument is SamplerInstrument { Sample: null })
+        {
+            return "Choose a sample in Media first.";
+        }
+        return track.MidiClips.Any(clip => !clip.Muted && clip.Notes.Count > 0) ? null : "Add notes to an unmuted MIDI clip first.";
+    }
+
     /// <summary>The lowest MIDI note a sampler may be rooted at, and the lowest pitch there is.</summary>
     public const int LowestNote = 0;
 
