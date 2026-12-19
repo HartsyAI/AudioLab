@@ -16,6 +16,14 @@
             <LoopRange Part="LoopRangePart.Ruler" Geometry="Geometry" />
             <Playhead Part="PlayheadPart.Cap" Geometry="Geometry" />
             break;
+        case RulerRowKind.Tempo:
+            @foreach (TempoChange change in Document.TempoMap)
+            {
+                <button @key="change.Id" type="button" class="marker tempo" style="left: @Css.Px(Left(change.Time))"
+                        aria-label="@($"{TempoText.Bpm(change.Bpm)} BPM at {TimeText.Counter(change.Time)}")"
+                        title="Edit tempo change" @onclick="() => OnTempo.InvokeAsync(change)">@TempoText.Bpm(change.Bpm) BPM</button>
+            }
+            break;
         case RulerRowKind.Time:
             @foreach (double time in Times)
             {

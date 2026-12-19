@@ -6,6 +6,9 @@ public enum RulerRowKind
     /// <summary>The named blocks of the arrangement.</summary>
     Sections,
 
+    /// <summary>The tempo changes after the start.</summary>
+    Tempo,
+
     /// <summary>Bar numbers and their ticks.</summary>
     Bars,
 

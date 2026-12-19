@@ -9,3 +9,24 @@
         OnConfirm="RenameAsync" ConfirmDisabled="RenameBlock is not null" ConfirmDisabledReason="@RenameBlock" Error="@_renameError">
     <Field Label="Name" Value="@_nameDraft" ValueChanged="NameChanged" MaxLength="ProjectLimits.MaxName" />
 </Dialog>
+<Dialog Title="@SectionTitle" Description="@SectionDescription" ConfirmText="@SectionConfirm"
+        ConfirmVariant="@(_sectionTool == EditSection ? ButtonVariant.Primary : ButtonVariant.Danger)"
+        Open="@(_sectionTool is not null)" OpenChanged="SectionOpenChanged" OnClosed="RestoreFocus" OnConfirm="ApplySectionAsync"
+        ConfirmDisabled="@(SectionBlock is not null)" ConfirmDisabledReason="@SectionBlock" Error="@_sectionError">
+    @if (_sectionTool == EditSection)
+    {
+        <Segmented Label="Section property" Words="true" Items="_sectionProperties" Value="@_property" ValueChanged="SectionPropertyChanged" />
+        @if (_property == "colour")
+        {
+            <ColorPalette Label="Section colour" Value="_sectionColor" ValueChanged="choice => _sectionColor = choice" />
+        }
+        else
+        {
+            <Field Label="@(_property == "end" ? "End (seconds)" : "Start (seconds)")" @bind-Value="_seconds" inputmode="decimal" />
+            @if (Preview is { } span)
+            {
+                <output>@TimeText.Counter(span.Start) – @TimeText.Counter(span.End)</output>
+            }
+        }
+    }
+</Dialog>

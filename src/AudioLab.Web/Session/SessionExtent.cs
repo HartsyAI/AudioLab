@@ -32,11 +32,15 @@ public static class SessionExtent
         {
             end = Math.Max(end, marker.Time);
         }
+        foreach (TempoChange change in document.TempoMap)
+        {
+            end = Math.Max(end, change.Time);
+        }
         TempoMap tempo = TempoMap.From(document);
         double beatsPerBar = MeterRules.BeatsPerBar(document.TimeSignature);
         double bars = Math.Ceiling(tempo.BeatsAt(end) / beatsPerBar) + TrailingBars;
         double minimum = tempo.TimeAtBeat(BarGrid.MinimumBars * beatsPerBar);
-        double span = tempo.TimeAtBeat(Math.Min(bars, BarGrid.MaximumBars) * beatsPerBar);
+        double span = tempo.TimeAtBeat(bars * beatsPerBar);
         return Math.Max(end, Math.Max(minimum, span));
     }
 }

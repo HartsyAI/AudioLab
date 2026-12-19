@@ -52,6 +52,10 @@ public sealed partial class ArrangementMenu : IDisposable
     [Parameter, EditorRequired]
     public SessionActions Actions { get; set; } = null!;
 
+    /// <summary>Opens the tempo change dialog at the playhead.</summary>
+    [Parameter]
+    public EventCallback<double> OnAddTempo { get; set; }
+
     [Inject]
     private SessionSelection Selection { get; set; } = default!;
 
@@ -102,8 +106,12 @@ public sealed partial class ArrangementMenu : IDisposable
                 Item(Shortcuts.TrackUp, Shortcuts.TrackUp.Name, !CanMove(track, MoveDirection.Up)),
                 Item(Shortcuts.TrackDown, Shortcuts.TrackDown.Name, !CanMove(track, MoveDirection.Down)),
                 Item(Shortcuts.TrackDuplicate, Shortcuts.TrackDuplicate.Name, off || _busy || track is null),
+                new("tempo.add", "Add tempo change…", string.Empty, Disabled: off || _busy || !OnAddTempo.HasDelegate),
                 Item(Shortcuts.SectionAdd, Shortcuts.SectionAdd.Name, off || _busy || section is not null),
                 Item(Shortcuts.SectionRename, section is null ? "Rename section" : $"Rename section {section.Name}", off || section is null),
+                new(EditSection, "Section timing and colour…", string.Empty, Disabled: off || _busy || section is null),
+                new(BuildSections, "Sections from markers…", string.Empty, Disabled: off || _busy || Document.Markers.Count == 0),
+                new(NameClips, "Name clips after sections…", string.Empty, Disabled: off || _busy || Document.Sections.Count == 0),
                 Item(Shortcuts.GroupCreate, track is null ? "New group from track" : $"New group from {track.Name}", off || _busy || track is null),
                 Item(Shortcuts.GroupRename, group is null ? "Rename group" : $"Rename group {group.Name}", off || group is null),
                 Item(Shortcuts.GroupUp, Shortcuts.GroupUp.Name, !CanMoveGroup(group, MoveDirection.Up)),
@@ -202,9 +210,19 @@ public sealed partial class ArrangementMenu : IDisposable
         {
             return;
         }
+        if (id is EditSection or BuildSections or NameClips)
+        {
+            BeginSectionTool(id);
+            return;
+        }
         if (id == Shortcuts.ClipSplit.Id || id == Shortcuts.ClipDuplicate.Id || id == Shortcuts.ClipDelete.Id)
         {
             await EditClipAsync(id);
+            return;
+        }
+        if (id == "tempo.add")
+        {
+            await OnAddTempo.InvokeAsync(Playback.Position);
             return;
         }
         if (id == Shortcuts.TrackDuplicate.Id && SelectedTrack is { } original)
