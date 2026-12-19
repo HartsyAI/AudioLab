@@ -53,6 +53,11 @@
                              OnAutomationKey="AutomationKeyAsync" />
                 <LoopRange Part="LoopRangePart.Lanes" Geometry="Geometry" />
                 <Playhead Part="PlayheadPart.Line" Geometry="Geometry" />
+                @if (RangeTool)
+                {
+                    <RangeSurface @key="Document.Id" Document="Document" Layout="Layout" Geometry="Geometry" Interval="Interval"
+                                  IntervalChanged="IntervalChanged" />
+                }
             }
         </div>
     </div>

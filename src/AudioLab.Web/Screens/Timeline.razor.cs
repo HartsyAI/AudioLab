@@ -13,6 +13,18 @@ public sealed partial class Timeline : IDisposable
 {
     private const string ElementId = "timeline";
 
+    /// <summary>Whether a pointer drag selects a range instead of moving a clip.</summary>
+    [Parameter]
+    public bool RangeTool { get; set; }
+
+    /// <summary>The selection to draw over the lanes.</summary>
+    [Parameter]
+    public ArrangementRange? Interval { get; set; }
+
+    /// <summary>Raised when a drag finishes.</summary>
+    [Parameter]
+    public EventCallback<ArrangementRange?> IntervalChanged { get; set; }
+
     private const string LaneSurfaceId = "lane-surface";
 
     private const string RulerId = "timeline-ruler";

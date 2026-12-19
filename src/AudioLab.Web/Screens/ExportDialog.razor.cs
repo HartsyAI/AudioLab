@@ -39,6 +39,10 @@ public sealed partial class ExportDialog : IDisposable
     [Parameter]
     public (double Start, double End)? Loop { get; set; }
 
+    /// <summary>The arrangement's time selection. Export always uses the full mix or all stems.</summary>
+    [Parameter]
+    public (double Start, double End)? Selection { get; set; }
+
     /// <summary>Removes the dialog after the native overlay closes.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
@@ -59,11 +63,13 @@ public sealed partial class ExportDialog : IDisposable
         Choice("song", "Whole song"),
         new("loop", "Loop", Label: "Loop", Reason: Loop is null ? "Enable looping on the transport first." : null),
         Choice("custom", "Time range"),
+        .. Selection is null ? Array.Empty<SegmentItem>() : [Choice("selection", "Selection")],
     ];
 
     private (double Start, double? End) Bounds => _range switch
     {
         "loop" when Loop is { } loop => (loop.Start, loop.End),
+        "selection" when Selection is { } span => (span.Start, span.End),
         "custom" when Seconds(_start, out double start) && Seconds(_end, out double end) && end > start => (start, end),
         "song" => (0, null),
         _ => (-1, null),
