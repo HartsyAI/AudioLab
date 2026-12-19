@@ -326,6 +326,7 @@ public sealed partial class SessionPage
                 CanEdit = true,
                 AddTrack = () => AddTrackAsync(TrackKind.Audio),
                 AddInstrumentTrack = () => AddTrackAsync(TrackKind.Instrument),
+                AddBus = () => AddTrackAsync(TrackKind.Bus),
                 Midi = MidiActions.For(_midi!, ShowAsync),
                 Effects = EffectActions.For(_effects!, ShowAsync),
                 Sends = SendActions.For(_sends!, ShowAsync),
@@ -360,7 +361,8 @@ public sealed partial class SessionPage
         try
         {
             EditResult result = await ShowAsync(_editor!.AddTrackAsync(kind));
-            if (result.Succeeded && result.Created.Count > 0)
+            // Keep the source selected so Add send is immediately available in the mixer.
+            if (kind != TrackKind.Bus && result.Succeeded && result.Created.Count > 0)
             {
                 Selection.SelectTrack(TrackId.From(result.Created[0]));
             }

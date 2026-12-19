@@ -29,6 +29,9 @@ public sealed class SessionActions
     /// <summary>Adds an instrument track, which holds MIDI clips.</summary>
     public Func<Task> AddInstrumentTrack { get; init; } = () => Task.CompletedTask;
 
+    /// <summary>Adds a bus without moving the selection away from the track that will send to it.</summary>
+    public Func<Task> AddBus { get; init; } = () => Task.CompletedTask;
+
     /// <summary>What can be done to MIDI clips.</summary>
     public MidiActions Midi { get; init; } = new();
 
