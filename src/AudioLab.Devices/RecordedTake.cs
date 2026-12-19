@@ -20,7 +20,9 @@ public sealed record RecordedTake(AudioFormat Format, float[] Samples, long? Sta
     /// <summary>The take as the engine plays it: one array per channel, so a media source can serve it to a clip.</summary>
     /// <remarks>A truncated take is not a complete recording and may not be placed as a clip (D119), so this refuses it.</remarks>
     /// <exception cref="InvalidOperationException">The take is truncated.</exception>
-    public PcmAudio ToPcm()
+    public PcmAudio ToPcm() => new(Format.SampleRate, Split(0, Frames));
+
+    internal float[][] Split(int firstFrame, int frames)
     {
         if (Truncated)
         {
@@ -28,19 +30,18 @@ public sealed record RecordedTake(AudioFormat Format, float[] Samples, long? Sta
         }
 
         int channels = Format.Channels;
-        int frames = Frames;
         float[][] perChannel = new float[channels][];
         for (int channel = 0; channel < channels; channel++)
         {
             float[] samples = new float[frames];
             for (int frame = 0; frame < frames; frame++)
             {
-                samples[frame] = Samples[(frame * channels) + channel];
+                samples[frame] = Samples[((firstFrame + frame) * channels) + channel];
             }
 
             perChannel[channel] = samples;
         }
 
-        return new PcmAudio(Format.SampleRate, perChannel);
+        return perChannel;
     }
 }
