@@ -7,5 +7,5 @@ internal interface IMidiPorts : IAsyncDisposable
     public IReadOnlyList<string> Names { get; }
 
     /// <summary>Open a single input and forward short messages until focus loss, device removal or disposal.</summary>
-    public Task ListenAsync(int index, Action<int, int, int> receive, Action disconnect);
+    public Task ListenAsync(int index, Action<int, int, int, double> receive, Action disconnect);
 }

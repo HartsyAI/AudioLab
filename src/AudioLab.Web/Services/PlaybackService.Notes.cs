@@ -1,4 +1,5 @@
 using AudioLab.Core.Model;
+using AudioLab.Core.Playback;
 using AudioLab.Web.Interop;
 
 namespace AudioLab.Web.Services;
@@ -15,6 +16,17 @@ public sealed partial class PlaybackService : IAuditionSink
 
     // Start from the user's input selection. An arriving MIDI message is not a browser activation gesture.
     internal Task<bool> PrepareMidiAsync() => _host.Running ? Task.FromResult(true) : StartAsync();
+
+    /// <summary>Project time heard when the input arrived, before browser dispatch and after the audio thread's output latency.</summary>
+    public double MidiTime(double messageAge = 0)
+    {
+        if (!_host.Running || Transport != TransportState.Playing || !Primed)
+        {
+            return Position;
+        }
+        double elapsed = Math.Clamp(_time.GetElapsedTime(_reportedAt).TotalSeconds, 0, 0.08);
+        return Math.Max(0, Position + elapsed - _host.LatencySeconds - messageAge);
+    }
 
     /// <inheritdoc />
     public async Task NoteOnAsync(TrackId track, int pitch, int velocity)

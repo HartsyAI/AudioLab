@@ -198,12 +198,18 @@ internal sealed class RenderedMarkup : Renderer
     {
         ArrayRange<RenderTreeFrame> frames = GetCurrentRenderTreeFrames(componentId);
         string? element = null;
+        string? label = null;
         for (int i = 0; i < frames.Count; i++)
         {
             RenderTreeFrame frame = frames.Array[i];
             if (frame.FrameType == RenderTreeFrameType.Element)
             {
                 element = null;
+                label = null;
+            }
+            else if (frame.FrameType == RenderTreeFrameType.Attribute && frame.AttributeName == "aria-label")
+            {
+                label = frame.AttributeValue?.ToString();
             }
             else if (frame.FrameType == RenderTreeFrameType.Attribute && frame.AttributeName == "id")
             {
@@ -212,6 +218,10 @@ internal sealed class RenderedMarkup : Renderer
             else if (frame.FrameType == RenderTreeFrameType.Attribute && frame.AttributeEventHandlerId != 0)
             {
                 _handlersOfElement[(element, frame.AttributeName)] = frame.AttributeEventHandlerId;
+                if (label is not null)
+                {
+                    _handlersOfElement[(label, frame.AttributeName)] = frame.AttributeEventHandlerId;
+                }
             }
             else if (frame.FrameType == RenderTreeFrameType.Component)
             {

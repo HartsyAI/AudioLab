@@ -2,13 +2,23 @@
 
 @if (_connected is { } name)
 {
+    @if (_performance is not null)
+    {
+        <Button Variant="ButtonVariant.Danger" Name="Stop MIDI recording and save take" OnClick="StopRecordingAsync">Stop and save</Button>
+    }
+    else
+    {
+        <Button Name="Record MIDI" Disabled="@(RecordReason is not null)" DisabledReason="@RecordReason" OnClick="StartRecordingAsync">
+            @(_saving ? "Saving…" : "Record MIDI")
+        </Button>
+    }
     <Button Name="@($"Disconnect MIDI input {name}")" OnClick="CloseAsync">Disconnect MIDI</Button>
 }
 else
 {
     <Button Name="MIDI input" Disabled="@(Reason is not null)" DisabledReason="@Reason" OnClick="Show">MIDI input</Button>
 }
-<Dialog Title="MIDI input" Description="Play the selected track one note at a time. Changing clips or leaving the window disconnects the input."
+<Dialog Title="MIDI input" Description="Monitor one note at a time. Record chords and sustain into a new clip. Leaving the roll ends the take."
         Open="_open" OpenChanged="ChangedAsync" ShowCancel="false" ConfirmText="Close" OnConfirm="CloseAsync" Error="@_error">
     @if (_busy)
     {
@@ -19,11 +29,11 @@ else
         @for (int i = 0; i < ports.Names.Count; i++)
         {
             int index = i;
-            <Button OnClick="() => ListenAsync(ports, index)">Listen to @ports.Names[index]</Button>
+            <Button Name="@($"Listen to {ports.Names[index]}")" OnClick="() => ListenAsync(ports, index)">Listen to @ports.Names[index]</Button>
         }
     }
     else
     {
-        <Button OnClick="ListAsync">List MIDI inputs</Button>
+        <Button Name="List MIDI inputs" OnClick="ListAsync">List MIDI inputs</Button>
     }
 </Dialog>

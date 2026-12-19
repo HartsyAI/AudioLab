@@ -29,7 +29,7 @@
                     DisabledReason="@Actions.Reason"
                     OnClick="() => StepLength(1)">Longer</Button>
         </span>
-        <MidiKeyboard @key="(Track.Id, Clip.Id)" Track="Track.Id" />
+        <MidiKeyboard @key="(Document.Id, Track.Id, Clip.Id)" Track="Track.Id" Document="Document" Actions="Actions" />
         <MidiFileButtons Project="Document.Id" Clip="Clip.Id" CanEdit="Actions.CanEdit" Reason="@Actions.Reason" OnChosen="OnImport" />
     </div>
     <div class="scroll" id="roll-scroll">

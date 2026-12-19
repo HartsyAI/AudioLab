@@ -98,6 +98,25 @@ public sealed class MidiImportTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => transfer.ImportAsync(ProjectId.From("song"), _track, "x", 0, file));
     }
 
+    /// <summary>A recorded take uses HTTP and waits for the server's revision before returning the new clip.</summary>
+    [Fact]
+    public async Task RecordedClipIsSelectableAfterTheAnnouncement()
+    {
+        await using LiveProject live = await OpenAsync();
+        ProjectDocument withClip = Song.Empty().With(Song.WithMidi("keys", Song.Midi("made", 4, 2)));
+        FakeTransfer transfer = new()
+        {
+            AfterAnswer = () => _hub.Push(new ProjectChange("song", 7, ProjectJson.Write(withClip), "midi_clip_import")),
+        };
+        MidiTake take = new(4, 2, [new(60, 0, 1, 80)], []);
+        MidiImportOutcome outcome = await new MidiEditor(live).SaveAsync(transfer, withClip.Id, _track, take);
+        Assert.True(outcome.Edit.Succeeded);
+        Assert.Equal(["made"], outcome.Edit.Created);
+        Assert.Same(take, transfer.Take);
+        Assert.Equal(7, live.Revision);
+        Assert.Empty(_hub.Sent);
+    }
+
     private sealed class FakeTransfer : IMidiTransfer
     {
         public MidiImportResult? Answer { get; set; }
@@ -113,6 +132,15 @@ public sealed class MidiImportTests
         public long Length { get; private set; }
 
         public string? Unavailable => null;
+
+        public MidiTake? Take { get; private set; }
+
+        public Task<MidiTakeResult> SaveAsync(ProjectId project, TrackId track, MidiTake take, CancellationToken cancellationToken = default)
+        {
+            Take = take;
+            AfterAnswer?.Invoke();
+            return Task.FromResult(new MidiTakeResult("made", 7));
+        }
 
         public Task<MidiImportResult> ImportAsync(
             ProjectId project,

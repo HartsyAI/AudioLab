@@ -29,6 +29,9 @@ public interface IAudioHost : IDisposable
     /// <summary>The output buffering the worklet's ring and the context's latency at the start add up to, in milliseconds, once started.</summary>
     public double BufferMilliseconds { get; }
 
+    /// <summary>Seconds from the audio thread to the output device, excluding the render queue.</summary>
+    public double LatencySeconds { get; }
+
     /// <summary>Creates the audio context, loads the worklet, boots the worker and connects the two; must be called from a user gesture.</summary>
     /// <remarks>A failed start leaves nothing behind, and a stopped engine can be started again.</remarks>
     /// <param name="baseAddress">The page's address with its path base, which the worker fetches clips from.</param>

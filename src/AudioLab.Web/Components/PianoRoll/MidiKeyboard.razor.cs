@@ -29,7 +29,10 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
     [Inject]
     private ToastService Toasts { get; set; } = default!;
 
-    private string? Reason => !OperatingSystem.IsBrowser() || !BrowserMidi.Supported ? "Web MIDI is unavailable in this browser." : Sound.Unavailable;
+    [Inject]
+    private MidiAccess Access { get; set; } = default!;
+
+    private string? Reason => Access.Request is null ? "Web MIDI is unavailable in this browser." : Sound.Unavailable;
 
     private void Show()
     {
@@ -41,7 +44,7 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
 
     private async Task ListAsync()
     {
-        if (!OperatingSystem.IsBrowser() || !_open || _busy || _ports is not null)
+        if (Access.Request is not { } request || !_open || _busy || _ports is not null)
         {
             return;
         }
@@ -50,7 +53,7 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
         _error = null;
         try
         {
-            IMidiPorts ports = await BrowserMidi.RequestAsync();
+            IMidiPorts ports = await request();
             if (turn != _turn || ports.Names.Count == 0)
             {
                 if (turn == _turn)
@@ -95,7 +98,7 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
             {
                 return;
             }
-            await ports.ListenAsync(index, (status, key, value) => _ = ReceiveAsync(ports, status, key, value),
+            await ports.ListenAsync(index, (status, key, value, age) => _ = ReceiveAsync(ports, status, key, value, age),
                 () => _ = DisconnectAsync(ports, "MIDI input disconnected."));
             if (ReferenceEquals(_ports, ports))
             {
@@ -110,12 +113,13 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
         }
     }
 
-    private async Task ReceiveAsync(IMidiPorts ports, int status, int key, int value)
+    private async Task ReceiveAsync(IMidiPorts ports, int status, int key, int value, double age)
     {
         if (ReferenceEquals(ports, _ports))
         {
             try
             {
+                _performance?.Receive(Playback.MidiTime(age), status, key, value);
                 await Sound.MidiAsync(ports, Track, status, key, value);
             }
             catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException or IOException)
@@ -145,6 +149,7 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
         if (_ports is { } ports)
         {
             _ports = null;
+            Task saving = StopRecordingAsync();
             try
             {
                 await Sound.ReleaseMidiAsync(ports);
@@ -153,9 +158,14 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
             {
                 await ports.DisposeAsync();
             }
+            await saving;
         }
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => new(CloseAsync());
+    public ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        return new(CloseAsync());
+    }
 }

@@ -22,6 +22,8 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     private readonly IAudioHost _host;
     private readonly HttpClient _http;
     private readonly PlaybackHealthMonitor _health;
+    private readonly TimeProvider _time;
+    private long _reportedAt;
     private LiveProject? _project;
     private LiveProject? _sent;
     private long _sentRevision = -1;
@@ -45,6 +47,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
         _host = host;
         _http = http;
         _health = new PlaybackHealthMonitor(time);
+        _time = time;
         host.StatusReceived += OnStatus;
         host.WorkletReported += OnWorklet;
         host.Failed += OnFailed;
@@ -53,6 +56,9 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
 
     /// <summary>Raised when the transport, the playhead, the health or a problem changed; about every 40 ms while the engine runs.</summary>
     public event Action? Changed;
+
+    /// <summary>Raised before stopping, changing position or switching to loop playback ends a linear recording.</summary>
+    public event Action? EndingPass;
 
     /// <summary>Whether the engine runs.</summary>
     public PlaybackPhase Phase { get; private set; }
@@ -181,6 +187,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>Pauses; the playhead stays.</summary>
     public void Pause()
     {
+        EndingPass?.Invoke();
         _commandedPlaying = false;
         _host.Pause();
     }
@@ -188,6 +195,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>Stops and returns the playhead to where playing began.</summary>
     public void Stop()
     {
+        EndingPass?.Invoke();
         StopBeat();
         StopNote();
         _commandedPlaying = false;
@@ -197,6 +205,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>Moves the playhead to a time in seconds.</summary>
     public void Seek(double seconds)
     {
+        EndingPass?.Invoke();
         _requested = Math.Max(0, seconds);
         _host.Seek(_requested);
         Changed?.Invoke();
@@ -216,6 +225,10 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     /// <summary>Turns the loop over the whole of the project on or off.</summary>
     public void SetLoop(bool on)
     {
+        if (on)
+        {
+            EndingPass?.Invoke();
+        }
         _loopOn = on;
         SyncLoop();
         Changed?.Invoke();
@@ -400,6 +413,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
 
     private void OnWorklet(WorkletStats stats)
     {
+        _reportedAt = _time.GetTimestamp();
         _worklet = stats;
         _health.Observe(stats);
     }
@@ -422,6 +436,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
 
     private void ReleaseEngine()
     {
+        EndingPass?.Invoke();
         PreviewProblem = null;
         ForgetPreview();
         _noteStartup = null;

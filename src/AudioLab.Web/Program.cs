@@ -81,6 +81,7 @@ builder.Services.AddScoped<PianoRollKeys>();
 builder.Services.AddScoped<DrumKeys>();
 builder.Services.AddScoped<ArrangementKeys>();
 builder.Services.AddSingleton<IMidiTransfer, MidiTransfer>();
+builder.Services.AddSingleton(MidiAccess.Current);
 builder.Services.AddScoped(provider => new NoteAudition(provider.GetRequiredService<PlaybackService>(), provider.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<LiveProjectFactory>();
 builder.Services.AddScoped<PeakStore>();

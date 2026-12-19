@@ -57,7 +57,8 @@ public sealed partial class AudioHost : IAudioHost
     /// <inheritdoc />
     public double BufferMilliseconds { get; private set; }
 
-    private double LatencySeconds
+    /// <inheritdoc />
+    public double LatencySeconds
     {
         get
         {
