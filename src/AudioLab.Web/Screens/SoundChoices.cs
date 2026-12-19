@@ -31,7 +31,8 @@ internal sealed class SoundChoices
     }
 
     internal IReadOnlyList<SegmentItem> Items(bool music, string? reason) =>
-        [.. Available(music).Select(item => new SegmentItem(item.Model, item.Name, Label: item.Name.Split(' ')[0], Reason: reason))];
+        [.. Available(music).Select(item => new SegmentItem(item.Model, item.Name,
+            Label: item.Model == "stableaudio" ? "Stable Audio" : item.Name.Split(' ')[0], Reason: reason))];
 
     private IEnumerable<SoundInventory> Available(bool music) =>
         Models.Where(item => item.Model == "stableaudio" || item.Model == (music ? "musicgen" : "audiogen"));

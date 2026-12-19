@@ -37,7 +37,7 @@
             string? missing = Missing(sound);
             <div class="palette-item" role="listitem" @key="sound.File.Id">
                 <strong title="@sound.Request.Prompt">@sound.Request.Prompt</strong>
-                <span>@($"{sound.File.Duration:0.###} s · Seed {sound.Request.Seed}")</span>
+                <span>@($"{sound.File.Duration:0.###} s · {sound.Request.Model} · Seed {sound.Request.Seed}")</span>
                 <div class="palette-row">
                     <Button OnClick="() => PreviewAsync(sound)" Disabled="@((missing ?? PreviewBlock) is not null)"
                             DisabledReason="@(missing ?? PreviewBlock)">Preview</Button>

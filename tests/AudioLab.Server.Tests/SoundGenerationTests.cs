@@ -74,7 +74,11 @@ public sealed class SoundGenerationTests
         await using RunningServer server = await StartAsync(root, generator);
         GenerateSound request = new(id, "Night train", 1.251, Seed: 0);
         string[] files = id == "musicgen" ? ["facebook--musicgen-small/model.safetensors"]
-            : ["facebook--audiogen-medium/state_dict.bin", "facebook--audiogen-medium/compression_state_dict.bin", "google-t5--t5-large/pytorch_model.bin"];
+            : [
+                "facebook--audiogen-medium/state_dict.bin",
+                "facebook--audiogen-medium/compression_state_dict.bin",
+                "google-t5--t5-large/pytorch_model.bin",
+            ];
         foreach (string file in files)
         {
             using HttpResponseMessage missing = await RunAsync(server, request);
