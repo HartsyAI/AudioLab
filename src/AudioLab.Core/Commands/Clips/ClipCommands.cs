@@ -11,6 +11,7 @@ internal static class ClipCommands
         builder
             .Add("clip_add", "Adds an audio clip that plays a media file and allocates the clip id.", json.AddClip, AddAudio)
             .Add("audio_track_add", "Adds a track with one audio clip. Allocates the track id, then the clip id.", json.AddAudioTrack, AddWithTrack)
+            .Add("stems_add", "Adds stem tracks and mutes the source clip. Returns track and clip ids in output order.", json.AddStemTracks, Stems)
             .Add("midi_clip_add", "Adds an empty MIDI clip to an instrument track and allocates the clip id.", json.AddMidiClip, AddMidi)
             .Add("clip_move", "Moves an audio or MIDI clip in time, and to another track of its kind.", json.MoveClip, Move)
             .Add("clip_trim", "Moves one edge of an audio clip without changing the audio.", json.TrimClip, Trim)
@@ -27,6 +28,76 @@ internal static class ClipCommands
             .Add("clip_rename", "Renames an audio or MIDI clip.", json.RenameClip, Rename)
             .Add("clip_set_color", "Sets a clip's colour, or lets it follow its track.", json.SetClipColor, SetColor)
             .Add("clip_reorder", "Puts a clip over or under the other clips of its track.", json.ReorderClip, Reorder);
+    }
+
+    private static CommandResult Stems(ProjectDocument document, AddStemTracks command, IIdService ids)
+    {
+        if (MetaEdits.Audio(document, command.Clip, out AudioClip source) is { } missing)
+        {
+            return missing;
+        }
+        if (source.Media != command.Original || source.Offset != command.Offset || ClipRules.VisibleLength(source) != command.Length)
+        {
+            return CommandChecks.Rejected("The source selection changed. The separated files are still in Media.");
+        }
+        if (command.Outputs is not { Count: >= 1 and <= 6 })
+        {
+            return CommandChecks.OutOfRange("Choose one to six stems.");
+        }
+        HashSet<string> names = new(StringComparer.Ordinal);
+        HashSet<MediaId> files = [source.Media];
+        foreach (StemOutput output in command.Outputs)
+        {
+            if (output.Stem is not ("vocals" or "drums" or "bass" or "other" or "guitar" or "piano" or "instrumental")
+                || !names.Add(output.Stem) || !files.Add(output.Media))
+            {
+                return CommandChecks.Rejected("Each stem needs a distinct supported name and a separate media file.");
+            }
+        }
+        if (names.Contains("instrumental") && names.Any(name => name is not ("instrumental" or "vocals")))
+        {
+            return CommandChecks.Rejected("The instrumental already includes every part except vocals.");
+        }
+        List<string> created = [];
+        foreach (StemOutput output in command.Outputs)
+        {
+            string title = $"{char.ToUpperInvariant(output.Stem[0])}{output.Stem[1..]}: {source.Name}";
+            if (title.Length > ProjectLimits.MaxName)
+            {
+                int end = char.IsHighSurrogate(title[ProjectLimits.MaxName - 1]) ? ProjectLimits.MaxName - 1 : ProjectLimits.MaxName;
+                title = title[..end].TrimEnd();
+            }
+            AddAudioTrack add = new()
+            {
+                Project = command.Project,
+                Media = output.Media,
+                Duration = command.Length,
+                Start = source.Start,
+                Name = title,
+            };
+            CommandResult placed = AddWithTrack(document, add, ids);
+            if (placed.Document is not { } updated)
+            {
+                return placed;
+            }
+            SetClipStem link = new()
+            {
+                Project = command.Project,
+                Clip = updated.Tracks[^1].Clips[0].Id,
+                Source = source.Id,
+                Stem = output.Stem,
+                SourceOffset = source.Offset,
+            };
+            CommandResult linked = ClipMetaCommands.SetStem(updated, link, ids);
+            if (linked.Document is not { } result)
+            {
+                return linked;
+            }
+            created.AddRange(placed.Created);
+            document = result;
+        }
+        AudioClip muted = source with { Muted = true };
+        return CommandResult.Ok(MetaEdits.Replace(document, muted), [.. created]);
     }
 
     private static CommandResult AddWithTrack(ProjectDocument document, AddAudioTrack command, IIdService ids)
