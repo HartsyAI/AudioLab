@@ -152,7 +152,7 @@ public sealed class LiveHost
     public void NoteOff() => _notes.Stop();
 
     /// <summary>Starts playing from the playhead.</summary>
-    public void Play() => _engine.Play();
+    public void Play(int countInBars = 0) => _engine.Play(countInBars);
 
     /// <summary>Stops playing and leaves the playhead where it is.</summary>
     public void Pause() => _engine.Pause();
@@ -175,7 +175,7 @@ public sealed class LiveHost
             _longestGapMs = Math.Max(_longestGapMs, (now - _lastRender) * 1000.0 / Stopwatch.Frequency);
         }
         _lastRender = now;
-        BinaryPrimitives.WriteDoubleLittleEndian(_chunk, _engine.Position);
+        BinaryPrimitives.WriteDoubleLittleEndian(_chunk, _engine.OutputPosition);
         Span<float> samples = MemoryMarshal.Cast<byte, float>(_chunk.AsSpan(HeaderBytes));
         _engine.Render(samples[.._chunkFrames], samples[_chunkFrames..]);
         bool preview = _beats.Mix(samples[.._chunkFrames], samples[_chunkFrames..]);

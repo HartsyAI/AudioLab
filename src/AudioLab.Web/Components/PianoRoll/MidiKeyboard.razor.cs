@@ -119,7 +119,10 @@ public sealed partial class MidiKeyboard : IAsyncDisposable
         {
             try
             {
-                _performance?.Receive(Playback.MidiTime(age), status, key, value);
+                if (_performance is { } pass && Playback.RecordingTime(age) is { } position)
+                {
+                    pass.Receive(position, status, key, value);
+                }
                 await Sound.MidiAsync(ports, Track, status, key, value);
             }
             catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException or IOException)

@@ -124,10 +124,10 @@ public sealed partial class AudioHost : IAudioHost
     public void NoteOff() => Send("NoteOff");
 
     /// <inheritdoc />
-    public void Play()
+    public void Play(int countInBars = 0)
     {
         PostTransport(true);
-        Send("Play");
+        Send("Play", countInBars);
     }
 
     /// <inheritdoc />

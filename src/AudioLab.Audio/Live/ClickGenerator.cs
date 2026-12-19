@@ -52,6 +52,31 @@ public sealed class ClickGenerator
         }
     }
 
+    /// <summary>Frame spacing and total frames of a count-in at the cue tempo, independent of earlier tempo changes.</summary>
+    internal (double Spacing, long Frames) CountIn(long cue, int bars)
+    {
+        double spacing = _rate * 60.0 * _unit / _tempo.BpmAt(cue / (double)_rate);
+        return (spacing, (long)Math.Round(bars * _clicksPerBar * spacing, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>Mixes the part of a count-in starting at a frame relative to its first click.</summary>
+    internal void MixCountIn(long start, double spacing, Span<float> left, Span<float> right)
+    {
+        long first = Math.Max(0, (long)Math.Floor((start - _burstFrames) / spacing));
+        for (long click = first; ; click++)
+        {
+            long at = (long)Math.Round(click * spacing, MidpointRounding.AwayFromZero);
+            if (at >= start + left.Length)
+            {
+                return;
+            }
+            if (at + _burstFrames > start)
+            {
+                AddBurst(click, at, start, left, right);
+            }
+        }
+    }
+
     private long FrameOf(long click) => (long)Math.Round(_tempo.TimeAtBeat(click * _unit) * _rate, MidpointRounding.AwayFromZero);
 
     private void AddBurst(long click, long at, long start, Span<float> left, Span<float> right)

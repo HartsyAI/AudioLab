@@ -13,6 +13,7 @@ namespace AudioLab.Web.Components.PianoRoll;
 public sealed partial class MidiKeyboard
 {
     private MidiPerformance? _performance;
+    private string _bars = "0";
     private bool _startedPlayback;
     private bool _saving;
     private bool _disposed;
@@ -33,8 +34,19 @@ public sealed partial class MidiKeyboard
 
     private string? RecordReason => _saving ? "Saving the previous take."
         : !Actions.CanEdit ? Actions.Reason ?? "Editing is unavailable."
+        : !Playback.EngineRunning ? "Reconnect the MIDI input to start the audio engine."
         : Playback.Looping ? "Turn off looping to record a MIDI take."
+        : _bars != "0" && Playback.Transport == TransportState.Playing ? "Stop playback or turn off count-in."
         : Transfer.Unavailable;
+
+    private static IReadOnlyList<SegmentItem> Counts { get; } =
+    [
+        new("0", "Count-in off", Label: "Off"),
+        new("1", "Count in one bar", Label: "1 bar"),
+        new("2", "Count in two bars", Label: "2 bars"),
+    ];
+
+    private void SetBars(string bars) => _bars = bars;
 
     private async Task StartRecordingAsync()
     {
@@ -45,7 +57,11 @@ public sealed partial class MidiKeyboard
         _startedPlayback = Playback.Transport != TransportState.Playing;
         _performance = new MidiPerformance(Playback.MidiTime());
         Playback.EndingPass += EndPass;
-        if (_startedPlayback)
+        if (_bars != "0")
+        {
+            Playback.CountIn(_bars == "1" ? 1 : 2);
+        }
+        else if (_startedPlayback)
         {
             await Playback.PlayAsync();
             if (!Playback.EngineRunning)

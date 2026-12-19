@@ -95,7 +95,7 @@ internal sealed class FakeAudioHost : IAudioHost, IAudioOutputs
 
     public void NoteOff() => Record("off");
 
-    public void Play() => Record("play");
+    public void Play(int countInBars = 0) => Record(countInBars == 0 ? "play" : $"count {countInBars}");
 
     public void Pause() => Record("pause");
 

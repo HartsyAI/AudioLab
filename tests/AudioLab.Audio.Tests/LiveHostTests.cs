@@ -67,6 +67,26 @@ public sealed class LiveHostTests
     private static ProjectDocument Keys(Instrument instrument) => SynthProject.Project(SynthProject.InstrumentTrack("keys", instrument));
 
     [Fact]
+    public async Task CountInAdvancesTheOutputClockButKeepsTheProjectAtTheCue()
+    {
+        LiveHost host = HostOf(Clips());
+        ProjectDocument song = Keys(InstrumentPresets.CreateSynth("Soft Keys")) with { Bpm = 120, TimeSignature = new TimeSignature(7, 8) };
+        await Send(host, song, 1);
+        host.Seek(0.25);
+        host.Play(1);
+        byte[] first = host.RenderChunk();
+        Assert.Equal(-12000, BinaryPrimitives.ReadDoubleLittleEndian(first));
+        Assert.Equal(LiveHost.Audible, BinaryPrimitives.ReadDoubleLittleEndian(first.AsSpan(8)));
+        Assert.NotEqual(0, Left(first, 1));
+        Assert.Equal(2000, Status(host).Position);
+        for (int index = 1; index <= 110; index++)
+        {
+            Assert.Equal((index * Chunk) - 12000, BinaryPrimitives.ReadDoubleLittleEndian(host.RenderChunk()));
+        }
+        Assert.Equal((111 * Chunk) - 12000, Status(host).Position);
+    }
+
+    [Fact]
     public async Task TheSynthSoundsEvenWithoutClipsAndLeavesTheSongStopped()
     {
         LiveHost host = HostOf(Clips());
