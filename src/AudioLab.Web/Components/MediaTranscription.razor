@@ -1,14 +1,19 @@
 @using AudioLab.Core.Transcription
 @implements IDisposable
 
-<Button Disabled="@(File is null)" DisabledReason="@(File is null ? SelectFile : null)" OnClick="OpenAsync">Transcript</Button>
-<Dialog Title="Speech transcript" Description="@_target?.Name" Open="@(_target is not null)" OpenChanged="SetOpen"
+<Button Disabled="@(File is null && Clip is null)" DisabledReason="@(File is null && Clip is null ? SelectFile : null)"
+        OnClick="OpenAsync">@(Clip is null ? "Transcript" : "Clip transcript")</Button>
+<Dialog Title="Speech transcript" Description="@(_target?.Name ?? Clip?.Name)" Open="@_open" OpenChanged="SetOpen"
         ShowCancel="false" ConfirmText="Close" OnConfirm="Close" Error="@_error">
     <div class="transcription" role="status">@Message</div>
     @if (!_busy)
     {
         <div class="job-actions">
-            @if (_error is not null)
+            @if (NeedsSample)
+            {
+                <Button OnClick="StartAsync">Save sample and transcribe</Button>
+            }
+            else if (_error is not null)
             {
                 <Button OnClick="RefreshAsync">Refresh status</Button>
             }
@@ -25,7 +30,7 @@
                 {
                     <Button OnClick="ResumeAsync">Resume transcription</Button>
                 }
-                @if (CanStart)
+                @if (!NeedsSample && CanStart)
                 {
                     <Button OnClick="StartAsync">@StartLabel</Button>
                 }
