@@ -1,6 +1,16 @@
 <div id="timeline" class="timeline" role="region" aria-label="Arrangement">
     <div class="grid" style="grid-template-columns: var(--header-column) @Css.Px(LaneWidth); --rows: @Kinds.Count">
         <div class="corner" id="timeline-corner">
+            @if (Document.Markers.Count > 0)
+            {
+                <div class="marker-nav">
+                    <span class="caption">MARKERS</span>
+                    <span class="corner-actions">
+                        <Button Name="Previous marker" OnClick="() => StepMarker(false)">Previous</Button>
+                        <Button Name="Next marker" OnClick="() => StepMarker(true)">Next</Button>
+                    </span>
+                </div>
+            }
             <span class="caption">TRACKS</span>
             <span class="corner-actions">
                 <Button Name="Add audio track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddTrack">
@@ -16,7 +26,7 @@
             @foreach (RulerRowKind kind in Kinds)
             {
                 <RulerRow @key="kind" Kind="kind" Document="Document" Geometry="Geometry" Bars="Bars" Length="Length" Colors="Colors"
-                          OnSeek="RulerSeek" OnContext="RulerContextAsync" OnMarkerKey="MarkerKeyAsync" />
+                          OnSeek="RulerSeek" OnContext="RulerContextAsync" OnMarkerKey="MarkerKeyAsync" OnMarker="JumpToMarker" />
             }
         </div>
         <div class="headers" role="list" aria-label="Tracks">
@@ -69,9 +79,21 @@
     {
         <TrackAppearance @key="target.Id" Track="target" Actions="Actions" OnClose="() => _appearance = null" />
     }
-    <Dialog Title="Rename marker" ConfirmText="Rename marker" Open="_renamingMarker is not null" OpenChanged="EndMarkerRename"
-            OnClosed="RestoreMarkerFocus" OnConfirm="RenameMarkerAsync" ConfirmDisabled="@(MarkerRenameBlock is not null || _markerBusy)"
-            ConfirmDisabledReason="@MarkerRenameBlock" Error="@_markerRenameError">
-        <Field Label="Name" Value="@_markerName" ValueChanged="MarkerNameChanged" MaxLength="200" />
+    <Dialog Title="Edit marker" ConfirmText="@MarkerConfirm" Open="_editingMarker is not null" OpenChanged="EndMarkerEdit"
+            OnClosed="RestoreMarkerFocus" OnConfirm="EditMarkerAsync" ConfirmDisabled="@(MarkerBlock is not null || _markerBusy)"
+            ConfirmDisabledReason="@MarkerBlock" Error="@_markerError">
+        <Segmented Label="Marker property" Words="true" Items="_markerChoices" Value="@_markerProperty" ValueChanged="ChooseMarkerProperty" />
+        @if (_markerProperty == "color")
+        {
+            <ColorPalette Label="Marker colour" Value="_markerColor" ValueChanged="choice => _markerColor = choice" />
+        }
+        else if (_markerProperty == "time")
+        {
+            <Field Label="Position (seconds)" @bind-Value="_markerTime" inputmode="decimal" />
+        }
+        else
+        {
+            <Field Label="Name" @bind-Value="_markerName" MaxLength="200" />
+        }
     </Dialog>
 </div>
