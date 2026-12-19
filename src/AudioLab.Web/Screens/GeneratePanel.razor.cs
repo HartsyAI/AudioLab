@@ -42,10 +42,13 @@ public sealed partial class GeneratePanel : IDisposable
 
     private Track? Target => Document.Tracks.FirstOrDefault(track => track.Id == Selected && track.Kind == TrackKind.Audio);
 
-    private string Destination => Target is { } track ? $"At the playhead on “{track.Name}”." : "At the playhead on a new track.";
+    private string Destination => Pad ? "New pad in Drums."
+        : Target is { } track ? $"At the playhead on “{track.Name}”." : "At the playhead on a new track.";
 
     private string? Block => _status ?? (!Actions.CanEdit || Actions.PlaceGenerated is null ? Actions.Reason ?? "Not connected."
         : Speech ? string.IsNullOrWhiteSpace(_text) ? "Enter some text to speak." : null
+        : Pad && Actions.AddPad is null ? "Pad creation is unavailable."
+        : Pad && Document.BeatPattern.Lanes.Count >= ProjectLimits.MaxBeatLanes ? "The drum pattern is full."
         : string.IsNullOrWhiteSpace(Description) ? "Enter a description." : Settings.Error(_maxSeconds));
 
     /// <inheritdoc />
@@ -136,6 +139,7 @@ public sealed partial class GeneratePanel : IDisposable
             return;
         }
         TrackId? track = Target?.Id;
+        Func<MediaSummary, string, Task>? addPad = Pad ? Actions.AddPad : null;
         double start = Math.Max(0, Playback.Position);
         GenerateSound? sound = Speech ? null : SoundRequest(start);
         if (sound is { Prompt.Length: > GenerateSound.MaxPrompt })
@@ -157,7 +161,14 @@ public sealed partial class GeneratePanel : IDisposable
             _placing = true;
             _status = "Adding audio to the session…";
             StateHasChanged();
-            await place(file, track, start);
+            if (addPad is not null && sound is not null)
+            {
+                await addPad(file, sound.Prompt);
+            }
+            else
+            {
+                await place(file, track, start);
+            }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {

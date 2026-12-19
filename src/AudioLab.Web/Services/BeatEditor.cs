@@ -14,6 +14,24 @@ public sealed class BeatEditor(LiveProject live)
         return EditRunner.RunAsync(live, project => live.SendAsync(new AddBeatLane { Project = project, Name = name }));
     }
 
+    /// <summary>Adds a playable pad as one edit, with a short name derived from the description or file.</summary>
+    public Task<EditResult> AddPadAsync(string description, MediaId media)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        string name = description.Trim().Replace('\r', ' ').Replace('\n', ' ');
+        int count = Math.Min(name.Length, 18);
+        if (count > 0 && char.IsHighSurrogate(name[count - 1]))
+        {
+            count--;
+        }
+        return EditRunner.RunAsync(live, project => live.SendAsync(new AddBeatLane
+        {
+            Project = project,
+            Name = name[..count].TrimEnd(),
+            Media = media,
+        }));
+    }
+
     /// <summary>Removes a lane from the pattern.</summary>
     public Task<EditResult> RemoveLaneAsync(BeatLaneId lane)
     {

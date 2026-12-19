@@ -220,6 +220,29 @@ public sealed partial class MediaPanel : IDisposable
 
     private MediaSummary? SampleFile => Library.Files.FirstOrDefault(file => file.Id == _selected);
 
+    private bool _addingPad;
+
+    private string? PadReason => _addingPad ? "Adding a pad."
+        : Actions.AddPad is null ? "Editing is unavailable."
+        : Document.BeatPattern.Lanes.Count >= ProjectLimits.MaxBeatLanes ? "The drum pattern is full." : SampleReason;
+
+    private async Task AddPadAsync(MediaSummary file)
+    {
+        if (PadReason is not null || Actions.AddPad is not { } add)
+        {
+            return;
+        }
+        _addingPad = true;
+        try
+        {
+            await add(file, Path.GetFileNameWithoutExtension(file.Name));
+        }
+        finally
+        {
+            _addingPad = false;
+        }
+    }
+
     private string? SampleReason => !Actions.CanEdit ? Actions.Reason ?? "Editing is unavailable."
         : SampleFile is null ? "Choose a file to use as the sample." : null;
 

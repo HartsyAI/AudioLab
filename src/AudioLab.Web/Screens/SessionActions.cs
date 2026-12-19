@@ -128,6 +128,9 @@ public sealed class SessionActions
     /// <summary>Places generated audio on the captured track or adds a new track when none was selected.</summary>
     public Func<MediaSummary, TrackId?, double, Task>? PlaceGenerated { get; init; }
 
+    /// <summary>Adds a drum lane with its sample in one command.</summary>
+    public Func<MediaSummary, string, Task>? AddPad { get; init; }
+
     /// <summary>The current separation's progress, even if the user switched tabs.</summary>
     public string? SeparationStatus { get; init; }
 

@@ -20,6 +20,20 @@ public sealed class BeatEditorTests
         return new BeatEditor(live);
     }
 
+    /// <summary>A generated drum sample and its lane arrive together, even when the description crosses a surrogate pair.</summary>
+    [Fact]
+    public async Task PadAddsTheFileAndNameTogether()
+    {
+        BeatEditor editor = await OpenAsync();
+        MediaId file = MediaId.From("med_kick");
+        await editor.AddPadAsync("  Kick\nwith a tail 🎵 sharp  ", file);
+        (string command, string json, _) = Assert.Single(_hub.Sent);
+        Assert.Equal("beat_lane_add", command);
+        AddBeatLane lane = Assert.IsType<AddBeatLane>(CoreCommands.CreateRegistry().Parse(command, json).Command);
+        Assert.Equal(file, lane.Media);
+        Assert.Equal("Kick with a tail", lane.Name);
+    }
+
     /// <summary>Changing a pad's file and clearing it each send one absolute edit, with no change to the step pattern.</summary>
     [Fact]
     public async Task SetAndClearSampleOnlySendTheLaneAndMedia()
