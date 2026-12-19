@@ -115,6 +115,13 @@ public sealed class ClipDrag
     /// <summary>The top edge of the place it would land.</summary>
     public double LandingTop => _layout.Tops[TargetRow] + LaneInset;
 
+    // Ignore unrelated edits, but never hit-test against stale rows after a remote fold, resize or reorder.
+    internal bool MatchesRows(ProjectDocument document, TrackLayout layout) =>
+        _layout.Tops.SequenceEqual(layout.Tops) && _layout.Heights.SequenceEqual(layout.Heights)
+        && _layout.ClipHeights.SequenceEqual(layout.ClipHeights)
+        && _tracks.SequenceEqual(document.Tracks.Select(track => track.Id))
+        && _kinds.SequenceEqual(document.Tracks.Select(track => track.Kind));
+
     /// <summary>Moves the pointer to a point in lane pixels.</summary>
     public void Move(double laneX, double laneY)
     {

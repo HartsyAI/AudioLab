@@ -31,6 +31,21 @@ public sealed class ArrangementGroupTests
         Assert.Null(drag.Commit());
     }
 
+    /// <summary>A fold elsewhere invalidates the pointer's captured rows, even if the lifted track is still visible.</summary>
+    [Fact]
+    public void ARemoteFoldInvalidatesTheCapturedDropTargets()
+    {
+        ProjectDocument song = Grouped(false);
+        ClipDrag drag = new(song, ClipId.From("a"), TimelineGeometry.Default, TrackLayout.Of(song), 1, 24);
+        drag.Move(100, 111);
+        Assert.NotNull(drag.Commit());
+        Assert.True(drag.MatchesRows(song, TrackLayout.Of(song)));
+        ProjectDocument folded = Grouped(true);
+        Assert.False(drag.MatchesRows(folded, TrackLayout.Of(folded)));
+        ProjectDocument reordered = song with { Tracks = [.. song.Tracks.Reverse()] };
+        Assert.False(drag.MatchesRows(reordered, TrackLayout.Of(reordered)));
+    }
+
     /// <summary>Selection, arrow navigation, nudges and ranges cannot edit a clip hidden by a fold.</summary>
     [Fact]
     public void FoldingInvalidatesSelectionsAndKeyboardNavigationSkipsHiddenClips()
