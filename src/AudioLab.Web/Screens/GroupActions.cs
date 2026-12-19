@@ -1,4 +1,5 @@
 using AudioLab.Core.Model;
+using AudioLab.Core.Rules;
 using AudioLab.Web.Services;
 
 namespace AudioLab.Web.Screens;
@@ -33,6 +34,9 @@ public sealed class GroupActions
     public Func<IReadOnlyList<TrackId>, GroupId?, Task<EditResult>> Assign { get; init; } =
         (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
 
+    /// <summary>Moves all members of the group together by one step.</summary>
+    public Func<GroupId, MoveDirection, Task<EditResult>> Move { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
+
     /// <summary>Renames a group.</summary>
     public Func<GroupId, string, Task<EditResult>> Rename { get; init; } = (_, _) => Task.FromResult(EditResult.Refused(NotAvailable));
 
@@ -54,6 +58,7 @@ public sealed class GroupActions
             SetColor = (group, color) => show(editor.SetColorAsync(group, color)),
             Create = tracks => show(editor.CreateAsync(tracks)),
             Assign = (tracks, group) => show(editor.AssignAsync(tracks, group)),
+            Move = (group, direction) => show(editor.MoveAsync(group, direction)),
             Rename = (group, name) => show(editor.RenameAsync(group, name)),
             Ungroup = group => show(editor.UngroupAsync(group)),
         };

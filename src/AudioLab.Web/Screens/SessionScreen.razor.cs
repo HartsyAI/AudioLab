@@ -34,6 +34,10 @@ public sealed partial class SessionScreen : IDisposable
     [Parameter]
     public string State { get; set; } = string.Empty;
 
+    /// <summary>Opens the list of keyboard shortcuts.</summary>
+    [Parameter]
+    public EventCallback ShowHelp { get; set; }
+
     [Inject]
     private SessionSelection Selection { get; set; } = default!;
 

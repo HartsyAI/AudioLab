@@ -15,6 +15,8 @@ public sealed partial class TopBar : IDisposable
 
     private (bool Playing, bool Available, bool Looping) _drawn;
 
+    private bool _export;
+
     /// <summary>The document.</summary>
     [Parameter, EditorRequired]
     public ProjectDocument Document { get; set; } = null!;

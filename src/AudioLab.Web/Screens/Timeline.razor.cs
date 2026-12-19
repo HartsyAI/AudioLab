@@ -39,6 +39,10 @@ public sealed partial class Timeline : IDisposable
 
     private TrackLayout _layout = null!;
 
+    private TrackId? _appearance;
+
+    private Track? AppearanceTrack => _appearance is { } id ? Document.Tracks.FirstOrDefault(track => track.Id == id) : null;
+
     private IReadOnlyList<BarLine> _bars = [];
 
     private double _length;
@@ -295,6 +299,12 @@ public sealed partial class Timeline : IDisposable
             Focus.Focus(id);
         }
         return Task.CompletedTask;
+    }
+
+    private void OpenAppearance(TrackId track)
+    {
+        SelectTrack(track);
+        _appearance = track;
     }
 
     private void SelectTrack(TrackId track) => Selection.SelectTrack(track);

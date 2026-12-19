@@ -1,0 +1,40 @@
+<Dialog Title="@($"Appearance of {Track.Name}")" Open="_open" OpenChanged="ChangeOpen" OnClosed="OnClose"
+        ConfirmText="@ConfirmText" OnConfirm="ApplyAsync" ConfirmDisabled="@(Block is not null || _busy)"
+        ConfirmDisabledReason="@Block" Error="@_error">
+    <Segmented Label="Property to change" Words="true" Items="_choices" Value="@_property" ValueChanged="Choose" />
+    @if (_property == "color")
+    {
+        <div class="swatches" role="group" aria-label="Track colour">
+            @for (int index = 0; index < Colors.Values.Count; index++)
+            {
+                int choice = index;
+                <Button Name="@ColorName(choice)" OnClick="() => _color = choice" aria-pressed="@(_color == choice ? "true" : "false")">
+                    <span class="swatch" style="background: @Colors.Token(Colors.Values[choice])">
+                        @if (_color == choice)
+                        {
+                            <span class="chosen"></span>
+                        }
+                    </span>
+                </Button>
+            }
+        </div>
+    }
+    else if (_property == "height")
+    {
+        <Segmented Label="Lane height" Words="true" Items="_heights" @bind-Value="_height" />
+    }
+    else
+    {
+        @if (_image is { } image)
+        {
+            <img class="preview" src="@image" alt="Track icon preview" />
+        }
+        else
+        {
+            <Field Label="Text icon" MaxLength="TrackIcon.MaxTextLength" @bind-Value="_text" />
+        }
+        <InputFile id="@Picker" accept="image/png,image/jpeg,image/webp" OnChange="LoadAsync" hidden tabindex="-1" />
+        <Button OnClick="() => Click.Click(Picker)" Disabled="@_busy">Choose image</Button>
+        <Button OnClick="Clear" Disabled="@(_busy || Icon is null)">Clear icon</Button>
+    }
+</Dialog>

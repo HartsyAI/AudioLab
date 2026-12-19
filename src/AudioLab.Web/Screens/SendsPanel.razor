@@ -1,6 +1,7 @@
 <section class="sends" aria-label="@Heading">
     <header class="sends-head">
         <span class="sends-title">Sends</span>
+        <Button Name="Add bus" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="Actions.AddBus">Add bus</Button>
         @if (Selected is { Kind: not TrackKind.Bus } && AddItems.Count > 0)
         {
             @if (Actions.CanEdit)

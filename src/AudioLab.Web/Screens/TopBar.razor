@@ -31,5 +31,10 @@
         <Icon Name="IconName.Chevron" Size="9" />
     </Button>
     <Presence Members="People" />
-    <Button Variant="ButtonVariant.Primary" Name="Export" Disabled="true" DisabledReason="Export arrives with the audio engine.">Export</Button>
+    <Button Variant="ButtonVariant.Primary" Name="Export" OnClick="() => _export = true" Disabled="@(!Actions.CanEdit)"
+            DisabledReason="@Actions.Reason">Export</Button>
 </header>
+@if (_export)
+{
+    <ExportDialog @key="Document.Id" Project="Document.Id" Loop="Playback.LoopRange" OnClose="() => _export = false" />
+}

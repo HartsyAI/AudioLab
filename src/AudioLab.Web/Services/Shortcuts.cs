@@ -33,6 +33,9 @@ public static class Shortcuts
     /// <summary>Delete the project that has the focus in the list.</summary>
     public static readonly Shortcut DeleteProject = new("project.delete", "Delete project", "Delete", Projects);
 
+    /// <summary>Show the keyboard commands from every part of the editor.</summary>
+    public static readonly Shortcut Help = new("session.shortcuts", "Keyboard shortcuts", "?", Session);
+
     /// <summary>Go back one undo step.</summary>
     public static readonly Shortcut Undo = new("edit.undo", "Undo", "z", Session, Ctrl: true);
 
@@ -397,6 +400,12 @@ public static class Shortcuts
     /// <summary>Rename the group of the selected track.</summary>
     public static readonly Shortcut GroupRename = new("group.rename", "Rename group", "g", Session, Shift: true);
 
+    /// <summary>Move the selected track's group up a step.</summary>
+    public static readonly Shortcut GroupUp = new("group.up", "Move group up", "PageUp", Session, Shift: true, Alt: true);
+
+    /// <summary>Move the selected track's group down a step.</summary>
+    public static readonly Shortcut GroupDown = new("group.down", "Move group down", "PageDown", Session, Shift: true, Alt: true);
+
     /// <summary>Take the selected track out of its group.</summary>
     public static readonly Shortcut GroupLeave = new("group.leave", "Take track out of group", "u", Session);
 
@@ -404,12 +413,35 @@ public static class Shortcuts
     public static readonly Shortcut GroupUngroup = new("group.ungroup", "Ungroup", "u", Session, Shift: true);
 
     /// <summary>Move the focus to the section and group menu, where a track is moved into a group by choosing it.</summary>
-    public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Sections and groups", "m", Session);
+    public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Tracks, clips, sections and groups", "m", Session);
+
+    /// <summary>Split the selected audio clip.</summary>
+    public static readonly Shortcut ClipSplit = new("clip.split", "Split audio at playhead", "b", Session, Shift: true);
+
+    /// <summary>Duplicate the selected clip.</summary>
+    public static readonly Shortcut ClipDuplicate = new("clip.duplicate", "Duplicate clip", "c", Session);
+
+    /// <summary>Delete the selected clip.</summary>
+    public static readonly Shortcut ClipDelete = new("clip.delete", "Delete clip", "x", Session, Alt: true);
+
+    /// <summary>Move the selected track up a step.</summary>
+    public static readonly Shortcut TrackUp = new("track.up", "Move track up", "ArrowUp", Session, Shift: true, Alt: true);
+
+    /// <summary>Move the selected track down a step.</summary>
+    public static readonly Shortcut TrackDown = new("track.down", "Move track down", "ArrowDown", Session, Shift: true, Alt: true);
+
+    /// <summary>Duplicate the selected track.</summary>
+    public static readonly Shortcut TrackDuplicate = new("track.duplicate", "Duplicate track", "d", Session, Shift: true);
+
+    /// <summary>Ask to remove the selected track.</summary>
+    public static readonly Shortcut TrackRemove = new("track.remove", "Remove track", "Delete", Session, Alt: true);
 
     /// <summary>The keys of the section and group menu, in the order they are listed.</summary>
     public static readonly IReadOnlyList<Shortcut> Arrangement =
     [
-        SectionAdd, SectionRename, SectionDelete, GroupCreate, GroupRename, GroupLeave, GroupUngroup, ArrangementMenu,
+        ClipSplit, ClipDuplicate, ClipDelete,
+        TrackUp, TrackDown, TrackDuplicate, TrackRemove, SectionAdd, SectionRename, SectionDelete,
+        GroupCreate, GroupRename, GroupUp, GroupDown, GroupLeave, GroupUngroup, ArrangementMenu,
     ];
 
     /// <summary>Every shortcut of the effects panel, in the order they are listed.</summary>
@@ -431,7 +463,7 @@ public static class Shortcuts
     /// <summary>Every shortcut, in the order they are listed.</summary>
     public static readonly IReadOnlyList<Shortcut> All =
     [
-        RenameProject, DeleteProject, Undo, Redo, RedoAlternate, RenameTrack, NudgeLeft, NudgeRight, NudgeUp, NudgeDown,
+        RenameProject, DeleteProject, Help, Undo, Redo, RedoAlternate, RenameTrack, NudgeLeft, NudgeRight, NudgeUp, NudgeDown,
         OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle, .. Arrangement,
         PlayPause, Stop, ToStart, ToEnd, SeekBack, SeekForward, ToggleLoop, ToggleClick, AddMarker, MarkerRename, MarkerDelete,
         DeleteMedia, AddMedia, MediaNext, MediaPrevious, MediaFirst, MediaLast, .. Roll, .. EffectChain, .. DrumLane, .. DrumStep,

@@ -3,9 +3,8 @@
         <div class="corner" id="timeline-corner">
             <span class="caption">TRACKS</span>
             <span class="corner-actions">
-                <Button Name="Add track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddTrack">
-                    <Icon Name="IconName.Plus" Size="10" />
-                    <span>Add track</span>
+                <Button Name="Add audio track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddTrack">
+                    <span>Audio</span>
                 </Button>
                 <Button Name="Add instrument track" Disabled="@(!Actions.CanEdit)" DisabledReason="@Actions.Reason" OnClick="AddInstrument">
                     <span>Instrument</span>
@@ -26,7 +25,7 @@
                 Track track = Document.Tracks[index];
                 <TrackHeader @key="track.Id" Track="track" Index="index" Height="Layout.ClipHeights[index]" Selected="@(track.Id == Selection.Track)"
                              ColorToken="@Colors.Token(track.Color)" OnSelect="SelectTrack" Editable="Actions.CanEdit" Reason="@Actions.Reason"
-                             OnMute="Actions.ToggleMute"
+                             OnMute="Actions.ToggleMute" OnAppearance="OpenAppearance"
                              OnSolo="Actions.ToggleSolo" OnRename="Actions.RenameTrack" />
                 @if (track.View.AutomationVisible)
                 {
@@ -60,6 +59,10 @@
     @if (InBrowser)
     {
         <Menu @ref="_rulerMenu" Context="true" Label="Ruler" Items="_rulerItems" OnSelect="RulerChosenAsync" />
+    }
+    @if (AppearanceTrack is { } target)
+    {
+        <TrackAppearance @key="target.Id" Track="target" Actions="Actions" OnClose="() => _appearance = null" />
     }
     <Dialog Title="Rename marker" ConfirmText="Rename marker" Open="_renamingMarker is not null" OpenChanged="EndMarkerRename"
             OnClosed="RestoreMarkerFocus" OnConfirm="RenameMarkerAsync" ConfirmDisabled="@(MarkerRenameBlock is not null || _markerBusy)"

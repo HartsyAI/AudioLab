@@ -34,6 +34,7 @@ if (OperatingSystem.IsBrowser())
     builder.Services.AddSingleton<ITokenReader, TokenReader>();
     builder.Services.AddSingleton<IElementFocus, ElementFocus>();
     builder.Services.AddSingleton<IElementClick, ElementClick>();
+    builder.Services.AddSingleton<IExportDownload, ExportDownload>();
     builder.Services.AddSingleton<IKeyGuard, KeyGuard>();
     builder.Services.AddSingleton<IPointerTracker, PointerTracker>();
     builder.Services.AddSingleton<IShortcutListener, ShortcutListener>();
@@ -79,7 +80,7 @@ builder.Services.AddScoped<PianoRollKeys>();
 builder.Services.AddScoped<DrumKeys>();
 builder.Services.AddScoped<ArrangementKeys>();
 builder.Services.AddSingleton<IAuditionSink, UnavailableAudition>();
-builder.Services.AddSingleton<IMidiTransfer, UnavailableMidiTransfer>();
+builder.Services.AddSingleton<IMidiTransfer, MidiTransfer>();
 builder.Services.AddScoped<NoteAudition>();
 builder.Services.AddSingleton<LiveProjectFactory>();
 builder.Services.AddScoped<PeakStore>();
