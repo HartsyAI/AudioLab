@@ -193,14 +193,23 @@ public sealed class MediaLimitsTests
         using HttpRequestMessage upload = Request(HttpMethod.Post, "/api/media?name=slow.wav", null, slow);
         Task<HttpResponseMessage> running = server.Client.SendAsync(upload);
 
-        await WaitForAsync(async () => (await LimitsAsync(server)).UploadsRunning == 1);
-        MediaLimits during = await LimitsAsync(server);
-        release.SetResult();
+        // A request occupies a slot before quota admission. Wait for the entire flushed prefix to reach the byte counter.
+        MediaLimits during;
+        try
+        {
+            await WaitForAsync(async () => (await LimitsAsync(server)).Bytes >= Stalling.PrefixBytes);
+            during = await LimitsAsync(server);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
         using HttpResponseMessage finished = await running;
         MediaLimits after = await LimitsAsync(server);
 
         Assert.Equal(HttpStatusCode.Created, finished.StatusCode);
         Assert.Equal((1, 1), (during.Files, during.UploadsRunning));
+        Assert.Equal(Stalling.PrefixBytes, during.Bytes);
         Assert.Equal(during.MaxFiles - 1, during.FilesRemaining);
         Assert.Equal((1, file.Length, 0), (after.Files, after.Bytes, after.UploadsRunning));
     }
@@ -208,12 +217,14 @@ public sealed class MediaLimitsTests
     // A body that sends its first bytes and then waits, so that an upload is running while the limits are asked for.
     private sealed class Stalling(byte[] file, Task release) : HttpContent
     {
+        public const int PrefixBytes = 1000;
+
         protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
         {
-            await stream.WriteAsync(file.AsMemory(0, 1000));
+            await stream.WriteAsync(file.AsMemory(0, PrefixBytes));
             await stream.FlushAsync();
             await release;
-            await stream.WriteAsync(file.AsMemory(1000));
+            await stream.WriteAsync(file.AsMemory(PrefixBytes));
         }
 
         protected override bool TryComputeLength(out long length)
