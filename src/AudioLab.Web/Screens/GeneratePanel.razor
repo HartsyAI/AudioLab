@@ -6,7 +6,9 @@
     <div class="settings">
         @if (Speech)
         {
-            <span>Kokoro · English</span>
+            <span>@(_useClip ? "Chatterbox" : "Kokoro") · English</span>
+            <Toggle Label="Clip voice" Name="Use selected clip as voice reference" On="_useClip" Reason="@_status"
+                    Tone="ToggleTone.Accent" OnClick="ToggleReference" />
         }
         else if (_sounds.Models.Count > 0)
         {
@@ -24,10 +26,18 @@
         {
             <Field Label="Text to speak" Multiline="true" rows="3" MaxLength="GenerateSpeech.MaxText"
                    @bind-Value="_text" Placeholder="Enter English text…" />
-            <div class="settings">
-                <Button Name="Voice settings" Disabled="_busy" DisabledReason="@_status" OnClick="OpenOptions">@_options.Label</Button>
-                <span>@_options.Speed×</span>
-            </div>
+            @if (_useClip)
+            {
+                <span>@ReferenceLabel</span>
+                <span>Use your own voice or a recording you have permission to use.</span>
+            }
+            else
+            {
+                <div class="settings">
+                    <Button Name="Voice settings" Disabled="_busy" DisabledReason="@_status" OnClick="OpenOptions">@_options.Label</Button>
+                    <span>@_options.Speed×</span>
+                </div>
+            }
         }
         else
         {
@@ -60,14 +70,15 @@
         }
         else
         {
-            <Button Variant="ButtonVariant.Primary" Disabled="@(Block is not null)" DisabledReason="@Block" OnClick="GenerateAsync">
+            <Button Name="@GenerateLabel" Variant="ButtonVariant.Primary" Disabled="@(Block is not null)" DisabledReason="@Block"
+                    OnClick="GenerateAsync">
                 @GenerateLabel
             </Button>
         }
     }
     else
     {
-        <span role="status">@(_status ?? _setup)</span>
+        <span role="status">@(_status ?? Setup)</span>
     }
     @if (_error is not null)
     {

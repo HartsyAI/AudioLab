@@ -46,13 +46,17 @@ public sealed partial class GeneratePanel : IDisposable
         : Target is { } track ? $"At the playhead on “{track.Name}”." : "At the playhead on a new track.";
 
     private string? Block => _status ?? (!Actions.CanEdit || Actions.PlaceGenerated is null ? Actions.Reason ?? "Not connected."
-        : Speech ? string.IsNullOrWhiteSpace(_text) ? "Enter some text to speak." : null
+        : Speech ? string.IsNullOrWhiteSpace(_text) ? "Enter some text to speak." : _useClip ? ReferenceProblem : null
         : Pad && Actions.AddPad is null ? "Pad creation is unavailable."
         : Pad && Document.BeatPattern.Lanes.Count >= ProjectLimits.MaxBeatLanes ? "The drum pattern is full."
         : string.IsNullOrWhiteSpace(Description) ? "Enter a description." : Settings.Error(_maxSeconds, StepLimit));
 
     /// <inheritdoc />
-    protected override Task OnInitializedAsync() => RefreshAsync();
+    protected override Task OnInitializedAsync()
+    {
+        Selection.Changed += OnSelection;
+        return RefreshAsync();
+    }
 
     private void OpenOptions()
     {
@@ -90,6 +94,7 @@ public sealed partial class GeneratePanel : IDisposable
         _status = "Checking models…";
         _setup = null;
         _maxSeconds = 0;
+        _speech = null;
         _voices = [];
         try
         {
@@ -101,6 +106,7 @@ public sealed partial class GeneratePanel : IDisposable
                 return;
             }
             SpeechInventory inventory = await Api.SpeechVoicesAsync(_panel.Token);
+            _speech = inventory;
             _voices = inventory.Voices;
             _packs = inventory.BlendVoices;
             _model = inventory.Model;
@@ -154,7 +160,7 @@ public sealed partial class GeneratePanel : IDisposable
         try
         {
             MediaSummary file = sound is null
-                ? await Api.GenerateSpeechAsync(_options.Request(_model, _text), request.Token)
+                ? await Api.GenerateSpeechAsync(SpeechRequest(), request.Token)
                 : await Api.GenerateSoundAsync(sound, request.Token);
             request.Token.ThrowIfCancellationRequested();
             _placing = true;
@@ -189,6 +195,7 @@ public sealed partial class GeneratePanel : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        Selection.Changed -= OnSelection;
         _panel.Cancel();
         _panel.Dispose();
     }

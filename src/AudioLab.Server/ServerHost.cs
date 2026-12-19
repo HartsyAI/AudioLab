@@ -123,6 +123,7 @@ public static class ServerHost
         services.AddMedia(options.Media);
         services.AddSingleton<SpeechCatalog>();
         services.AddSingleton<ISpeechSynthesizer, KokoroSynthesizer>();
+        services.AddSingleton<IReferenceSpeech, ChatterboxSpeech>();
         services.AddSingleton<SpeechGeneration>();
         services.AddSingleton<LocalGeneration>();
         services.AddSingleton<SoundCatalog>();

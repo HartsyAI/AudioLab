@@ -46,7 +46,44 @@ internal sealed class SpeechCatalog(AudioLabOptions options)
             british ? null : Path.Combine(Audio, "cmudict.dict"), british);
     }
 
-    internal SpeechInventory List()
+    internal SpeechInventory List() => Kokoro() with { ReferenceSetup = ReferenceSetup() };
+
+    private ChatterboxFiles ReferenceFiles()
+    {
+        string folder = Path.Combine(Audio, "tts", "ResembleAI--chatterbox");
+        return new ChatterboxFiles(Path.Combine(folder, "t3_cfg.safetensors"), Path.Combine(folder, "s3gen.safetensors"),
+            Path.Combine(folder, "ve.safetensors"), Path.Combine(folder, "tokenizer.json"));
+    }
+
+    private string? ReferenceSetup()
+    {
+        if (options.Door.Kind != DoorKind.Desktop)
+        {
+            return "Local speech generation requires the desktop app.";
+        }
+        if (ModelCatalog.Find("chatterbox") is not { Modality: Modality.Speech, Status: ModelStatus.Verified })
+        {
+            return "Chatterbox is unavailable in this engine.";
+        }
+        if (string.IsNullOrWhiteSpace(options.ModelsRoot))
+        {
+            return "Set AudioLab:ModelsRoot to the folder containing Audio/tts and restart AudioLab.";
+        }
+        ChatterboxFiles files = ReferenceFiles();
+        foreach (string path in new[] { files.Text, files.Flow, files.Voice, files.Tokenizer })
+        {
+            if (!File.Exists(path))
+            {
+                return $"Place {Path.GetFileName(path)} in Audio/tts/ResembleAI--chatterbox and refresh.";
+            }
+        }
+        return null;
+    }
+
+    internal ChatterboxFiles ResolveReference() =>
+        ReferenceSetup() is { } setup ? throw new MediaRejectedException(setup) : ReferenceFiles();
+
+    private SpeechInventory Kokoro()
     {
         if (options.Door.Kind != DoorKind.Desktop)
         {
@@ -88,7 +125,7 @@ internal sealed class SpeechCatalog(AudioLabOptions options)
 
     internal KokoroFiles Resolve(GenerateSpeech request)
     {
-        SpeechInventory inventory = List();
+        SpeechInventory inventory = Kokoro();
         if (request.Model != Model || !inventory.Voices.Any(voice => voice.Id == request.Voice)
             || request.BlendVoice is { } blend && !inventory.BlendVoices.Any(voice => voice.Id == blend))
         {
