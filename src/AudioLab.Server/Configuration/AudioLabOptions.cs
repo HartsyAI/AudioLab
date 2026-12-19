@@ -17,6 +17,9 @@ public sealed record AudioLabOptions
     /// <summary>The door this instance serves.</summary>
     public DoorOptions Door { get; init; } = new();
 
+    /// <summary>Control credentials used only by a SwarmUI child.</summary>
+    public ChildOptions Child { get; init; } = new();
+
     /// <summary>Where projects are stored and how they autosave.</summary>
     public StoreOptions Storage { get; init; } = new();
 
