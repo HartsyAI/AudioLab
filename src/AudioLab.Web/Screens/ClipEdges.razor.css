@@ -1,0 +1,73 @@
+.edges {
+    position: absolute;
+    top: var(--space-4);
+    bottom: var(--space-4);
+    pointer-events: none;
+    border-radius: var(--radius-sm);
+}
+
+.edges[data-dragging="true"] {
+    outline: 1px solid var(--playhead);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.shade {
+    position: absolute;
+    inset-block: 0;
+    background: color-mix(in srgb, var(--surface-well) 64%, transparent);
+}
+
+.fade-in {
+    left: 0;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.fade-out {
+    right: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.grip {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: min(12px, 50%);
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    cursor: ew-resize;
+}
+
+.grip::after {
+    content: "";
+    width: var(--space-8);
+    height: var(--space-8);
+    border: 1px solid var(--ink);
+    border-radius: var(--radius-sm);
+    background: var(--playhead);
+}
+
+.grip:hover::after {
+    background: var(--accent);
+}
+
+.fade {
+    top: 0;
+}
+
+.trim {
+    bottom: 0;
+}
+
+.trim::after {
+    width: var(--space-4);
+}
+
+.trim.left {
+    left: 0;
+}
+
+.trim.right {
+    right: 0;
+}

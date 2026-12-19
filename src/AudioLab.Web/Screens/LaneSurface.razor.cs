@@ -44,6 +44,10 @@ public sealed partial class LaneSurface
     [Parameter]
     public ClipId? SelectedClip { get; set; }
 
+    /// <summary>The same trim and fade operations offered in the Clip editor.</summary>
+    [Parameter]
+    public ClipEditorActions? ClipActions { get; set; }
+
     /// <summary>The one clip that is a tab stop.</summary>
     [Parameter]
     public ClipId? TabStop { get; set; }
