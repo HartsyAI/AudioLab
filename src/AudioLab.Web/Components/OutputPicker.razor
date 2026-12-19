@@ -1,0 +1,31 @@
+@using AudioLab.Web.Interop
+
+<Button Name="Audio output" OnClick="Show" Disabled="@(Playback.Outputs is null)"
+        DisabledReason="This browser uses the system output.">Output</Button>
+@if (Playback.Outputs is { } outputs)
+{
+    <Dialog Title="Audio output" Description="Choose speakers or headphones for this session. This does not affect exports."
+            Open="_open" OpenChanged="Changed" ShowCancel="false" ConfirmText="Close" OnConfirm="Close" Error="@_error">
+        @if (_busy)
+        {
+            <span role="status">Waiting for audio output.</span>
+        }
+        else
+        {
+            @if (_notice is not null)
+            {
+                <span role="status">@_notice</span>
+            }
+            <Button OnClick="() => UseAsync(AudioOutput.Default)">Use system default</Button>
+            @foreach (AudioOutput device in _devices)
+            {
+                <Button OnClick="() => UseAsync(device)">Use @device.Name</Button>
+            }
+            <Button OnClick="() => ListAsync(outputs, false)">List available outputs</Button>
+            @if (outputs.CanPrompt)
+            {
+                <Button OnClick="() => ListAsync(outputs, true)">Choose another device</Button>
+            }
+        }
+    </Dialog>
+}

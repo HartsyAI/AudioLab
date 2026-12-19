@@ -40,6 +40,12 @@
     gap: var(--space-4);
 }
 
+.pan-row {
+    display: grid;
+    align-items: center;
+    min-height: var(--control-md);
+}
+
 .fader-row {
     display: grid;
     flex: 1;
