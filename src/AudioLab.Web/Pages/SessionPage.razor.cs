@@ -336,6 +336,7 @@ public sealed partial class SessionPage
                 Beats = BeatActions.For(_beats!, ShowAsync),
                 Automation = AutomationActions.For(_automation!, ShowAsync, () => _live?.Document),
                 Timeline = TimelineActions.For(_editor!, ShowAsync),
+                Appearance = AppearanceActions.For(_live!),
                 RenameTrack = BeginRename,
                 ToggleMute = id => ToggleAsync(id, track => _editor!.SetMutedAsync(id, !track.Muted)),
                 ToggleSolo = id => ToggleAsync(id, track => _editor!.SetSoloedAsync(id, !track.Soloed)),

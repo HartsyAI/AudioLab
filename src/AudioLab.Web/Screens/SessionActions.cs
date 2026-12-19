@@ -60,6 +60,9 @@ public sealed class SessionActions
     /// <summary>Asks for the new name of a track.</summary>
     public Func<TrackId, Task> RenameTrack { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>Edits one visual property of a track at a time.</summary>
+    public AppearanceActions Appearance { get; init; } = new();
+
     /// <summary>Toggles the mute of a track.</summary>
     public Func<TrackId, Task> ToggleMute { get; init; } = _ => Task.CompletedTask;
 

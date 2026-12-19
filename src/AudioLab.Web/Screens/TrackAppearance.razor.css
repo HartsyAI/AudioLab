@@ -1,0 +1,26 @@
+.swatches {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-6);
+}
+
+.swatch {
+    display: grid;
+    width: 100%;
+    height: var(--control-xs);
+    border-radius: var(--radius-sm);
+    place-items: center;
+}
+
+.chosen {
+    width: var(--space-8);
+    height: var(--space-8);
+    border-radius: var(--radius-sm);
+    background: var(--surface-well);
+}
+
+.preview {
+    width: var(--control-md);
+    height: var(--control-md);
+    object-fit: contain;
+}
