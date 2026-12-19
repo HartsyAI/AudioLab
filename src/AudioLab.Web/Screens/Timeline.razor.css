@@ -34,6 +34,11 @@
     background: var(--surface-panel);
 }
 
+/* The menu is anchored inside the sticky corner. Keep its labels above the adjacent sticky ruler and headers. */
+.corner:focus-within {
+    z-index: var(--z-popover);
+}
+
 .caption {
     color: var(--text-faint);
     font-size: var(--font-size-label);
