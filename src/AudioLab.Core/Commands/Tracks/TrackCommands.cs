@@ -10,6 +10,7 @@ internal static class TrackCommands
     {
         builder
             .Add("track_add", "Adds an empty track at the bottom and allocates its id.", json.AddTrack, Add)
+            .Add("track_duplicate", "Copies a track directly below it with its own clips and effects, sharing media.", json.DuplicateTrack, Duplicate)
             .Add("track_remove", "Removes a track, the sends into it if it is a bus, a group it leaves empty, and the score-parent and stem links other clips had to its clips.", json.RemoveTrack, Remove)
             .Add("track_rename", "Renames a track.", json.RenameTrack, Rename)
             .Add("track_set_color", "Recolours a track; its clips that have no colour of their own follow it.", json.SetTrackColor, SetColor)
@@ -49,6 +50,37 @@ internal static class TrackCommands
         string color = command.Color ?? ProjectDefaults.TrackColor(document.Tracks.Count);
         Track added = ProjectDefaults.NewTrack(ids.Next<TrackId>(), name, kind, color, instrument);
         return CommandResult.Ok(document with { Tracks = [.. document.Tracks, added] }, added.Id.Value);
+    }
+
+    private static CommandResult Duplicate(ProjectDocument document, DuplicateTrack command, IIdService ids)
+    {
+        List<Track> tracks = [.. document.Tracks];
+        int index = tracks.FindIndex(candidate => candidate.Id == command.Track);
+        if (index < 0)
+        {
+            return CommandChecks.NotFound("track", command.Track.Value);
+        }
+        if (tracks.Count >= ProjectLimits.MaxTracks)
+        {
+            return CommandChecks.OutOfRange($"A project has at most {ProjectLimits.MaxTracks} tracks.");
+        }
+        Track source = tracks[index];
+        // Note ids are local to a MIDI clip. The track, clips and inserts each need their own project ids.
+        Track copy = source with
+        {
+            Id = ids.Next<TrackId>(),
+            Name = ClipRules.NextCopyName(source.Name),
+            Armed = false,
+            Monitor = false,
+            Soloed = false,
+            TakeCount = 0,
+            Clips = [.. source.Clips.Select(clip => clip with { Id = ids.Next<ClipId>(), Meta = ClipRules.LyricsOnly(clip.Meta) })],
+            MidiClips = [.. source.MidiClips.Select(clip => clip with { Id = ids.Next<ClipId>() })],
+            Effects = [.. source.Effects.Select(effect => effect with { Id = ids.Next<EffectId>() })],
+        };
+        tracks.Insert(index + 1, copy);
+        GroupedTracks grouped = GroupRules.Normalize(tracks, document.Groups);
+        return CommandResult.Ok(document with { Tracks = [.. grouped.Tracks], Groups = [.. grouped.Groups] }, copy.Id.Value);
     }
 
     private static CommandResult Remove(ProjectDocument document, RemoveTrack command, IIdService ids)

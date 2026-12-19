@@ -339,6 +339,7 @@ public sealed partial class SessionPage
                 Timeline = TimelineActions.For(_editor!, ShowAsync),
                 RenameTrack = BeginRename,
                 MoveTrack = (track, direction) => ShowAsync(_editor!.MoveTrackAsync(track, direction)),
+                DuplicateTrack = track => ShowAsync(_editor!.DuplicateTrackAsync(track)),
                 RemoveTrack = _editor!.RemoveTrackAsync,
                 ToggleMute = id => ToggleAsync(id, track => _editor!.SetMutedAsync(id, !track.Muted)),
                 ToggleSolo = id => ToggleAsync(id, track => _editor!.SetSoloedAsync(id, !track.Soloed)),

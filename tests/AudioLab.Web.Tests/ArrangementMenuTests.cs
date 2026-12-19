@@ -20,6 +20,18 @@ public sealed class ArrangementMenuTests
 
     private static readonly TrackId _two = TrackId.From("t2");
 
+    /// <summary>The menu sends one command to copy the selected track.</summary>
+    [Fact]
+    public async Task DuplicateTrackKeepsTheOriginalAndAddsTheCopyAfterIt()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _one);
+        await opened.RunAsync(Shortcuts.TrackDuplicate.Id);
+        Assert.Equal("track_duplicate", Assert.Single(opened.Hub.Sent).Command);
+        Assert.Equal(_one, opened.Live.Document!.Tracks[0].Id);
+        Assert.Equal("t1 (copy)", opened.Live.Document.Tracks[1].Name);
+        Assert.Equal(_two, opened.Live.Document.Tracks[2].Id);
+    }
+
     /// <summary>A track moves just once, keeps its identity and stops at the boundary.</summary>
     [Fact]
     public async Task TracksMoveWithinTheListAndSkipWholeGroups()
@@ -307,6 +319,7 @@ public sealed class ArrangementMenuTests
                 Groups = GroupActions.For(new GroupEditor(live), edit => edit),
                 MoveTrack = new SessionEditor(live).MoveTrackAsync,
                 RemoveTrack = new SessionEditor(live).RemoveTrackAsync,
+                DuplicateTrack = new SessionEditor(live).DuplicateTrackAsync,
             }
             : SessionActions.ReadOnly("Reconnecting to the server.");
         SessionSelection selection = new();

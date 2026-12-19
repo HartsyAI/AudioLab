@@ -70,6 +70,9 @@ public sealed class SessionActions
     /// <summary>Removes a track after confirmation.</summary>
     public Func<TrackId, Task<EditResult>> RemoveTrack { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
+    /// <summary>Copies a track beside the original in the same group.</summary>
+    public Func<TrackId, Task<EditResult>> DuplicateTrack { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Toggles the mute of a track.</summary>
     public Func<TrackId, Task> ToggleMute { get; init; } = _ => Task.CompletedTask;
 
