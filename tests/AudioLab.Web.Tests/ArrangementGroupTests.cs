@@ -67,6 +67,7 @@ public sealed class ArrangementGroupTests
             Song.NewTrack("first", 64, Song.Audio("a", 0, 1)),
             Song.NewTrack("second", 64, Song.Audio("b", 0, 1)) with { Group = group.Id },
             Song.NewTrack("third", 64, Song.Audio("c", 0, 1)),
-            Song.NewTrack("fourth") with { Group = group.Id }) with { Groups = [group] };
+            Song.NewTrack("fourth") with { Group = group.Id }) with
+        { Groups = [group] };
     }
 }
