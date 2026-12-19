@@ -1,0 +1,24 @@
+@implements IDisposable
+
+<Button OnClick="OpenAsync" Disabled="_busy" DisabledReason="@BusyReason">Speech model</Button>
+<Dialog Title="Speech model" ConfirmText="Close" ShowCancel="false" Open="_open" OpenChanged="SetOpen" OnConfirm="Close"
+        Description="@Description" Error="@_error">
+    @if (_busy)
+    {
+        <span role="status">@BusyReason</span>
+    }
+    else if (_error is not null)
+    {
+        <Button OnClick="OpenAsync">Refresh models</Button>
+    }
+    else if (_status is { Installed.Count: > 0 } status)
+    {
+        <div class="speech-models" role="group" aria-label="Installed speech models">
+            @foreach (string model in status.Installed)
+            {
+                <Toggle Label="@model" Name="@model" On="@(model == status.Model)" Tone="ToggleTone.Accent"
+                        OnClick="() => ChooseAsync(model)" />
+            }
+        </div>
+    }
+</Dialog>

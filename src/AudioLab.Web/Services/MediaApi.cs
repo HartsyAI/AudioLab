@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using AudioLab.Core.Model;
+using AudioLab.Core.Transcription;
 using AudioLab.Web.Media;
 
 namespace AudioLab.Web.Services;
@@ -54,6 +56,39 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
                 using HttpResponseMessage response = await http.GetAsync($"{Media}/limits", cancellationToken);
                 await ApiAnswers.EnsureAsync(response, cancellationToken);
                 return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.MediaLimits, cancellationToken);
+            },
+            cancellationToken);
+    }
+
+    /// <summary>Lists installed models and the user's saved choice, which may no longer be installed.</summary>
+    public Task<SpeechModelStatus> SpeechModelAsync(CancellationToken cancellationToken)
+        => SpeechModelRequestAsync(null, cancellationToken);
+
+    /// <summary>Changes the user's choice for future transcription jobs only.</summary>
+    public Task<SpeechModelStatus> ChooseSpeechModelAsync(string model, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        return SpeechModelRequestAsync(new SpeechModelChoice(model), cancellationToken);
+    }
+
+    private Task<SpeechModelStatus> SpeechModelRequestAsync(SpeechModelChoice? choice, CancellationToken cancellationToken)
+    {
+        return RunAsync(
+            async () =>
+            {
+                using HttpRequestMessage request = new(choice is null ? HttpMethod.Get : HttpMethod.Put, "api/transcription/speech-model");
+                if (choice is not null)
+                {
+                    request.Content = JsonContent.Create(choice, TranscriptJsonContext.Default.SpeechModelChoice);
+                }
+                using HttpResponseMessage response = await http.SendAsync(request, cancellationToken);
+                await ApiAnswers.EnsureAsync(response, cancellationToken);
+                SpeechModelStatus status = await ApiAnswers.ReadAsync(response, TranscriptJsonContext.Default.SpeechModelStatus, cancellationToken);
+                if (string.IsNullOrWhiteSpace(status.Model) || status.Installed is null || status.Installed.Any(string.IsNullOrWhiteSpace))
+                {
+                    throw new ApiException(response.StatusCode, "The server returned an incomplete speech model list.");
+                }
+                return status;
             },
             cancellationToken);
     }
