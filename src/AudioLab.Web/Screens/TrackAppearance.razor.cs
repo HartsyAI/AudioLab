@@ -14,9 +14,6 @@ public sealed partial class TrackAppearance
 {
     private const string Picker = "track-icon-picker";
 
-    private static readonly string[] _names =
-        ["Rose", "Coral", "Orange", "Gold", "Lime", "Green", "Teal", "Cyan", "Blue", "Violet", "Purple", "Pink"];
-
     private static readonly SegmentItem[] _choices =
     [
         new("color", "Colour", Label: "Colour"),
@@ -73,8 +70,6 @@ public sealed partial class TrackAppearance
 
     /// <inheritdoc />
     protected override void OnInitialized() => Choose("color");
-
-    private static string ColorName(int index) => _names[index];
 
     private void Choose(string property)
     {

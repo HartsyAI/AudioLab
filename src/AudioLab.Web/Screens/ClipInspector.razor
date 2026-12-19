@@ -1,0 +1,81 @@
+@using AudioLab.Core.Rules
+<div class="inspector">
+    <section class="block">
+        <h2 class="heading" title="@Name">@Name</h2>
+        <span class="detail" title="@Track.Name">@(Audio is null ? "MIDI" : "Audio") · @Track.Name · @Seconds(Duration)</span>
+        <div class="controls">
+            <Button Name="Rename clip" OnClick="() => Begin(Property.Name)" Disabled="Blocked" DisabledReason="@Reason">Rename</Button>
+            <Button Name="Mute clip" OnClick="MuteAsync" Disabled="Blocked" DisabledReason="@Reason"
+                    aria-pressed="@(Muted ? "true" : "false")">@(Muted ? "Unmute" : "Mute")</Button>
+        </div>
+        <div class="controls">
+            <Button Name="Bring clip to front" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => LayerAsync(ClipLayer.Front)">
+                Bring to front
+            </Button>
+            <Button Name="Send clip to back" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => LayerAsync(ClipLayer.Back)">
+                Send to back
+            </Button>
+        </div>
+    </section>
+    <section class="block">
+        <h2 class="heading">Position</h2>
+        <div class="controls">
+            <Button Name="Spot clip to time" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => Begin(Property.Start)">
+                Start @Seconds(Start)
+            </Button>
+            @if (Midi is not null)
+            {
+                <Button Name="Set MIDI length" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => Begin(Property.Length)">
+                    Length @Seconds(Duration)
+                </Button>
+            }
+        </div>
+        @if (Audio is not null)
+        {
+            <div class="controls">
+                <Button Name="Trim start" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => Begin(Property.TrimStart)">
+                    Trim start @Seconds(Start)
+                </Button>
+                <Button Name="Trim end" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => Begin(Property.TrimEnd)">
+                    Trim end @Seconds(ClipRules.EndOf(Audio))
+                </Button>
+            </div>
+        }
+    </section>
+    @if (Audio is not null)
+    {
+        <section class="block">
+            <h2 class="heading">Gain and fades</h2>
+            <div class="controls">
+                <Knob Label="Clip gain" Position="GainPosition" DefaultPosition="@DefaultGainPosition" Text="@FaderScale.Readout(Audio.Gain)"
+                      Format="FormatGain" OnCommit="GainAsync" Disabled="Blocked" Reason="@Reason" />
+                <Button Name="Fade in" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => Begin(Property.FadeIn)">
+                    In @Seconds(Audio.FadeIn)
+                </Button>
+                <Button Name="Fade out" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => Begin(Property.FadeOut)">
+                    Out @Seconds(Audio.FadeOut)
+                </Button>
+            </div>
+        </section>
+    }
+    <section class="block">
+        <h2 class="heading">Colour</h2>
+        <ColorPalette Label="Clip colour" Value="Swatch" ValueChanged="ColorAsync" Disabled="Blocked" DisabledReason="@Reason" />
+        <div class="controls">
+            <Button Name="Use track colour" Disabled="@(Blocked || Color is null)" DisabledReason="@InheritReason" OnClick="InheritAsync">
+                @(Color is null ? "Using track colour" : "Use track colour")
+            </Button>
+        </div>
+    </section>
+    @if (!_open && _error is not null)
+    {
+        <p role="alert" class="detail">@_error</p>
+    }
+</div>
+@if (_property is not null)
+{
+    <Dialog Title="@Title" @bind-Open="_open" OnClosed="Closed" ConfirmText="Apply" OnConfirm="ConfirmAsync"
+            ConfirmDisabled="Blocked" ConfirmDisabledReason="@Reason" Error="@_error">
+        <Field Label="@FieldLabel" @bind-Value="_text" MaxLength="@ProjectLimits.MaxName" />
+    </Dialog>
+}

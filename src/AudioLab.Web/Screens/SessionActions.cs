@@ -67,6 +67,9 @@ public sealed class SessionActions
     /// <summary>Edits one visual property of a track at a time.</summary>
     public AppearanceActions Appearance { get; init; } = new();
 
+    /// <summary>Single-property edits for an audio or MIDI clip.</summary>
+    public ClipEditorActions Clips { get; init; } = new();
+
     /// <summary>Moves a track one step within the list or its group.</summary>
     public Func<TrackId, MoveDirection, Task<EditResult>> MoveTrack { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
 

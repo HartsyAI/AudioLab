@@ -1,0 +1,12 @@
+@if (Selection.Clip is { } id && LyricsTiming.Find(Document, id) is { } audio)
+{
+    <ClipInspector @key="(Document.Id, id)" Audio="audio.Clip" Track="audio.Track" Actions="Actions" />
+}
+else if (Selection.Clip is { } midiId && MidiClipPlan.Find(Document, midiId) is { } midi)
+{
+    <ClipInspector @key="(Document.Id, midiId)" Midi="midi.Clip" Track="midi.Track" Actions="Actions" />
+}
+else
+{
+    <EmptyState Heading="Clip editor" Message="Select an audio or MIDI clip in the arrangement to edit it." />
+}
