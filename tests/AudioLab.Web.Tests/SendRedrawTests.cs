@@ -55,6 +55,28 @@ public sealed class SendRedrawTests
         services.AddScoped<AutomationRecorder>();
     }
 
+    /// <summary>The source track can create a first destination even when there are no buses for the send menu.</summary>
+    [Fact]
+    public async Task AddBusIsAvailableBeforeTheFirstSend()
+    {
+        int added = 0;
+        Dictionary<string, object?> parameters = PanelParameters(Mix(Guitar()), TrackId.From("guitar"));
+        parameters["Actions"] = new SessionActions
+        {
+            CanEdit = true,
+            AddBus = () =>
+            {
+                added++;
+                return Task.CompletedTask;
+            },
+        };
+        RenderedMarkup panel = await RenderedMarkup.StartAsync<SendsPanel>(parameters, MixerServices);
+        Assert.Contains("Add bus", panel.Values("aria-label"));
+        await panel.RaiseAsync("onclick", new MouseEventArgs());
+        Assert.Equal(1, added);
+        await panel.DisposeServicesAsync();
+    }
+
     /// <summary>Each send names its bus, and its level is a knob that says which send it sets.</summary>
     [Fact]
     public async Task ASendNamesItsBusAndItsKnob()

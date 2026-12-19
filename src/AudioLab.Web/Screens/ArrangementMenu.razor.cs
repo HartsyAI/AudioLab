@@ -36,6 +36,10 @@ public sealed partial class ArrangementMenu : IDisposable
     // A second press while an add or a rename is on its way would send a second command.
     private bool _busy;
 
+    private TrackId? _removing;
+
+    private string? _removeError;
+
     /// <summary>The document.</summary>
     [Parameter, EditorRequired]
     public ProjectDocument Document { get; set; } = null!;
@@ -85,6 +89,8 @@ public sealed partial class ArrangementMenu : IDisposable
             TrackGroup? group = SelectedGroup;
             List<MenuItem> items =
             [
+                Item(Shortcuts.TrackUp, Shortcuts.TrackUp.Name, !CanMove(track, MoveDirection.Up)),
+                Item(Shortcuts.TrackDown, Shortcuts.TrackDown.Name, !CanMove(track, MoveDirection.Down)),
                 Item(Shortcuts.SectionAdd, Shortcuts.SectionAdd.Name, off || _busy || section is not null),
                 Item(Shortcuts.SectionRename, section is null ? "Rename section" : $"Rename section {section.Name}", off || section is null),
                 Item(Shortcuts.GroupCreate, track is null ? "New group from track" : $"New group from {track.Name}", off || _busy || track is null),
@@ -103,9 +109,26 @@ public sealed partial class ArrangementMenu : IDisposable
             }
             items.Add(Item(Shortcuts.SectionDelete, section is null ? "Delete section" : $"Delete section {section.Name}", off || section is null, true));
             items.Add(Item(Shortcuts.GroupUngroup, group is null ? "Ungroup" : $"Ungroup {group.Name}", off || group is null, true));
+            items.Add(Item(Shortcuts.TrackRemove, "Remove track", off || _busy || track is null, true));
             return items;
         }
     }
+
+    private bool CanMove(Track? track, MoveDirection direction) => Actions.CanEdit && !_busy && track is not null
+        && GroupRules.MoveTrack(Document.Tracks, track.Id, direction) is not null;
+
+    internal bool Removing => _removing is not null;
+
+    private Track? RemovalTarget => _removing is { } id ? Document.Tracks.FirstOrDefault(track => track.Id == id) : null;
+
+    private string? RemovalError => !Actions.CanEdit ? Actions.Reason : _removeError;
+
+    private string RemovalText => RemovalTarget switch
+    {
+        { Kind: TrackKind.Bus } bus => $"Remove {bus.Name} and all sends to this bus? You can undo this.",
+        { } track => $"Remove {track.Name} and all its clips? Media files stay in the library. You can undo this.",
+        _ => "This track has already been removed.",
+    };
 
     private string RenameTitle => _renamingGroup is not null ? "Rename group" : "Rename section";
 
@@ -155,6 +178,21 @@ public sealed partial class ArrangementMenu : IDisposable
     {
         if (!Actions.CanEdit)
         {
+            return;
+        }
+        if (id == Shortcuts.TrackRemove.Id && SelectedTrack is { } target && !_busy)
+        {
+            _removing = target.Id;
+            _removeError = null;
+            return;
+        }
+        if (id == Shortcuts.TrackUp.Id || id == Shortcuts.TrackDown.Id)
+        {
+            MoveDirection direction = id == Shortcuts.TrackUp.Id ? MoveDirection.Up : MoveDirection.Down;
+            if (SelectedTrack is { } moving && CanMove(moving, direction))
+            {
+                await OnceAsync(() => Actions.MoveTrack(moving.Id, direction));
+            }
             return;
         }
         if (id.StartsWith(MovePrefix, StringComparison.Ordinal))
@@ -284,6 +322,40 @@ public sealed partial class ArrangementMenu : IDisposable
         _renamingGroup = group;
         _nameDraft = name;
         _renameError = null;
+    }
+
+    internal async Task RemoveAsync()
+    {
+        if (!Actions.CanEdit || _busy || RemovalTarget is not { } track)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            EditResult result = await Actions.RemoveTrack(track.Id);
+            if (result.Succeeded)
+            {
+                RemovalOpenChanged(false);
+            }
+            else
+            {
+                _removeError = result.Refusal;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    internal void RemovalOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            _removing = null;
+            _removeError = null;
+        }
     }
 
     private void CloseRename()

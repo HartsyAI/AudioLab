@@ -1,4 +1,5 @@
 using AudioLab.Core.Model;
+using AudioLab.Core.Rules;
 using AudioLab.Web.Media;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
@@ -28,6 +29,9 @@ public sealed class SessionActions
 
     /// <summary>Adds an instrument track, which holds MIDI clips.</summary>
     public Func<Task> AddInstrumentTrack { get; init; } = () => Task.CompletedTask;
+
+    /// <summary>Adds a bus without moving the selection away from the track that will send to it.</summary>
+    public Func<Task> AddBus { get; init; } = () => Task.CompletedTask;
 
     /// <summary>What can be done to MIDI clips.</summary>
     public MidiActions Midi { get; init; } = new();
@@ -62,6 +66,12 @@ public sealed class SessionActions
 
     /// <summary>Edits one visual property of a track at a time.</summary>
     public AppearanceActions Appearance { get; init; } = new();
+
+    /// <summary>Moves a track one step within the list or its group.</summary>
+    public Func<TrackId, MoveDirection, Task<EditResult>> MoveTrack { get; init; } = (_, _) => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Removes a track after confirmation.</summary>
+    public Func<TrackId, Task<EditResult>> RemoveTrack { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
     /// <summary>Toggles the mute of a track.</summary>
     public Func<TrackId, Task> ToggleMute { get; init; } = _ => Task.CompletedTask;

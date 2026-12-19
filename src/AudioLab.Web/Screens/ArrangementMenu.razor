@@ -1,7 +1,10 @@
 @if (InBrowser)
 {
-    <Menu Id="@MenuId" Icon="true" Label="Sections and groups" Items="Items" OnSelect="ChooseAsync" />
+    <Menu Id="@MenuId" Icon="true" Label="@Shortcuts.ArrangementMenu.Name" Items="Items" OnSelect="ChooseAsync" />
 }
+<Dialog Title="Remove track" Description="@RemovalText" ConfirmText="Remove track" ConfirmVariant="ButtonVariant.Danger"
+        Open="Removing" OpenChanged="RemovalOpenChanged" OnClosed="RestoreFocus" OnConfirm="RemoveAsync"
+        ConfirmDisabled="@(_busy || !Actions.CanEdit || RemovalTarget is null)" Error="@RemovalError" />
 <Dialog Title="@RenameTitle" ConfirmText="@RenameTitle" Open="Renaming" OpenChanged="RenameOpenChanged" OnClosed="RestoreFocus"
         OnConfirm="RenameAsync" ConfirmDisabled="RenameBlock is not null" ConfirmDisabledReason="@RenameBlock" Error="@_renameError">
     <Field Label="Name" Value="@_nameDraft" ValueChanged="NameChanged" MaxLength="ProjectLimits.MaxName" />
