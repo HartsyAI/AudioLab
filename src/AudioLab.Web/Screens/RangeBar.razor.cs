@@ -176,6 +176,8 @@ public sealed partial class RangeBar : IDisposable
         finally
         {
             _busy = false;
+            // A page shortcut runs outside this component's button event and needs its own final render.
+            StateHasChanged();
         }
     }
 }
