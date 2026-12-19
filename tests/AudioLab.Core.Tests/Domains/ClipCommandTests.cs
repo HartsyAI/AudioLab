@@ -33,7 +33,7 @@ public sealed class ClipCommandTests
     {
         ProjectDocument before = _rig.Project;
         AddAudioTrack place = new() { Project = _rig.Id, Name = "Beat", Media = _media, Start = 3.5, Duration = 5 };
-        _rig.RefusedWith(place with { Duration = 0 }, CommandErrorCode.OutOfRange);
+        _rig.RefusedWith(place with { Duration = 0 }, CommandErrorCode.Invalid);
         Assert.Equal(before, _rig.Project);
         Assert.Equal(0, _rig.History.UndoCount);
         IReadOnlyList<string> ids = _rig.Created(place);
