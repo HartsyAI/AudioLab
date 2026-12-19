@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
+using AudioLab.Audio.Tests.Support;
 using AudioLab.Core.Model;
 using AudioLab.Server.Render;
 using static AudioLab.Server.Tests.ExportTestSupport;
@@ -55,6 +56,36 @@ public sealed class InstrumentBounceTests
         using MemoryStream expected = new();
         await stem.CopyToAsync(expected);
         Assert.Equal(expected.ToArray(), actual);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALongerTrackCannotCutOffASamplersOneShotOrRelease(bool oneShot)
+    {
+        await using RunningServer server = await RunningServer.StartAsync();
+        ProjectId project = await CreateProjectAsync(server);
+        MediaSummary sample = await UploadAsync(server, TestWav.Build(SampleEncoding.Pcm16, 1, 48000, 240000, (_, _) => 0.25));
+        string track = await InstrumentAsync(server, project, "Sampler");
+        await ApplyAsync(server, _owner, project, "instrument_set_sample", $"\"track\":\"{track}\",\"sample\":\"{sample.Id}\"");
+        if (oneShot)
+        {
+            await ApplyAsync(server, _owner, project, "instrument_set_one_shot", $"\"track\":\"{track}\",\"oneShot\":true");
+        }
+        await NotesAsync(server, project, track, 1);
+        string other = await InstrumentAsync(server, project, "Soft Keys");
+        await NotesAsync(server, project, other, 20);
+        using HttpResponseMessage response = await server.Client.PostAsync($"/api/projects/{project.Value}/export/instrument/{track}", null);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        MediaSummary file = (await response.Content.ReadFromJsonAsync(MediaJsonContext.Default.MediaSummary))!;
+        Assert.True(file.Duration > 1, $"The sampler was cut off at {file.Duration} seconds.");
+        WavInfo wave = WavInfo.Parse(await server.Client.GetByteArrayAsync($"/api/media/{file.Id}/content"));
+        Assert.True(wave.Sample(48001, 0) > 0);
+        if (oneShot)
+        {
+            Assert.Equal(5.5, file.Duration, 4);
+            Assert.True(wave.Sample(263000, 0) > 0);
+        }
     }
 
     [Fact]

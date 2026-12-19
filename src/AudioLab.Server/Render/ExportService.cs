@@ -94,7 +94,13 @@ public sealed class ExportService(
                 {
                     throw new ExportRefusedException(ExportRefusal.Empty, reason);
                 }
-                document = document with { Name = $"{track.Name} (audio)" };
+                // Sampler tails are measured from the document's audible end. Keep it identical to the bounce range.
+                document = document with
+                {
+                    Name = $"{track.Name} (audio)",
+                    Tracks = [track with { Sends = [] }],
+                    Groups = [.. document.Groups.Where(group => group.Id == track.Group)],
+                };
                 request = request with { End = track.MidiClips.Where(clip => !clip.Muted).Max(ClipRules.EndOf) };
             }
             CheckTracks(document, request);

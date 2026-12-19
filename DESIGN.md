@@ -1343,5 +1343,5 @@ Each phase ships on its own. SwarmUI users stay on the extension's DAW until the
 | 2026-12-19 | The range bar shows the selection start, end and elapsed time with the existing Counter. |
 | 2026-12-19 | D37 documents saving a clip’s visible source interval in Media as an independent WAV. It remains Proposed. |
 | 2026-12-19 | D25 adds the drum render source and Render to track. The export goes to Media before one placement command. D25 remains Proposed. |
+| 2026-12-19 | D40 (Proposed) covers instrument bounce using the same mixer and stem isolation as export. The selected track alone determines the sampler tail. |
 | 2026-12-19 | D82 (Proposed) adds LRC and SRT downloads to the Lyrics tab. A trimmed clip exports only its visible words at their positions on the timeline. |
-| 2026-12-19 | D40 (Proposed) covers instrument bounce using the same mixer, stem isolation and tail calculation as export. |
