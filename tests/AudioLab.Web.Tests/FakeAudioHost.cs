@@ -52,6 +52,9 @@ internal sealed class FakeAudioHost : IAudioHost, IAudioOutputs
 
     public double BufferMilliseconds => 93;
 
+    /// <inheritdoc />
+    public double LatencySeconds { get; set; }
+
     public async Task StartAsync(string baseAddress, int budgetMilliseconds, CancellationToken cancellationToken)
     {
         Calls.Add($"start {baseAddress} {budgetMilliseconds}");

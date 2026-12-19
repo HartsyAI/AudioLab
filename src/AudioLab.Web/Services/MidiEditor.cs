@@ -156,6 +156,31 @@ public sealed class MidiEditor(LiveProject live)
         }
     }
 
+    /// <summary>Saves the take against its original project, even if the selection has since moved.</summary>
+    public async Task<MidiImportOutcome> SaveAsync(
+        IMidiTransfer transfer, ProjectId project, TrackId track, MidiTake take, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transfer);
+        ArgumentNullException.ThrowIfNull(take);
+        if (transfer.Unavailable is { } unavailable)
+        {
+            return new MidiImportOutcome(EditResult.Refused(unavailable), null);
+        }
+        try
+        {
+            MidiTakeResult result = await transfer.SaveAsync(project, track, take, cancellationToken);
+            bool held = live.Document?.Id == project && await live.WaitForRevisionAsync(result.Revision, cancellationToken);
+            return held
+                ? new MidiImportOutcome(EditResult.Applied(changed: true, [result.Clip]), null)
+                : new MidiImportOutcome(EditResult.Applied(changed: true, []), LateClip);
+        }
+        catch (Exception exception) when (exception is ApiException or UploadInterruptedException or HttpRequestException or TimeoutException
+            or OperationCanceledException or ObjectDisposedException)
+        {
+            return new MidiImportOutcome(EditResult.Refused(exception.Message), null);
+        }
+    }
+
     /// <summary>Sets the grid the project snaps to.</summary>
     public Task<EditResult> SetGridAsync(string grid)
     {

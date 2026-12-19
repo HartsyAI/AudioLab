@@ -61,7 +61,7 @@ internal sealed partial class BrowserMidi : IMidiPorts
     }
 
     /// <inheritdoc />
-    public async Task ListenAsync(int index, Action<int, int, int> receive, Action disconnect)
+    public async Task ListenAsync(int index, Action<int, int, int, double> receive, Action disconnect)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         JSObject port = _ports[index];
@@ -104,13 +104,14 @@ internal sealed partial class BrowserMidi : IMidiPorts
                 }
                 using JSObject data = message.GetPropertyAsJSObject("data")!;
                 int length = data.GetPropertyAsInt32("length");
+                double age = Math.Max(0, Now() - message.GetPropertyAsDouble("timeStamp")) / 1000;
                 if (length == 3)
                 {
-                    receive(data.GetPropertyAsInt32("0"), data.GetPropertyAsInt32("1"), data.GetPropertyAsInt32("2"));
+                    receive(data.GetPropertyAsInt32("0"), data.GetPropertyAsInt32("1"), data.GetPropertyAsInt32("2"), age);
                 }
                 else if (length == 1 && data.GetPropertyAsInt32("0") == 255)
                 {
-                    receive(255, 0, 0);
+                    receive(255, 0, 0, age);
                 }
             }, null);
             Add(port, "midimessage", _messages);
@@ -161,6 +162,9 @@ internal sealed partial class BrowserMidi : IMidiPorts
             listener.Dispose();
         }
     }
+
+    [JSImport("globalThis.performance.now")]
+    private static partial double Now();
 
     [JSImport("globalThis.navigator.requestMIDIAccess")]
     [return: JSMarshalAs<JSType.Promise<JSType.Object>>]

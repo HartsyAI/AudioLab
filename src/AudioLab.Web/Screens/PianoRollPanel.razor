@@ -11,6 +11,7 @@
             {
                 <Button Variant="ButtonVariant.Primary" Name="Add MIDI clip" Shortcut="@Shortcuts.AddMidiClip.Display" Disabled="@(!Actions.CanEdit)"
                         DisabledReason="@Actions.Reason" OnClick="() => AddAsync(track)" id="@AddId">Add MIDI clip</Button>
+                <MidiKeyboard @key="(Document.Id, track.Id)" Track="track.Id" Document="Document" Actions="Actions" />
                 <MidiFileButtons Project="Document.Id" CanEdit="Actions.CanEdit" Reason="@Actions.Reason"
                                  OnChosen="chosen => ImportChosenAsync(track, chosen)" />
             }

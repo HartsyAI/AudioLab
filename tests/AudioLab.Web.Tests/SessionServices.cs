@@ -34,6 +34,7 @@ internal static class SessionServices
         services.TryAddSingleton<IAuditionSink>(provider =>
             new PlaybackService(new FakeAudioHost { Available = false }, new HttpClient(), provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<IMidiTransfer, UnavailableMidiTransfer>();
+        services.TryAddSingleton(MidiAccess.Current);
         services.TryAddSingleton<ILyricsModels, UnavailableLyricsModels>();
         services.TryAddSingleton<LiveProjectFactory>();
         services.TryAddSingleton<SessionClient>();

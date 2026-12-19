@@ -11,6 +11,24 @@ public sealed class MidiTransferTests
 {
     private static readonly Uri _site = new("http://audiolab.test/lab/");
 
+    /// <summary>Recorded MIDI keeps its timestamps and uses the application's base address.</summary>
+    [Fact]
+    public async Task RecordedMidiKeepsTheSitePrefix()
+    {
+        MidiTake take = new(1.25, 2, [new(60, 0.1, 0.7, 92)], [new(0.35, 64, 127)]);
+        MidiTakeResult expected = new("clip", 12);
+        byte[] answer = JsonSerializer.SerializeToUtf8Bytes(expected, ApiJsonContext.Default.MidiTakeResult);
+        using RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.Created, answer, "application/json");
+        using HttpClient client = new(handler, false) { BaseAddress = _site };
+        MidiTakeResult result = await new MidiTransfer(client).SaveAsync(ProjectId.From("song"), TrackId.From("keys"), take);
+        Assert.Equal(expected, result);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("/lab/api/projects/song/tracks/keys/midi/takes", sent.Path);
+        Assert.Equal("application/json", sent.ContentType);
+        Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(take, ApiJsonContext.Default.MidiTake), sent.Body);
+    }
+
     /// <summary>Names cannot inject query parameters and MIDI bytes are sent without text encoding.</summary>
     [Fact]
     public async Task ImportPreservesTheFileAndEscapesTheClipNameUnderTheSitePrefix()

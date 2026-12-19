@@ -13,6 +13,10 @@ internal sealed class UnavailableMidiTransfer : IMidiTransfer
     public string? Unavailable => Reason;
 
     /// <inheritdoc />
+    public Task<MidiTakeResult> SaveAsync(ProjectId project, TrackId track, MidiTake take, CancellationToken cancellationToken = default) =>
+        throw new InvalidOperationException(Reason);
+
+    /// <inheritdoc />
     /// <exception cref="InvalidOperationException">Always: nothing is sent, and a success is never made up.</exception>
     public Task<MidiImportResult> ImportAsync(
         ProjectId project,

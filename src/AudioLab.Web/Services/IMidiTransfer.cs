@@ -16,6 +16,9 @@ public interface IMidiTransfer
     /// <summary>Why a file cannot be imported or exported now, in one sentence, or null when it can.</summary>
     public string? Unavailable { get; }
 
+    /// <summary>Saves a recorded performance as one clip on an instrument track.</summary>
+    public Task<MidiTakeResult> SaveAsync(ProjectId project, TrackId track, MidiTake take, CancellationToken cancellationToken = default);
+
     /// <summary>Sends a .mid file as a new clip on an instrument track, starting at a time on the timeline.</summary>
     /// <param name="project">The open project.</param>
     /// <param name="track">The instrument track the clip goes on.</param>
