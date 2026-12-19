@@ -104,6 +104,9 @@ public sealed partial class ArrangementMenu : IDisposable
                 Item(Shortcuts.TrackDuplicate, Shortcuts.TrackDuplicate.Name, off || _busy || track is null),
                 Item(Shortcuts.SectionAdd, Shortcuts.SectionAdd.Name, off || _busy || section is not null),
                 Item(Shortcuts.SectionRename, section is null ? "Rename section" : $"Rename section {section.Name}", off || section is null),
+                new(EditSection, "Section timing and colour…", string.Empty, Disabled: off || _busy || section is null),
+                new(BuildSections, "Sections from markers…", string.Empty, Disabled: off || _busy || Document.Markers.Count == 0),
+                new(NameClips, "Name clips after sections…", string.Empty, Disabled: off || _busy || Document.Sections.Count == 0),
                 Item(Shortcuts.GroupCreate, track is null ? "New group from track" : $"New group from {track.Name}", off || _busy || track is null),
                 Item(Shortcuts.GroupRename, group is null ? "Rename group" : $"Rename group {group.Name}", off || group is null),
                 Item(Shortcuts.GroupUp, Shortcuts.GroupUp.Name, !CanMoveGroup(group, MoveDirection.Up)),
@@ -200,6 +203,11 @@ public sealed partial class ArrangementMenu : IDisposable
     {
         if (!Actions.CanEdit)
         {
+            return;
+        }
+        if (id is EditSection or BuildSections or NameClips)
+        {
+            BeginSectionTool(id);
             return;
         }
         if (id == Shortcuts.ClipSplit.Id || id == Shortcuts.ClipDuplicate.Id || id == Shortcuts.ClipDelete.Id)
