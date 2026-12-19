@@ -12,7 +12,7 @@ using HartsyInference.ModelAssets.Tokenizers;
 namespace AudioLab.Server.Generation;
 
 /// <summary>Runs Open Small using only the four installed files and the engine's embedded T5 tokenizer.</summary>
-internal sealed class StableAudioGenerator : ISoundGenerator
+internal sealed class StableAudioGenerator : ISoundGenerator<StableAudioFiles>
 {
     /// <inheritdoc />
     public (float[] Left, float[] Right) Generate(StableAudioFiles files, GenerateSound request, CancellationToken cancellationToken)

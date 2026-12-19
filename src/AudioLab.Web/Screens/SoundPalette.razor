@@ -1,11 +1,16 @@
 <Button Name="Sound palette" OnClick="OpenAsync" Disabled="@((Reason ?? _status) is not null)"
         DisabledReason="@(Reason ?? _status)">Palette</Button>
 <Dialog Title="Sound palette" Open="_open" OpenChanged="SetOpen" ConfirmText="Close" OnConfirm="Close" ShowCancel="false"
-        Description="Stable Audio Open Small saves each result in Media. This session shows the latest 12 here." Error="@_error">
+        Description="Each result is saved in Media. This session shows the latest 12 here." Error="@_error">
     <div class="palette-row">
         <Segmented Label="Palette type" Words="true" Items="_kinds" @bind-Value="_kind" />
         <Segmented Label="Number of sounds" Words="true" Items="_counts" @bind-Value="_count" />
     </div>
+    @if (Model is { } model)
+    {
+        <Segmented Label="Palette engine" Words="true" Items="@_sounds.Items(_kind == "loop", _status)" Value="@model.Model"
+                   ValueChanged="ChooseSound" />
+    }
     <Field Label="Describe a sound" Value="@_prompt" ValueChanged="SetPrompt" Multiline="true" MaxLength="GenerateSound.MaxPrompt" />
     <div class="palette-row">
         <Field Label="@DurationLabel" @bind-Value="_seconds" MaxLength="6" />
@@ -40,8 +45,8 @@
                             DisabledReason="@(missing ?? EditBlock)">New track</Button>
                     <Button OnClick="() => PlaceAsync(sound, true)" Disabled="@((missing ?? PadBlock) is not null)"
                             DisabledReason="@(missing ?? PadBlock)">New pad</Button>
-                    <Button OnClick="() => RunAsync(sound.Variation(), 1)" Disabled="@(JobBlock is not null)"
-                            DisabledReason="@JobBlock">Variation</Button>
+                    <Button OnClick="() => RunAsync(sound.Variation(), 1)" Disabled="@(VariationBlock(sound.Request) is not null)"
+                            DisabledReason="@VariationBlock(sound.Request)">Variation</Button>
                 </div>
             </div>
         }

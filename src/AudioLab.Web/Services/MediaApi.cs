@@ -37,12 +37,12 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
     private const string SoundEndpoint = "api/generation/sound";
 
     /// <summary>Checks availability and duration of the local sound model without loading its weights.</summary>
-    public Task<SoundInventory> SoundModelAsync(CancellationToken cancellationToken) =>
+    public Task<SoundInventory[]> SoundModelsAsync(CancellationToken cancellationToken) =>
         RunAsync(async () =>
         {
             using HttpResponseMessage response = await http.GetAsync(SoundEndpoint, cancellationToken);
             await ApiAnswers.EnsureAsync(response, cancellationToken);
-            return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.SoundInventory, cancellationToken);
+            return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.SoundInventoryArray, cancellationToken);
         }, cancellationToken);
 
     /// <summary>Waits for a stereo sound or instrumental to be stored in Media.</summary>

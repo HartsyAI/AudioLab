@@ -24,7 +24,8 @@ internal sealed partial record SoundSettings(string Seconds = "5", string Steps 
             description += $", {Math.Round(tempo, MidpointRounding.AwayFromZero)} BPM";
         }
         int steps = Integer(Steps);
-        return new GenerateSound(model, description, Duration, steps == 8 ? null : steps, Seed.Length == 0 ? null : Integer(Seed));
+        return new GenerateSound(model, description, Duration, model == "stableaudio" && steps != 8 ? steps : null,
+            Seed.Length == 0 ? null : Integer(Seed));
     }
 
     [GeneratedRegex(@"\bBPM\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

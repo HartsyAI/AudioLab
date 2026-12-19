@@ -95,10 +95,9 @@ public sealed partial class GeneratePanel : IDisposable
         {
             if (!Speech)
             {
-                SoundInventory sound = await Api.SoundModelAsync(_panel.Token);
-                _model = sound.Model;
-                _maxSeconds = sound.MaxSeconds;
-                _setup = sound.Setup;
+                _sounds.Models = [];
+                _sounds.Models = await Api.SoundModelsAsync(_panel.Token);
+                ReadSound();
                 return;
             }
             SpeechInventory inventory = await Api.SpeechVoicesAsync(_panel.Token);

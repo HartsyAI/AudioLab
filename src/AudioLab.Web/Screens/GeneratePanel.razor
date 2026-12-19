@@ -4,7 +4,14 @@
         <Segmented Label="Generation type" Words="true" Items="Modes" Value="@_mode" ValueChanged="SelectAsync" />
     </div>
     <div class="settings">
-        <span>@(Speech ? "Kokoro · English" : "Stable Audio Open Small")</span>
+        @if (Speech)
+        {
+            <span>Kokoro · English</span>
+        }
+        else if (_sounds.Models.Count > 0)
+        {
+            <Segmented Label="Generation engine" Words="true" Items="_sounds.Items(Music, _status)" Value="@_model" ValueChanged="ChooseSound" />
+        }
         <SoundPalette Document="Document" Actions="Actions" Reason="@_status" />
         @if (!_busy)
         {
@@ -64,11 +71,14 @@
 </aside>
 
 <Dialog Open="_soundOpen" OpenChanged="SetSoundOpen" Title="Sound settings"
-        Description="Stable Audio Open Small generates instrumentals and sound effects from a description."
+        Description="@(_sounds.Selected(Music)?.Name ?? string.Empty)"
         ConfirmText="Apply" ConfirmDisabled="@(_soundDraft.Error(_maxSeconds) is not null)"
         ConfirmDisabledReason="@_soundDraft.Error(_maxSeconds)" OnConfirm="ApplySound">
     <Field Label="@($"Seconds (1 to {_maxSeconds})")" MaxLength="6" Value="@_soundDraft.Seconds" ValueChanged="SetSeconds" />
-    <Field Label="Steps (1 to 100)" MaxLength="3" Value="@_soundDraft.Steps" ValueChanged="SetSteps" />
+    @if (_model == "stableaudio")
+    {
+        <Field Label="Steps (1 to 100)" MaxLength="3" Value="@_soundDraft.Steps" ValueChanged="SetSteps" />
+    }
     <Field Label="Seed" Placeholder="Random" MaxLength="10" Value="@_soundDraft.Seed" ValueChanged="SetSeed" />
 </Dialog>
 

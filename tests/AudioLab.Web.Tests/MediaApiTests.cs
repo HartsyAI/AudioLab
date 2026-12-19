@@ -26,16 +26,37 @@ public sealed class MediaApiTests
         Assert.NotNull((settings with { Seconds = "11.89" }).Error(11.88));
         Assert.NotNull((settings with { Seed = "-1" }).Error(11.88));
         Assert.NotNull((settings with { Steps = "0" }).Error(11.88));
+        Assert.Equal(new GenerateSound("audiogen", "Rain", 4.5, Seed: 0), settings.Request("audiogen", "Rain", null));
+        Assert.Equal(new GenerateSound("musicgen", "Piano, 95 BPM", 4.5, Seed: 0), settings.Request("musicgen", "Piano", 95));
+    }
+
+    /// <summary>Music and sound have separate choices, even when a previously selected model is missing.</summary>
+    [Fact]
+    public void ModelChoicesStayWithTheirGenerationMode()
+    {
+        SoundInventory music = new("musicgen", "MusicGen Small", 32000, 30, null);
+        SoundInventory audio = new("audiogen", "AudioGen Medium", 16000, 30, null);
+        SoundInventory stable = new("stableaudio", "Stable Audio Open Small", 44100, 11.88, "Missing files");
+        SoundChoices choices = new() { Models = [stable, music, audio] };
+        Assert.Equal(music, choices.Selected(true));
+        Assert.Equal(audio, choices.Selected(false));
+        Assert.Equal(["stableaudio", "musicgen"], choices.Items(true, null).Select(item => item.Id));
+        Assert.Equal(["stableaudio", "audiogen"], choices.Items(false, null).Select(item => item.Id));
+        choices.Choose(true, "stableaudio");
+        Assert.Equal(stable, choices.Selected(true));
+        Assert.Equal(audio, choices.Selected(false));
+        choices.Models = [];
+        Assert.Null(choices.Selected(true));
     }
 
     /// <summary>Sound generation uses the app base and sends no seed or step override by default.</summary>
     [Fact]
     public async Task GeneratesSoundWithDefaults()
     {
-        SoundInventory model = new("stableaudio", 11.88, null);
-        byte[] body = JsonSerializer.SerializeToUtf8Bytes(model, MediaJsonContext.Default.SoundInventory);
+        SoundInventory model = new("stableaudio", "Stable Audio Open Small", 44100, 11.88, null);
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes([model], MediaJsonContext.Default.SoundInventoryArray);
         RecordingHandler list = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
-        Assert.Equal(model, await Api(list).SoundModelAsync(CancellationToken.None));
+        Assert.Equal(model, Assert.Single(await Api(list).SoundModelsAsync(CancellationToken.None)));
         Assert.Equal("/audiolab/api/generation/sound", Assert.Single(list.Requests).Path);
         RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.Created, Encoding.UTF8.GetBytes(Summary), "application/json");
         GenerateSound request = new SoundSettings().Request(model.Model, "Rain", 120);
