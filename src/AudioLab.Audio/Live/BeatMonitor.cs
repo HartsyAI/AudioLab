@@ -12,7 +12,6 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
     private MixerGraph? _graph;
     private CancellationTokenSource? _loading;
     private long _end;
-    private long _repeatAt;
 
     internal void Stop()
     {
@@ -24,7 +23,7 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
     {
         Stop();
         ProjectDocument document = ProjectJson.Read(json);
-        BeatRender render = BeatRender.Prepare(document, 0, loop ? 2 : 1)
+        BeatRender render = BeatRender.Prepare(document, 0)
             ?? throw new ArgumentException("No sample has a step to play.", nameof(json));
         using CancellationTokenSource stop = new();
         _loading = stop;
@@ -43,11 +42,9 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
                 }
                 length = sample.Frames;
             }
-            PlanOptions options = new() { SampleRate = cache.SampleRate, Cache = cache, Sources = render.Sources };
+            PlanOptions options = new() { SampleRate = cache.SampleRate, Cache = cache, Sources = loop ? render.LoopSources : render.Sources };
             RenderPlan plan = RenderPlan.Create(render.Document, NoMedia.Instance, options);
-            // Play the first pass once, then repeat the second. A fully swung last step lands on the next downbeat.
-            _repeatAt = loop ? RenderPlan.Frames(render.LoopSeconds, cache.SampleRate) : 0;
-            _end = loop ? RenderPlan.Frames(2 * render.LoopSeconds, cache.SampleRate) : Math.Max(1, length);
+            _end = loop ? long.MaxValue : Math.Max(1, length);
             _graph = new MixerGraph(plan, frames);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -63,33 +60,23 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
         }
     }
 
-    // Never allocate, fetch or wait on the audio path. A wrap can land anywhere inside a worklet chunk.
+    // Never allocate, fetch or wait on the audio path. The source tracks all overlapping hits on one clock.
     internal bool Mix(Span<float> left, Span<float> right)
     {
         if (_graph is not { } graph)
         {
             return false;
         }
-        int done = 0;
-        while (done < left.Length)
+        int count = (int)Math.Min(left.Length, _end - graph.Position);
+        graph.Render(_left.AsSpan(0, count), _right.AsSpan(0, count));
+        for (int i = 0; i < count; i++)
         {
-            int count = (int)Math.Min(left.Length - done, _end - graph.Position);
-            graph.Render(_left.AsSpan(0, count), _right.AsSpan(0, count));
-            for (int i = 0; i < count; i++)
-            {
-                left[done + i] = Math.Clamp(left[done + i] + _left[i], -1, 1);
-                right[done + i] = Math.Clamp(right[done + i] + _right[i], -1, 1);
-            }
-            done += count;
-            if (graph.Position == _end)
-            {
-                if (_repeatAt == 0)
-                {
-                    _graph = null;
-                    break;
-                }
-                graph.Seek(_repeatAt);
-            }
+            left[i] = Math.Clamp(left[i] + _left[i], -1, 1);
+            right[i] = Math.Clamp(right[i] + _right[i], -1, 1);
+        }
+        if (graph.Position == _end)
+        {
+            _graph = null;
         }
         return true;
     }

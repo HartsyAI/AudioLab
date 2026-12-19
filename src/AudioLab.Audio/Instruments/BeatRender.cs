@@ -31,6 +31,7 @@ public sealed class BeatRender
         LoopSeconds = pass;
         EndSeconds = pass * repeats + 1;
         Sources = new Factory(step, pass, repeats);
+        LoopSources = new Factory(step, pass, long.MaxValue);
     }
 
     /// <summary>The isolated input for the mixer. Supply <see cref="Sources"/> to the plan.</summary>
@@ -47,6 +48,8 @@ public sealed class BeatRender
 
     /// <summary>Creates a fresh drum source when the mixer prepares the isolated track.</summary>
     public ITrackSourceFactory Sources { get; }
+
+    internal ITrackSourceFactory LoopSources { get; }
 
     /// <summary>Prepares a pattern. Returns null if there is no assigned hit to play.</summary>
     public static BeatRender? Prepare(ProjectDocument project, double destination, int repeats = 1)
@@ -65,7 +68,7 @@ public sealed class BeatRender
             : null;
     }
 
-    private sealed class Factory(double step, double pass, int repeats) : ITrackSourceFactory
+    private sealed class Factory(double step, double pass, long repeats) : ITrackSourceFactory
     {
         public ITrackSource? Create(ProjectDocument document, Track track, AudioFormat format, IPlanMedia media)
         {
@@ -84,24 +87,20 @@ public sealed class BeatRender
                 {
                     throw new ArgumentException("The drum sample must be at the plan rate.", nameof(media));
                 }
-                long[] hits = Hits(lane, document.BeatPattern.Swing, format.SampleRate);
+                double[] hits = Hits(lane, document.BeatPattern.Swing);
                 parts.Add(new BeatSource.Part(sample, (float)lane.Gain, hits));
             }
-            return new BeatSource([.. parts]);
+            return new BeatSource([.. parts], pass, repeats);
         }
 
-        private long[] Hits(BeatLane lane, double swing, int rate)
+        private double[] Hits(BeatLane lane, double swing)
         {
-            List<long> starts = [];
-            for (int repeat = 0; repeat < repeats; repeat++)
+            List<double> starts = [];
+            for (int i = 0; i < lane.Steps.Count; i++)
             {
-                for (int i = 0; i < lane.Steps.Count; i++)
+                if (lane.Steps[i])
                 {
-                    if (lane.Steps[i])
-                    {
-                        double time = repeat * pass + BeatRules.StepStart(i, step, swing);
-                        starts.Add(RenderPlan.Frames(time, rate));
-                    }
+                    starts.Add(BeatRules.StepStart(i, step, swing));
                 }
             }
             return [.. starts];

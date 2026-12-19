@@ -97,6 +97,24 @@ public sealed class LiveHostTests
         Assert.Single(clips.Fetched);
     }
 
+    [Fact]
+    public async Task ALoopKeepsEveryHitThatIsStillRinging()
+    {
+        FakeClips clips = Clips("tone");
+        clips.Audio[MediaId.From("tone")] = Signals.Constant(0.2f, 0.5, Rate);
+        LiveHost host = HostOf(clips);
+        await host.AuditionBeatAsync(Preview("tone"), true);
+        for (int offset = 0; offset < Rate; offset += Chunk)
+        {
+            byte[] chunk = host.RenderChunk();
+            for (int i = 0; i < Chunk; i++)
+            {
+                int ringing = Math.Min(4, 1 + (offset + i) / 1000);
+                Assert.Equal(0.1f * ringing, Left(chunk, i), 5);
+            }
+        }
+    }
+
     [Theory]
     [InlineData(120, false)]
     [InlineData(138, false)]
@@ -110,17 +128,22 @@ public sealed class LiveHostTests
         BeatLane lane = drum.BeatPattern.Lanes[0] with { Steps = [first, true] };
         BeatPattern pattern = drum.BeatPattern with { Steps = 2, Swing = 1, Lanes = [lane] };
         await host.AuditionBeatAsync(ProjectJson.Write(drum with { Bpm = bpm, BeatPattern = pattern }), true);
-        long start = RenderPlan.Frames(30 / bpm, Rate);
-        long end = RenderPlan.Frames(60 / bpm, Rate);
+        double period = 30 / bpm;
+        long end = RenderPlan.Frames(6 * period, Rate);
+        int pass = 0;
         float downbeat = first ? 0.5f : 0.25f;
-        for (int offset = 0; offset < 3 * end; offset += Chunk)
+        for (int offset = 0; offset < end; offset += Chunk)
         {
             byte[] chunk = host.RenderChunk();
             for (int i = 0; i < Chunk; i++)
             {
                 long frame = offset + i;
-                long phase = frame < start ? frame : (frame - start) % (end - start);
-                float hit = frame >= start ? downbeat : first ? 0.25f : 0;
+                if (frame == RenderPlan.Frames((pass + 1) * period, Rate))
+                {
+                    pass++;
+                }
+                long phase = frame - RenderPlan.Frames(pass * period, Rate);
+                float hit = pass > 0 ? downbeat : first ? 0.25f : 0;
                 Assert.Equal(phase == 0 ? hit : phase == 1 ? hit * 0.6f : 0, Left(chunk, i), 5);
             }
         }
