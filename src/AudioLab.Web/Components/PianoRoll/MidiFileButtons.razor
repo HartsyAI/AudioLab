@@ -6,5 +6,8 @@
     }
     <Button Name="Import MIDI file" Disabled="@(Transfer.Unavailable is not null || !CanEdit)"
             DisabledReason="@(Transfer.Unavailable ?? Reason)" OnClick="Choose">Import .mid</Button>
-    <MidiExportButton Project="Project" Clip="Clip" />
+    @if (Clip is { } clip)
+    {
+        <MidiExportButton Project="Project" Clip="clip" />
+    }
 </span>

@@ -1,7 +1,8 @@
 <div class="piano-roll" role="region" aria-label="Piano roll">
     @if (Open is { } open)
     {
-        <RollEditor Document="Document" Track="open.Track" Clip="open.Clip" Actions="Actions" />
+        <RollEditor Document="Document" Track="open.Track" Clip="open.Clip" Actions="Actions"
+                    OnImport="chosen => ImportChosenAsync(open.Track, chosen)" />
     }
     else
     {
@@ -10,6 +11,8 @@
             {
                 <Button Variant="ButtonVariant.Primary" Name="Add MIDI clip" Shortcut="@Shortcuts.AddMidiClip.Display" Disabled="@(!Actions.CanEdit)"
                         DisabledReason="@Actions.Reason" OnClick="() => AddAsync(track)" id="@AddId">Add MIDI clip</Button>
+                <MidiFileButtons Project="Document.Id" CanEdit="Actions.CanEdit" Reason="@Actions.Reason"
+                                 OnChosen="chosen => ImportChosenAsync(track, chosen)" />
             }
             else if (!HasInstrument)
             {
