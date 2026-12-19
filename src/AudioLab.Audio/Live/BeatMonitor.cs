@@ -12,7 +12,7 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
     private MixerGraph? _graph;
     private CancellationTokenSource? _loading;
     private long _end;
-    private bool _loop;
+    private long _repeatAt;
 
     internal void Stop()
     {
@@ -24,7 +24,8 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
     {
         Stop();
         ProjectDocument document = ProjectJson.Read(json);
-        BeatRender render = BeatRender.Prepare(document, 0) ?? throw new ArgumentException("No sample has a step to play.", nameof(json));
+        BeatRender render = BeatRender.Prepare(document, 0, loop ? 2 : 1)
+            ?? throw new ArgumentException("No sample has a step to play.", nameof(json));
         using CancellationTokenSource stop = new();
         _loading = stop;
         try
@@ -44,8 +45,9 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
             }
             PlanOptions options = new() { SampleRate = cache.SampleRate, Cache = cache, Sources = render.Sources };
             RenderPlan plan = RenderPlan.Create(render.Document, NoMedia.Instance, options);
-            _loop = loop;
-            _end = Math.Max(1, loop ? RenderPlan.Frames(render.LoopSeconds, cache.SampleRate) : length);
+            // Play the first pass once, then repeat the second. A fully swung last step lands on the next downbeat.
+            _repeatAt = loop ? RenderPlan.Frames(render.LoopSeconds, cache.SampleRate) : 0;
+            _end = loop ? RenderPlan.Frames(2 * render.LoopSeconds, cache.SampleRate) : Math.Max(1, length);
             _graph = new MixerGraph(plan, frames);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -81,12 +83,12 @@ internal sealed class BeatMonitor(IClipSource clips, MediaCache cache, int frame
             done += count;
             if (graph.Position == _end)
             {
-                if (!_loop)
+                if (_repeatAt == 0)
                 {
                     _graph = null;
                     break;
                 }
-                graph.Seek(0);
+                graph.Seek(_repeatAt);
             }
         }
         return true;

@@ -97,6 +97,35 @@ public sealed class LiveHostTests
         Assert.Single(clips.Fetched);
     }
 
+    [Theory]
+    [InlineData(120, false)]
+    [InlineData(138, false)]
+    [InlineData(120, true)]
+    public async Task FullSwingSoundsTheLastHitOnEveryFollowingDownbeat(double bpm, bool first)
+    {
+        FakeClips clips = Clips("kick");
+        clips.Audio[MediaId.From("kick")] = new PcmAudio(Rate, [[0.5f, 0.3f]]);
+        LiveHost host = HostOf(clips);
+        ProjectDocument drum = ProjectJson.Read(Preview("kick"));
+        BeatLane lane = drum.BeatPattern.Lanes[0] with { Steps = [first, true] };
+        BeatPattern pattern = drum.BeatPattern with { Steps = 2, Swing = 1, Lanes = [lane] };
+        await host.AuditionBeatAsync(ProjectJson.Write(drum with { Bpm = bpm, BeatPattern = pattern }), true);
+        long start = RenderPlan.Frames(30 / bpm, Rate);
+        long end = RenderPlan.Frames(60 / bpm, Rate);
+        float downbeat = first ? 0.5f : 0.25f;
+        for (int offset = 0; offset < 3 * end; offset += Chunk)
+        {
+            byte[] chunk = host.RenderChunk();
+            for (int i = 0; i < Chunk; i++)
+            {
+                long frame = offset + i;
+                long phase = frame < start ? frame : (frame - start) % (end - start);
+                float hit = frame >= start ? downbeat : first ? 0.25f : 0;
+                Assert.Equal(phase == 0 ? hit : phase == 1 ? hit * 0.6f : 0, Left(chunk, i), 5);
+            }
+        }
+    }
+
     [Fact]
     public async Task AOneShotEndsAtTheSampleBoundaryAndReusesTheArrangementsDecodedFile()
     {
