@@ -98,6 +98,14 @@ public sealed class SessionEditor(LiveProject live)
             new DeleteRange { Project = project, Start = range.Start, End = range.End, Tracks = range.Tracks }, gesture));
     }
 
+    /// <summary>Places a copy of the selected audio from the take over the other layers at the same time.</summary>
+    public Task<EditResult> UseTakeAsync(TrackId track, ClipId clip, ArrangementRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
+            new UseTake { Project = project, Track = track, Clip = clip, Start = range.Start, End = range.End }, gesture));
+    }
+
     /// <summary>Splits the selected tracks at the two edges as a single edit.</summary>
     public Task<EditResult> SplitRangeAsync(ArrangementRange range)
     {

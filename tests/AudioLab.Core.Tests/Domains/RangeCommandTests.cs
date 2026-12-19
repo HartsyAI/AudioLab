@@ -111,6 +111,64 @@ public sealed class RangeCommandTests
 
     private static (double, double)[] Spans(Track track) => [.. track.Clips.Select(clip => (clip.Start, ClipRules.EndOf(clip)))];
 
+    [Fact]
+    public void ACompAddsOnlyTheSelectedAudioAtTheFrontAndUndoRestoresAllTakes()
+    {
+        ClipLyrics lyrics = new() { Text = "la", Words = [new LyricWord("la", 3.5, 3.9)] };
+        AudioClip original = Clip("first", 1, 5) with
+        {
+            Offset = 2,
+            TrimEnd = 3,
+            FadeIn = 1,
+            FadeOut = 1,
+            Meta = new ClipMeta { Score = new ScoreMeta { Abc = "X:1" }, Lyrics = lyrics },
+        };
+        AudioClip other = Clip("second", 2, 3);
+        Track track = Track(_drums) with { Clips = [original, other] };
+        ProjectDocument before = _rig.Project with { Tracks = [track] };
+        CommandRig rig = new(before);
+        UseTake command = new() { Project = rig.Id, Track = _drums, Clip = original.Id, Start = 2, End = 4 };
+
+        string created = Assert.Single(rig.Created(command));
+        AudioClip piece = original with
+        {
+            Id = ClipId.From(created),
+            Start = 2,
+            Offset = 3,
+            TrimEnd = 5,
+            FadeIn = 0,
+            FadeOut = 0,
+            Meta = new ClipMeta { Lyrics = lyrics },
+        };
+        Assert.Equal([original, other, piece], rig.Project.Tracks[0].Clips.ToArray());
+        rig.History.Undo();
+        Assert.Equal(before, rig.Project);
+        Assert.Equal(1, rig.History.RedoCount);
+    }
+
+    [Fact]
+    public void APortionKeepsTheOriginalFadeOnlyAtAnUncutEdge()
+    {
+        AudioClip clip = Clip("a", 1, 4) with { FadeIn = 1, FadeOut = 2 };
+        Assert.Equal(clip with { FadeOut = 0, FadeIn = 0.5, TrimEnd = 9.5 }, RangeRules.Portion(clip, 0, 1.5));
+        Assert.Equal(clip with { FadeIn = 0, FadeOut = 0.5, Offset = 3.5, Start = 4.5 }, RangeRules.Portion(clip, 4.5, 7));
+        Assert.Null(RangeRules.Portion(clip, 4.9995, 6));
+        Assert.NotNull(RangeRules.Portion(clip, 4.999, 6));
+    }
+
+    [Fact]
+    public void MissingMovedMidiAndDisjointTakesDoNotChangeHistory()
+    {
+        UseTake command = new() { Project = _rig.Id, Track = _drums, Clip = ClipId.From("d1"), Start = 3, End = 5 };
+        _rig.Refused(command with { Clip = ClipId.From("missing") });
+        _rig.Refused(command with { Track = _bass });
+        _rig.Refused(command with { Track = _keys, Clip = ClipId.From("m1") });
+        _rig.Refused(command with { Start = 13, End = 14 });
+        _rig.Refused(command with { End = double.NaN });
+        _rig.Refused(command with { End = 3.0005 });
+        Assert.Equal(["clp_1001"], _rig.Created(command));
+    }
+
     // ----- range_delete
 
     [Fact]

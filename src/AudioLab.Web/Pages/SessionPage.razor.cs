@@ -354,6 +354,7 @@ public sealed partial class SessionPage
                 DuplicateClip = clip => ShowAsync(_editor!.DuplicateClipAsync(clip)),
                 SplitClip = (clip, at) => ShowAsync(_editor!.SplitClipAsync(clip, at)),
                 DeleteClip = clip => ShowAsync(_editor!.DeleteClipAsync(clip)),
+                UseTake = UseTakeAsync,
                 DeleteRange = range => ShowAsync(_editor!.DeleteRangeAsync(range)),
                 SplitRange = range => ShowAsync(_editor!.SplitRangeAsync(range)),
                 SetMetronome = on => ShowAsync(_editor!.SetMetronomeAsync(on)),
@@ -393,6 +394,16 @@ public sealed partial class SessionPage
         {
             Selection.SelectClip(track, ClipId.From(result.Created[0]));
         }
+    }
+
+    private async Task<EditResult> UseTakeAsync(TrackId track, ClipId clip, ArrangementRange range)
+    {
+        EditResult result = await ShowAsync(_editor!.UseTakeAsync(track, clip, range));
+        if (result.Succeeded && result.Created.Count > 0)
+        {
+            Selection.SelectClip(track, ClipId.From(result.Created[0]));
+        }
+        return result;
     }
 
     // A file added to the lanes is the selection afterwards, so the keyboard can carry on from it.

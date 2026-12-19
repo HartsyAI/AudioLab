@@ -164,6 +164,24 @@ public static class RangeRules
         return clip.Start >= start - Tolerance && ClipRules.EndOf(clip) <= end + Tolerance;
     }
 
+    /// <summary>Copies just the selected audio. The caller assigns the new id. Only lyrics follow a copy.</summary>
+    public static AudioClip? Portion(AudioClip clip, double start, double end)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        double from = Math.Max(start, clip.Start);
+        double until = Math.Min(end, ClipRules.EndOf(clip));
+        if (!ClipRules.FitsPiece(until - from))
+        {
+            return null;
+        }
+        AudioClip part = from > clip.Start ? RightPiece(clip, from) : clip;
+        if (until < ClipRules.EndOf(clip))
+        {
+            part = LeftPiece(part, until);
+        }
+        return part with { Meta = ClipRules.LyricsOnly(clip.Meta) };
+    }
+
     private static AudioClip LeftPiece(AudioClip clip, double start)
     {
         double length = start - clip.Start;

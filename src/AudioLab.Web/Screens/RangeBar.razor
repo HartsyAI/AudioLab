@@ -5,6 +5,10 @@
         Split audio at edges
     </Button>
     <Button Name="Delete range" OnClick="DeleteAsync" Disabled="@(Reason is not null)" DisabledReason="@Reason">@DeleteText</Button>
+    @if (Reason is null && Takes is { Count: > 0 } choices)
+    {
+        <Menu @key="Interval" Label="Use take" Items="@(choices.Select(choice => choice.Item).ToArray())" OnSelect="ChooseTakeAsync" />
+    }
     <Button Name="Return to pointer" OnClick="Done">Done</Button>
 </div>
 @if (_editing)
