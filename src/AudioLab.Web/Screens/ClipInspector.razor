@@ -37,6 +37,10 @@
                 {
                     <ClipTempo @key="(Audio.Media, Audio.Offset, Audio.TrimEnd)" Clip="Audio" Estimate="Actions.EstimateTempo" />
                 }
+                @if (Actions.SaveSample is { } save)
+                {
+                    <Button Disabled="Blocked" DisabledReason="@Reason" OnClick="() => SendAsync(() => save(Audio))">Save as sample</Button>
+                }
                 <Button Name="Trim start" Disabled="Blocked" DisabledReason="@Reason" OnClick="() => Begin(Property.TrimStart)">
                     Trim start @Seconds(Start)
                 </Button>

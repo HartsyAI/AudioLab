@@ -101,6 +101,9 @@ public sealed class SessionActions
     /// <summary>Reads the estimated tempo of the visible source interval.</summary>
     public Func<AudioClip, CancellationToken, Task<TempoEstimate>>? EstimateTempo { get; init; }
 
+    /// <summary>Save the visible source interval in Media without editing the arrangement.</summary>
+    public Func<AudioClip, Task<EditResult>>? SaveSample { get; init; }
+
     /// <summary>Copies a clip on its track.</summary>
     public Func<ClipId, Task<EditResult>> DuplicateClip { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 

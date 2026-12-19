@@ -15,7 +15,14 @@ public static class MediaRules
     public static double DurationTolerance(MediaRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
-        return (1.0 / record.SampleRate) + ProjectLimits.Tolerance;
+        return DurationToleranceAtRate(record.SampleRate);
+    }
+
+    /// <summary>The same allowed difference when the source rate comes from a checked audio header.</summary>
+    public static double DurationToleranceAtRate(int sampleRate)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
+        return (1.0 / sampleRate) + ProjectLimits.Tolerance;
     }
 
     /// <summary>The refusal for a media file that is missing and for one that is another user's, which must not differ (D12).</summary>
