@@ -54,7 +54,10 @@ public sealed class TranscriptionStore(StoreRoot root, AtomicFile atomic, ILogge
     }
 
     /// <summary>The speech model the user chose, or null when none is stored or the stored choice cannot be read (D98).</summary>
-    public async Task<string?> ReadSpeechModelAsync(UserId user, CancellationToken cancellationToken)
+    public async Task<string?> ReadSpeechModelAsync(UserId user, CancellationToken cancellationToken) =>
+        (await ReadChoiceAsync(user, cancellationToken))?.Model;
+
+    internal async Task<SpeechModelChoice?> ReadChoiceAsync(UserId user, CancellationToken cancellationToken)
     {
         string path = SpeechModelPath(user);
         if (!File.Exists(path))
@@ -66,9 +69,9 @@ public sealed class TranscriptionStore(StoreRoot root, AtomicFile atomic, ILogge
             SpeechModelChoice? choice = JsonSerializer.Deserialize(
                 await File.ReadAllBytesAsync(path, cancellationToken),
                 TranscriptJsonContext.Default.SpeechModelChoice);
-            return choice?.Model;
+            return choice is null ? null : SpeechChoices.Checked(choice);
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException or SpeechModelChoiceException)
         {
             TranscriptionLog.FileFailed(logger, exception.GetType().Name);
             return null;
@@ -76,9 +79,12 @@ public sealed class TranscriptionStore(StoreRoot root, AtomicFile atomic, ILogge
     }
 
     /// <summary>Stores the speech model the user chose, atomically.</summary>
-    public Task WriteSpeechModelAsync(UserId user, string model, CancellationToken cancellationToken)
+    public Task WriteSpeechModelAsync(UserId user, string model, CancellationToken cancellationToken) =>
+        WriteChoiceAsync(user, new SpeechModelChoice(model), cancellationToken);
+
+    internal Task WriteChoiceAsync(UserId user, SpeechModelChoice choice, CancellationToken cancellationToken)
     {
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new SpeechModelChoice(model), TranscriptJsonContext.Default.SpeechModelChoice);
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(choice, TranscriptJsonContext.Default.SpeechModelChoice);
         Directory.CreateDirectory(Paths.TranscriptsDirectory(user));
         return atomic.WriteAsync(SpeechModelPath(user), bytes, cancellationToken);
     }

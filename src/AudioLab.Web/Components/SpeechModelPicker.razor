@@ -1,8 +1,9 @@
+@using AudioLab.Core.Transcription
 @implements IDisposable
 
 <Button OnClick="OpenAsync" Disabled="_busy" DisabledReason="@BusyReason">Speech model</Button>
-<Dialog Title="Speech model" ConfirmText="Close" ShowCancel="false" Open="_open" OpenChanged="SetOpen" OnConfirm="Close"
-        Description="@Description" Error="@_error">
+<Dialog Title="Speech model" ConfirmText="@(Changed ? "Save options" : "Close")" ShowCancel="Changed"
+        Open="_open" OpenChanged="SetOpen" OnConfirm="ConfirmAsync" Description="@Description" Error="@(_error ?? _optionsError)">
     @if (_busy)
     {
         <span role="status">@BusyReason</span>
@@ -17,14 +18,23 @@
             @foreach (string model in status.Installed)
             {
                 <Toggle Label="@model" Name="@model" On="@(model == status.Model)" Tone="ToggleTone.Accent"
-                        OnClick="() => ChooseAsync(model)" />
+                        Reason="@PendingReason" OnClick="() => ChooseAsync(model)" />
             }
         </div>
+        @if (status.Installed.Contains(status.Model) && SpeechModelCatalog.Multilingual(status.Model))
+        {
+            <Field Label="Source language code" Placeholder="en, es, fr…" MaxLength="3" @bind-Value="_language" />
+            @if (SpeechModelCatalog.CanTranslate(status.Model))
+            {
+                <Toggle Label="Translate to English" Name="Translate to English" On="_translate"
+                        Tone="ToggleTone.Accent" OnClick="ToggleTranslation" />
+            }
+        }
     }
     @if (!_busy && _error is null && _status?.Automatic is { } enabled)
     {
         <Toggle Label="@(enabled ? "Auto-transcribe on" : "Auto-transcribe off")" Name="Auto-transcribe" On="enabled" Tone="ToggleTone.Accent"
-                OnClick="() => RequestAsync(null, !enabled)" />
+                Reason="@PendingReason" OnClick="() => RequestAsync(null, !enabled)" />
         <p>Transcribe audio you upload or add to a project when the selected model is installed.
             Each file uses about one model call per 30 seconds of audio. Turning this off leaves existing jobs in place.</p>
     }

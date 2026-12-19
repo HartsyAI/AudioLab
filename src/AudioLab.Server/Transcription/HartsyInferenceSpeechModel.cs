@@ -111,7 +111,8 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
         AudioRequest request = new()
         {
             Audio = new AudioClip { Data = [], Format = "wav" },
-            Language = _entry.Language,
+            Language = window.Options?.Language ?? _entry.Language,
+            Translate = window.Options?.Translate ?? false,
         };
         // Own the model before looking up a cached lease. Release must never land between that lookup and native dispatch.
         await _busy.WaitAsync(cancellationToken);

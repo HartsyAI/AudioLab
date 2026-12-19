@@ -6,4 +6,5 @@ namespace AudioLab.Core.Transcription;
 public sealed record SpeechModelStatus(
     [property: JsonPropertyName("model")] string Model,
     [property: JsonPropertyName("installed")] IReadOnlyList<string> Installed,
-    [property: JsonPropertyName("automatic")] bool? Automatic = null);
+    [property: JsonPropertyName("automatic")] bool? Automatic = null,
+    [property: JsonPropertyName("options")] SpeechOptions? Options = null);

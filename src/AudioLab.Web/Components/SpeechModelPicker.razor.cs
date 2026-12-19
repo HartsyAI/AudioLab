@@ -12,9 +12,17 @@ public sealed partial class SpeechModelPicker : IDisposable
     private string? _error;
     private bool _open;
     private bool _busy;
+    private string _language = "en";
+    private bool _translate;
+    private string? _optionsError;
+
+    private bool Changed => _error is null && _status is { } status && SpeechModelCatalog.Multilingual(status.Model)
+        && (_language != (status.Options?.Language ?? "en") || _translate != (status.Options?.Translate ?? false));
 
     [Inject]
     private MediaApi Api { get; set; } = default!;
+
+    private string? PendingReason => Changed ? "Save or cancel the current options first." : null;
 
     private string? BusyReason => !_busy ? null : _status is null ? "Loading speech models." : "Saving transcription settings.";
 
@@ -35,7 +43,9 @@ public sealed partial class SpeechModelPicker : IDisposable
             {
                 return $"The saved model {_status.Model} is unavailable. Choose an installed model for new transcriptions.";
             }
-            return $"New transcriptions use {_status.Model}. Changing this setting leaves running jobs alone.";
+            string task = _status.Options?.Translate == true ? "translate to English" : "transcribe";
+            string language = _status.Options?.Language ?? "en";
+            return $"New jobs use {_status.Model} to {task} (source {language}). Existing jobs keep their settings.";
         }
     }
 
@@ -51,8 +61,20 @@ public sealed partial class SpeechModelPicker : IDisposable
 
     private Task ChooseAsync(string model) => model == _status?.Model ? Task.CompletedTask : RequestAsync(model);
 
+    private void ToggleTranslation() => _translate = !_translate;
+
+    private Task ConfirmAsync()
+    {
+        if (Changed && _status is { } status)
+        {
+            return RequestAsync(status.Model, options: new SpeechOptions(_language, _translate));
+        }
+        Close();
+        return Task.CompletedTask;
+    }
+
     // Closing the dialog never interrupts a write. Wait for its result before the next read.
-    private async Task RequestAsync(string? model, bool? automatic = null)
+    private async Task RequestAsync(string? model, bool? automatic = null, SpeechOptions? options = null)
     {
         if (_busy)
         {
@@ -60,18 +82,29 @@ public sealed partial class SpeechModelPicker : IDisposable
         }
         _busy = true;
         _error = null;
+        _optionsError = null;
         if (model is null && automatic is null)
         {
             _status = null;
         }
         try
         {
-            _status = automatic is { } enabled
-                ? await Api.SetAutomaticAsync(enabled, _page.Token)
-                : model is null ? await Api.SpeechModelAsync(_page.Token) : await Api.ChooseSpeechModelAsync(model, _page.Token);
+            _status = (model, automatic, options) switch
+            {
+                (_, { } enabled, _) => await Api.SetAutomaticAsync(enabled, _page.Token),
+                ({ } id, _, { } settings) => await Api.ChooseSpeechOptionsAsync(id, settings, _page.Token),
+                ({ } id, _, _) => await Api.ChooseSpeechModelAsync(id, _page.Token),
+                _ => await Api.SpeechModelAsync(_page.Token),
+            };
+            _language = _status.Options?.Language ?? "en";
+            _translate = _status.Options?.Translate ?? false;
         }
         catch (OperationCanceledException) when (_page.IsCancellationRequested)
         {
+        }
+        catch (ApiException exception) when (options is not null && exception.Status == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            _optionsError = exception.Message;
         }
         catch (ApiException exception)
         {

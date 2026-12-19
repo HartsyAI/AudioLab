@@ -118,6 +118,24 @@ public sealed class MediaApiTests
         Assert.Contains("other", status.Installed);
     }
 
+    /// <summary>Source language and task round trip with the model without changing automatic transcription.</summary>
+    [Fact]
+    public async Task SpeechOptionsTravelWithTheModel()
+    {
+        SpeechOptions options = new("fr", true);
+        SpeechModelStatus reply = new("whisper:tiny", ["whisper:tiny"], false, options);
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes(reply, TranscriptJsonContext.Default.SpeechModelStatus);
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        SpeechModelStatus status = await Api(handler).ChooseSpeechOptionsAsync(reply.Model, options, CancellationToken.None);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Put, sent.Method);
+        Assert.Equal("/audiolab/api/transcription/speech-model", sent.Path);
+        SpeechModelChoice? choice = JsonSerializer.Deserialize(sent.Body, TranscriptJsonContext.Default.SpeechModelChoice);
+        Assert.Equal(new SpeechModelChoice(reply.Model, options), choice);
+        Assert.Equal(options, status.Options);
+        Assert.False(status.Automatic);
+    }
+
     /// <summary>The automatic setting uses the proxy prefix and a separate body, even without any installed model.</summary>
     [Fact]
     public async Task SettingAutomaticDoesNotSendAModelChoice()

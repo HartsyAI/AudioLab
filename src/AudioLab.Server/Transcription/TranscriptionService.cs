@@ -70,20 +70,23 @@ public sealed class TranscriptionService(
     /// <summary>The speech model the user uses, and the ones the server has installed (D98).</summary>
     public async Task<SpeechModelStatus> SpeechModelAsync(UserId user, CancellationToken cancellationToken)
     {
-        string model = await store.ReadSpeechModelAsync(user, cancellationToken) ?? SpeechModelCatalog.DefaultSpeechModel;
+        SpeechModelChoice? choice = await store.ReadChoiceAsync(user, cancellationToken);
         bool? enabled = automatic is null ? null : await store.AutomaticAsync(user, cancellationToken);
-        return new SpeechModelStatus(model, models.Choosable, enabled);
+        return new SpeechModelStatus(choice?.Model ?? SpeechModelCatalog.DefaultSpeechModel, models.Choosable, enabled, choice?.Options);
     }
 
     /// <summary>Stores the speech model the user chooses; a job already running keeps the model it started with (D98).</summary>
     /// <exception cref="SpeechModelChoiceException">The server has no such model installed.</exception>
-    public async Task<SpeechModelStatus> ChooseSpeechModelAsync(UserId user, string model, CancellationToken cancellationToken)
+    public Task<SpeechModelStatus> ChooseSpeechModelAsync(UserId user, string model, CancellationToken cancellationToken) =>
+        ChooseAsync(user, new SpeechModelChoice(model), cancellationToken);
+
+    internal async Task<SpeechModelStatus> ChooseAsync(UserId user, SpeechModelChoice choice, CancellationToken cancellationToken)
     {
-        if (!models.Choosable.Contains(model, StringComparer.Ordinal))
+        if (!models.Choosable.Contains(choice.Model, StringComparer.Ordinal))
         {
             throw new SpeechModelChoiceException("That speech model is not installed on this server.");
         }
-        await store.WriteSpeechModelAsync(user, model, cancellationToken);
+        await store.WriteChoiceAsync(user, SpeechChoices.Checked(choice), cancellationToken);
         return await SpeechModelAsync(user, cancellationToken);
     }
 

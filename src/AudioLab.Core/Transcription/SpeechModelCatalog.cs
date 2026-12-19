@@ -34,5 +34,18 @@ public static class SpeechModelCatalog
     public static IReadOnlyList<SpeechModelEntry> Entries { get; } =
     [
         new(DefaultSpeechModel, SpeechCapability, "openai--whisper-medium.en", "en"),
+        new("whisper:tiny", SpeechCapability, "openai--whisper-tiny", "en"),
+        new("whisper:base", SpeechCapability, "openai--whisper-base", "en"),
+        new("whisper:small", SpeechCapability, "openai--whisper-small", "en"),
+        new("whisper:medium", SpeechCapability, "openai--whisper-medium", "en"),
+        new("whisper:large-v2", SpeechCapability, "openai--whisper-large-v2", "en"),
+        new("whisper:large-v3", SpeechCapability, "openai--whisper-large-v3", "en"),
+        new("whisper:turbo", SpeechCapability, "openai--whisper-large-v3-turbo", "en"),
     ];
+
+    /// <summary>Only multilingual entries can accept a source language.</summary>
+    public static bool Multilingual(string id) => Entries.Any(entry => entry.Id == id && !entry.Id.EndsWith(".en", StringComparison.Ordinal));
+
+    /// <summary>Turbo and the English-only entries are offered only for transcription.</summary>
+    public static bool CanTranslate(string id) => Multilingual(id) && id != "whisper:turbo";
 }
