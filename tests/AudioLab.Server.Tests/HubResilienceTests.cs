@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AudioLab.Server.Tests;
 
+[Collection(nameof(HubTimingCollection))]
 public sealed class HubResilienceTests
 {
     [Fact]
@@ -40,7 +41,16 @@ public sealed class HubResilienceTests
         long last = 0;
         while (last < Edits + 1)
         {
-            last = (await reader.NextChangeAsync()).Revision;
+            try
+            {
+                last = (await reader.NextChangeAsync()).Revision;
+            }
+            catch (OperationCanceledException exception)
+            {
+                int remaining = members.Of(UserId.Local, ProjectId.From(project)).Count;
+                throw new TimeoutException(
+                    $"Reader at revision {last} of {Edits + 1}, connection {reader.Connection.State}, {remaining} members left.", exception);
+            }
         }
         Assert.Equal(Edits + 1, last);
         Assert.True(await stalled.ServerClosedAsync(TimeSpan.FromSeconds(30)), "the server kept a client that took nothing");
