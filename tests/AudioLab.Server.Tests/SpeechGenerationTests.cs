@@ -70,6 +70,26 @@ public sealed class SpeechGenerationTests
     }
 
     [Fact]
+    public async Task SecondaryVoiceOnlyNeedsItsPack()
+    {
+        using TempFolder root = new();
+        Synthesizer synth = new();
+        await using RunningServer server = await StartAsync(root, synth);
+        File.Delete(Path.Combine(root.Path, "Audio", "misaki_gb_gold.json"));
+        SpeechInventory? inventory = await server.Client.GetFromJsonAsync(Endpoint, MediaJsonContext.Default.SpeechInventory);
+        Assert.Equal("af_heart", Assert.Single(inventory!.Voices).Id);
+        Assert.Equal(["af_heart", "bf_emma"], inventory.BlendVoices.Select(pack => pack.Id));
+        GenerateSpeech request = _speech with { BlendVoice = "bf_emma" };
+        using HttpResponseMessage reply = await SpeakAsync(server, request);
+        Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        Assert.False(synth.Paths!.British);
+        Assert.Equal("bf_emma.bin", Path.GetFileName(synth.Paths.Blend));
+        File.Delete(synth.Paths.Blend!);
+        using HttpResponseMessage missing = await SpeakAsync(server, request);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, missing.StatusCode);
+    }
+
+    [Fact]
     public async Task SynthesizedSpeechGoesToMediaAtTheEngineRateWithTheRequestedBlend()
     {
         using TempFolder root = new();
@@ -125,6 +145,7 @@ public sealed class SpeechGenerationTests
         using HttpResponseMessage reply = await server.Client.SendAsync(get);
         SpeechInventory? list = await reply.Content.ReadFromJsonAsync(MediaJsonContext.Default.SpeechInventory);
         Assert.Empty(list!.Voices);
+        Assert.Empty(list.BlendVoices);
         using JsonContent content = JsonContent.Create(_speech, MediaJsonContext.Default.GenerateSpeech);
         using HttpRequestMessage post = Request(HttpMethod.Post, Endpoint, "alice", content);
         using HttpResponseMessage denied = await server.Client.SendAsync(post);

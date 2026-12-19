@@ -65,26 +65,32 @@ internal sealed class SpeechCatalog(AudioLabOptions options)
             return new SpeechInventory(Model, [], "Place config.json and kokoro-82m.safetensors in Audio/tts/hexgrad--Kokoro-82M, then refresh.");
         }
         List<SpeechVoice> voices = [];
+        List<SpeechVoice> packs = [];
         foreach (string voice in _voices)
         {
             KokoroFiles files = Paths(voice, null);
-            if (File.Exists(files.Main) && File.Exists(files.Gold) && File.Exists(files.Silver)
-                && (files.Dictionary is null || File.Exists(files.Dictionary)))
+            if (!File.Exists(files.Main))
             {
-                voices.Add(new SpeechVoice(voice, files.British ? "en-GB" : "en-US"));
+                continue;
+            }
+            SpeechVoice pack = new(voice, files.British ? "en-GB" : "en-US");
+            packs.Add(pack);
+            if (File.Exists(files.Gold) && File.Exists(files.Silver) && (files.Dictionary is null || File.Exists(files.Dictionary)))
+            {
+                voices.Add(pack);
             }
         }
         string? setup = voices.Count > 0 ? null : "Add an English .bin voice under Audio/tts/hexgrad--Kokoro-82M/voices. "
             + "In Audio, add misaki_us_gold.json, misaki_us_silver.json and cmudict.dict for US voices, "
             + "or misaki_gb_gold.json and misaki_gb_silver.json for UK voices.";
-        return new SpeechInventory(Model, voices, setup);
+        return new SpeechInventory(Model, voices, setup) { BlendVoices = packs };
     }
 
     internal KokoroFiles Resolve(GenerateSpeech request)
     {
         SpeechInventory inventory = List();
         if (request.Model != Model || !inventory.Voices.Any(voice => voice.Id == request.Voice)
-            || request.BlendVoice is { } blend && !inventory.Voices.Any(voice => voice.Id == blend))
+            || request.BlendVoice is { } blend && !inventory.BlendVoices.Any(voice => voice.Id == blend))
         {
             throw new MediaRejectedException(inventory.Setup ?? "Choose an installed model and voice.");
         }
