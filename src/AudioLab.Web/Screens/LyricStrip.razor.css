@@ -1,4 +1,3 @@
-.lyric-strip,
 .lyric-line,
 .lyric-next {
     display: flex;
@@ -7,6 +6,10 @@
 }
 
 .lyric-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content minmax(max-content, 1fr);
+    align-items: center;
+    gap: var(--space-8);
     flex: none;
     min-height: var(--control-lg);
     padding: 0 var(--space-12);
@@ -18,12 +21,12 @@
     white-space: nowrap;
 }
 
-.lyric-line {
-    margin-inline: auto;
+.lyric-strip > :first-child {
+    grid-column: 2;
 }
 
-.lyric-next {
-    margin-left: auto;
+.lyric-line + .lyric-next {
+    justify-self: end;
 }
 
 .lyric-word,

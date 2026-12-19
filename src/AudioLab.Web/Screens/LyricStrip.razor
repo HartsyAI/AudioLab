@@ -12,7 +12,7 @@
     }
     @if (_next is { } next)
     {
-        <div class="lyric-next">
+        <div class="lyric-next" @key="next">
             <span>Next</span>
             <Button Name="@SeekName(next.Words[0])" OnClick="() => Playback.Seek(next.Words[0].Start)">
                 <span class="lyric-preview">@next.Preview</span>
