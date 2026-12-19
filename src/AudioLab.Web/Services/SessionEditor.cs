@@ -16,6 +16,20 @@ public sealed class SessionEditor(LiveProject live)
         return RunAsync(project => live.SendAsync(new AddTrack { Project = project, Kind = kind }));
     }
 
+    /// <summary>Places the rendered file on a new track in a single undo step.</summary>
+    public Task<EditResult> AddAudioTrackAsync(MediaSummary file, double start)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return RunAsync(project => live.SendAsync(new AddAudioTrack
+        {
+            Project = project,
+            Name = Path.GetFileNameWithoutExtension(file.Name),
+            Media = MediaId.From(file.Id),
+            Start = start,
+            Duration = file.Duration,
+        }));
+    }
+
     /// <summary>Duplicates the track and returns its id followed by the copied clip and effect ids.</summary>
     public Task<EditResult> DuplicateTrackAsync(TrackId track)
     {

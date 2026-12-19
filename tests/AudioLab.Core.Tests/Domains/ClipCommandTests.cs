@@ -28,6 +28,26 @@ public sealed class ClipCommandTests
         _rig = new CommandRig(start);
     }
 
+    [Fact]
+    public void PlacingRenderedAudioIsOneUndoAndARejectedClipCannotLeaveATrack()
+    {
+        ProjectDocument before = _rig.Project;
+        AddAudioTrack place = new() { Project = _rig.Id, Name = "Beat", Media = _media, Start = 3.5, Duration = 5 };
+        _rig.RefusedWith(place with { Duration = 0 }, CommandErrorCode.Invalid);
+        Assert.Equal(before, _rig.Project);
+        Assert.Equal(0, _rig.History.UndoCount);
+        IReadOnlyList<string> ids = _rig.Created(place);
+        Assert.Equal(2, ids.Count);
+        Track track = TrackOf(TrackId.From(ids[0]));
+        Assert.Equal(TrackKind.Audio, track.Kind);
+        AudioClip clip = Assert.Single(track.Clips);
+        Assert.Equal(ids[1], clip.Id.Value);
+        Assert.Equal((_media, 3.5, 5.0, "Beat"), (clip.Media, clip.Start, clip.Duration, clip.Name));
+        Assert.Equal(1, _rig.History.UndoCount);
+        _rig.History.Undo();
+        Assert.Equal(before, _rig.Project);
+    }
+
     private Track TrackOf(TrackId id) => _rig.Project.Tracks.First(track => track.Id == id);
 
     private ClipId AddAudio(TrackId track, double duration = 10, double? start = null, string? name = null)

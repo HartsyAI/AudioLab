@@ -5,6 +5,16 @@ namespace AudioLab.Core.Rules;
 /// <summary>The drum machine's rules from the old DAW: sixteenth-note steps, a swing that pushes odd steps late, pad names.</summary>
 public static class BeatRules
 {
+    /// <summary>Whether this lane has a file and at least one hit the pattern would play.</summary>
+    public static bool Plays(BeatLane lane)
+    {
+        ArgumentNullException.ThrowIfNull(lane);
+        return lane.Media is not null && lane.Gain > 0 && lane.Steps.Contains(true);
+    }
+
+    /// <summary>The whole pattern repeat counts the drum machine offers.</summary>
+    public static bool ValidRepeats(int count) => count is 1 or 2 or 4 or 8;
+
     /// <summary>How many steps a new project's pattern has.</summary>
     public const int DefaultSteps = 16;
 

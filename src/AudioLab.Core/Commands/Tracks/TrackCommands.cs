@@ -19,7 +19,7 @@ internal static class TrackCommands
             .Add("track_move", "Moves a track one step or to a target row, keeping groups together.", json.MoveTrack, Move);
     }
 
-    private static CommandResult Add(ProjectDocument document, AddTrack command, IIdService ids)
+    internal static CommandResult Add(ProjectDocument document, AddTrack command, IIdService ids)
     {
         TrackKind kind = command.Kind ?? TrackKind.Audio;
         if (document.Tracks.Count >= ProjectLimits.MaxTracks)
