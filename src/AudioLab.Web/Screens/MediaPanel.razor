@@ -2,6 +2,8 @@
 
 @{
     MediaListView view = View;
+    string? replaceReason = ReplaceReason;
+    string? confirmReason = _replacement is null ? null : ConfirmReason;
 }
 <div id="media-panel" class="media-panel" tabindex="-1">
     <header class="media-bar">
@@ -10,6 +12,9 @@
         <Button Variant="AddVariant" OnClick="Choose" Attributes="@_addAttributes">
             <Icon Name="IconName.Plus" Size="10" />
             <span>Add audio</span>
+        </Button>
+        <Button Name="Replace clip audio" OnClick="BeginReplace" Disabled="@(replaceReason is not null)" DisabledReason="@replaceReason">
+            Replace clip audio
         </Button>
         <DecoderInstall />
     </header>
@@ -56,6 +61,10 @@
         <p class="media-note">@RefusedText</p>
     }
 </div>
+
+<Dialog Title="Replace clip audio" ConfirmText="Replace audio" Open="_replacement is not null" OpenChanged="EndReplace"
+        ConfirmDisabled="@(confirmReason is not null)" ConfirmDisabledReason="@confirmReason" Error="@_replaceError"
+        OnConfirm="ReplaceAsync" Description="@_replacement?.Describe()" />
 
 <Dialog Title="Delete media file" ConfirmText="Delete file" ConfirmVariant="ButtonVariant.Danger" Open="_target is not null" OpenChanged="EndDelete"
         ConfirmDisabled="_deleting" ConfirmDisabledReason="@(_deleting ? "Waiting for the server." : null)" Error="@_error" OnConfirm="DeleteAsync"
