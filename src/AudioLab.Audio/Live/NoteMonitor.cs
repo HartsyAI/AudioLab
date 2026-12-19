@@ -3,9 +3,10 @@ using AudioLab.Core.Model;
 
 namespace AudioLab.Audio.Live;
 
-/// <summary>One piano-roll voice on a private clock. No plan change or project playback is needed to press a key.</summary>
+/// <summary>One held piano-roll voice and any short release fades on a private clock.</summary>
 internal sealed class NoteMonitor(PreviewSamples samples, int rate)
 {
+    private readonly List<InstrumentVoice> _fading = [];
     private ProjectDocument? _document;
     private TrackId? _track;
     private InstrumentVoice? _voice;
@@ -52,8 +53,12 @@ internal sealed class NoteMonitor(PreviewSamples samples, int rate)
                 _ => throw new InvalidOperationException("Choose a synth or assign a sample to the instrument track."),
             };
             stop.Token.ThrowIfCancellationRequested();
-            _frame = 0;
-            voice.Start(0, long.MaxValue / 2, Math.Clamp(pitch, 0, 127), NoteSchedule.Strength(velocity), 0);
+            // A voice replaced before it rendered a single sample has nothing to fade. At most one per block can enter the list.
+            if (_voice is { } previous && previous.StartFrame < _frame)
+            {
+                _fading.Add(previous);
+            }
+            voice.Start(_frame, long.MaxValue / 2, Math.Clamp(pitch, 0, 127), NoteSchedule.Strength(velocity), 0);
             _voice = voice;
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -71,18 +76,27 @@ internal sealed class NoteMonitor(PreviewSamples samples, int rate)
 
     internal bool Mix(Span<float> left, Span<float> right)
     {
-        if (_voice is not { } voice)
+        if (_voice is null && _fading.Count == 0)
         {
             return false;
         }
-        voice.Render(_frame, left.Length, left, right);
+        for (int index = _fading.Count - 1; index >= 0; index--)
+        {
+            InstrumentVoice tail = _fading[index];
+            tail.Render(_frame, left.Length, left, right);
+            if (tail.State == VoiceState.Free)
+            {
+                _fading.RemoveAt(index);
+            }
+        }
+        _voice?.Render(_frame, left.Length, left, right);
         _frame += left.Length;
         for (int i = 0; i < left.Length; i++)
         {
             left[i] = Math.Clamp(left[i], -1, 1);
             right[i] = Math.Clamp(right[i], -1, 1);
         }
-        if (voice.State == VoiceState.Free)
+        if (_voice?.State == VoiceState.Free)
         {
             _voice = null;
         }

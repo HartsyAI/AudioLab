@@ -87,6 +87,27 @@ public sealed class LiveHostTests
     }
 
     [Fact]
+    public async Task RapidCachedNotesCarryTheOutgoingFadeIntoTheNewAttack()
+    {
+        FakeClips clips = Clips("tone");
+        LiveHost host = HostOf(clips);
+        SamplerInstrument sampler = InstrumentPresets.CreateSampler() with { Sample = MediaId.From("tone"), SampleName = "tone" };
+        await Send(host, Keys(sampler), 1);
+        TrackId track = TrackId.From("keys");
+        await host.NoteOnAsync(track, 60, 127);
+        float held = Left(host.RenderChunk(), Chunk - 1);
+        Assert.True(held > 0);
+
+        host.NoteOff();
+        await host.NoteOnAsync(track, 62, 127);
+        await host.NoteOnAsync(track, 64, 32);
+        byte[] next = host.RenderChunk();
+        Assert.InRange(Left(next, 0), held * 0.9f, held * 1.1f);
+        Assert.Equal(held * 32 / 127, Left(next, Chunk - 1), 5);
+        Assert.Single(clips.Fetched);
+    }
+
+    [Fact]
     public async Task ReleasingTheKeyStopsEvenAOneShotAndChangingInstrumentsStopsARetrigger()
     {
         FakeClips clips = Clips("tone");
