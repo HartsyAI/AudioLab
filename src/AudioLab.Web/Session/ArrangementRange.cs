@@ -21,6 +21,14 @@ public sealed record ArrangementRange(double Start, double End, ValueList<TrackI
         return new ArrangementRange(start, end, [.. document.Tracks.Skip(top).Take(bottom - top + 1).Select(track => track.Id)]);
     }
 
+    /// <summary>The range split command only cuts audio. A boundary must fall inside a clip and leave two usable pieces.</summary>
+    public bool CanSplitAudio(ProjectDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return FirstRow(document) is { } first && document.Tracks.Skip(first).Take(Tracks.Count)
+            .Any(track => track.Clips.Any(clip => ClipRules.CanSplit(clip, Start) || ClipRules.CanSplit(clip, End)));
+    }
+
     /// <summary>Returns the first row only while the same tracks remain together in the same order.</summary>
     public int? FirstRow(ProjectDocument document)
     {

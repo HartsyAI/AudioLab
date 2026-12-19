@@ -50,6 +50,8 @@ public sealed partial class RangeBar
 
     private string DeleteText => Document.View.EditMode == EditMode.Shuffle ? "Delete and close gap" : "Delete range";
 
+    private string? SplitReason => Reason ?? (Interval?.CanSplitAudio(Document) == true ? null : "Place a range edge inside an audio clip.");
+
     private string Summary
     {
         get
@@ -104,7 +106,7 @@ public sealed partial class RangeBar
         await IntervalChanged.InvokeAsync(selection);
     }
 
-    private Task SplitAsync() => ApplyAsync(Actions.SplitRange);
+    private Task SplitAsync() => SplitReason is null ? ApplyAsync(Actions.SplitRange) : Task.CompletedTask;
 
     private Task DeleteAsync() => ApplyAsync(Actions.DeleteRange);
 

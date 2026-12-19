@@ -1,7 +1,9 @@
 <div class="range-bar" role="group" aria-label="Range edits">
     <span class="summary" role="status">@Summary</span>
     <Button Name="Set range" OnClick="Begin" Disabled="@(_busy || Document.Tracks.Count == 0)" DisabledReason="@SetupReason">Set range</Button>
-    <Button Name="Split range" OnClick="SplitAsync" Disabled="@(Reason is not null)" DisabledReason="@Reason">Split at edges</Button>
+    <Button Name="Split audio at range edges" OnClick="SplitAsync" Disabled="@(SplitReason is not null)" DisabledReason="@SplitReason">
+        Split audio at edges
+    </Button>
     <Button Name="Delete range" OnClick="DeleteAsync" Disabled="@(Reason is not null)" DisabledReason="@Reason">@DeleteText</Button>
     <Button Name="Return to pointer" OnClick="Done">Done</Button>
 </div>

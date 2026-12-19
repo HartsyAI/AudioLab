@@ -27,6 +27,19 @@ public sealed class ArrangementRangeTests
         Assert.Null(range.FirstRow(song.With(first, second)));
     }
 
+    /// <summary>Splitting needs a cut inside a selected audio clip. MIDI and clips on other rows do not count.</summary>
+    [Fact]
+    public void SplitIsAvailableOnlyForACutTheCommandWillMake()
+    {
+        Track first = Song.NewTrack("a", 64, Song.Audio("x", 1, 2));
+        Track second = Song.WithMidi("b", Song.Midi("y", 0, 4));
+        ProjectDocument song = Song.Empty().With(first, second);
+        Assert.False(ArrangementRange.Between(song, 1, 1, 2, 3)!.CanSplitAudio(song));
+        Assert.False(ArrangementRange.Between(song, 0, 1, 1, 3)!.CanSplitAudio(song));
+        Assert.True(ArrangementRange.Between(song, 0, 1, 1, 2)!.CanSplitAudio(song));
+        Assert.True(ArrangementRange.Between(song, 0, 1, 2, 4)!.CanSplitAudio(song));
+    }
+
     /// <summary>A click, invalid times, and a range shorter than the Core split margin cannot be committed.</summary>
     [Theory]
     [InlineData(2, 2)]
