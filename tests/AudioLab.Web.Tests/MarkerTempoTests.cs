@@ -30,6 +30,16 @@ public sealed class MarkerTempoTests
 
     private readonly DrivenPointer _pointer = new();
 
+    /// <summary>The cap on drawn bar lines never cuts off a late tempo handle or its four trailing bars.</summary>
+    [Fact]
+    public void ATempoChangeBeyondTheGridStillHasTrailingSpace()
+    {
+        TempoChange point = new(TempoChangeId.From("tc_late"), 5000, 60);
+        ProjectDocument song = Song.Empty(changes: [point]);
+        Assert.Equal(5016, SessionExtent.LengthSeconds(song));
+        Assert.Equal(BarGrid.MaximumBars, BarGrid.Lines(song, 5016).Count);
+    }
+
     /// <summary>A tempo change after the last clip remains reachable and has its exact time on the ruler.</summary>
     [Fact]
     public async Task ANewTempoChangeExtendsTheRulerAndAppearsAtItsAbsoluteTime()
