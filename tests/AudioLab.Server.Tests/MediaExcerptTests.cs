@@ -43,6 +43,21 @@ public sealed class MediaExcerptTests
     }
 
     [Fact]
+    public async Task AnAcceptedClipDurationCanExtendByOneSampleButTheFileCannot()
+    {
+        await using RunningServer server = await RunningServer.StartAsync();
+        MediaSummary source = await UploadAsync(server, TestWav.Build(SampleEncoding.Pcm16, 1, 48000, 4800, (i, _) => 0.25));
+        string url = $"/api/media/{source.Id}/excerpt?name=hit.wav&offset=0&length=";
+        using HttpResponseMessage accepted = await server.Client.PostAsync(url + "0.10002", null);
+        Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
+        MediaSummary saved = (await accepted.Content.ReadFromJsonAsync(MediaJsonContext.Default.MediaSummary))!;
+        Assert.Equal(source.Duration, saved.Duration);
+        Assert.Equal(source.Bytes, saved.Bytes);
+        using HttpResponseMessage refused = await server.Client.PostAsync(url + "0.10003", null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+    }
+
+    [Fact]
     public async Task OutOfBoundsAndSubFrameSelectionsAreRefused()
     {
         await using RunningServer server = await RunningServer.StartAsync();

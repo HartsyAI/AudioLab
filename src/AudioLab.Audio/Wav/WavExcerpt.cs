@@ -1,4 +1,5 @@
 using AudioLab.Core.Model;
+using AudioLab.Core.Rules;
 
 namespace AudioLab.Audio.Wav;
 
@@ -20,7 +21,7 @@ public sealed class WavExcerpt : Stream
         ArgumentNullException.ThrowIfNull(source);
         WavHeader format = WavReader.Read(source);
         double end = offset + length;
-        if (!double.IsFinite(end) || offset < 0 || length <= 0 || (end - format.Duration) * format.SampleRate > FrameTolerance)
+        if (!double.IsFinite(end) || offset < 0 || length <= 0 || end - format.Duration > MediaRules.DurationToleranceAtRate(format.SampleRate))
         {
             throw new WavFormatException("The selection is outside the source audio.");
         }
