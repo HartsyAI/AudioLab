@@ -23,6 +23,7 @@ public static class MidiRoutes
             .AddEndpointFilter<StoreErrorFilter>()
             .AddEndpointFilter<MidiErrorFilter>();
         midi.MapPost("/tracks/{track}/midi", ImportAsync);
+        midi.MapPost("/tracks/{track}/midi/takes", TakeAsync);
         midi.MapGet("/tracks/{track}/midi", ExportTrackAsync);
         midi.MapGet("/clips/{clip}/midi", ExportClipAsync);
     }
@@ -78,6 +79,28 @@ public static class MidiRoutes
             http.Request.Body,
             cancellationToken);
         return Results.Created($"{http.Request.PathBase}/api/projects/{id}/clips/{result.Clip}/midi", result);
+    }
+
+    private static async Task<IResult> TakeAsync(
+        HttpContext http, string id, string track, MidiService service, MidiOptions options, CancellationToken cancellationToken)
+    {
+        IHttpMaxRequestBodySizeFeature? limit = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
+        if (limit is { IsReadOnly: false })
+        {
+            limit.MaxRequestBodySize = options.MaxFileBytes;
+        }
+        if (!http.Request.HasJsonContentType())
+        {
+            return Results.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: "Send the performance as JSON.");
+        }
+        if (!IdRules.IsValid(id) || !IdRules.IsValid(track))
+        {
+            return NotAnId();
+        }
+        MidiTakeResult result = await service.TakeAsync(
+            http.RequireUser(), ProjectId.From(id), TrackId.From(track), http.Request.Body, cancellationToken);
+        http.Response.Headers.Location = $"{http.Request.PathBase}/api/projects/{id}/clips/{result.Clip}/midi";
+        return Results.Json(result, ApiJsonContext.Default.MidiTakeResult, statusCode: StatusCodes.Status201Created);
     }
 
     private static async Task<IResult> ExportTrackAsync(
