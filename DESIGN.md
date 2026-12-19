@@ -802,6 +802,7 @@ boxes, tables); the catalogue component wraps it, so the look and the API stay o
 | Select and menu | dropdown, context | The closed select is a default button with its value and a chevron. A menu is `--surface-raised` with `--shadow-overlay`; every command shows its shortcut; destructive items sit last, in `--record`. |
 | Popover | | `--surface-raised`, `--shadow-overlay`, `--radius-md`, `--space-12` padding. Opens from a default button, closes on Escape and on a click outside, and returns focus to the button. |
 | Combo box | | A field whose list is a menu. Filters as you type, announces the result count, Enter picks, Escape closes. An empty result says "No matches". |
+| MediaTranscription | Media toolbar and dialog | Reads the selected file's job on open. Start, cancel and resume are explicit actions. Closing stops polling. Shows transcript segments in file seconds, 25 at a time, without changing clip lyrics (D90, D93, D94, D97). |
 | Field | text, number, multi-line | `--surface-well`, `--shadow-well`, `--radius-md`, body size. A number field scrubs by vertical drag, steps with the arrow keys and the wheel, and resets on double-click. |
 | Checkbox | | A `--radius-sm` box: `--surface-well` when off, `--accent` with an `--ink` tick when on. Its label is the click target too. |
 | Slider | track volume | A `--surface-well` slot with `--control-fill` up to the value and a `--control-cap` handle. Its value sits beside it, label size. Same gestures as a number field. A unit is said after the value (dB for volume, none for the swing). |
@@ -1323,6 +1324,7 @@ Each phase ships on its own. SwarmUI users stay on the extension's DAW until the
 | 2026-12-03 | D120 added as Proposed (PR #98): the session screen edits tempo, time signature and markers through the D19 commands, one command and one undo step each, and the counter's cells are editable. Decided by the owner when accepted. |
 | 2026-12-19 | Section 7.5 documents the reference dialog used for keyboard shortcuts. Search covers command names, displayed keys and panels. |
 | 2026-12-19 | Section 7 describes the Instruments tab. D43 and D44 remain Proposed. |
+| 2026-12-19 | Media opens a file's transcript and follows its job under D90, D93, D94 and D97 (Proposed). Segment times stay in file seconds. Speech does not become a lyric alignment. |
 | 2026-12-19 | D121 resolves O18 and sets the GPU priority, idle release and verification policy for O7. D103 to D110 remain Proposed. O16 and O17 still require evidence. |
 | 2026-12-19 | D103 and D104 (Proposed) now describe the D121 admission checks in AudioLab.Engine and the O17 result. Real device measurements remain open in O16. |
 | 2026-12-19 | D49 updated for #105. The piano roll imports a MIDI file directly onto an instrument track and exports the open clip through the D50 routes. D49 and D50 remain Proposed. |

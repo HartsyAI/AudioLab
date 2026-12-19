@@ -13,6 +13,7 @@
             <Icon Name="IconName.Plus" Size="10" />
             <span>Add audio</span>
         </Button>
+        <MediaTranscription File="SampleFile" />
         @if (SamplerTrack is { } track)
         {
             <Button OnClick="() => AssignAsync(track)" Disabled="@(SampleReason is not null)" DisabledReason="@SampleReason">Use as sample</Button>

@@ -50,6 +50,7 @@ builder.Services.AddSingleton<CommandSender>();
 builder.Services.AddScoped<ToastService>();
 builder.Services.AddScoped<SessionClient>();
 builder.Services.AddScoped<ProjectApi>();
+builder.Services.AddScoped<TranscriptionApi>();
 // A large upload takes as long as it takes: its client has no timeout, and only the user stops it.
 builder.Services.AddScoped(provider => new MediaApi(
     provider.GetRequiredService<HttpClient>(),
