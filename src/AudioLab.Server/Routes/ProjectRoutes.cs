@@ -21,9 +21,38 @@ public static class ProjectRoutes
         projects.MapGet("/", ListAsync);
         projects.MapPost("/", CreateAsync);
         projects.MapGet("/{id}", OpenAsync);
+        projects.MapGet("/{id}/clips/{clip}/lyrics/{format}", LyricsAsync);
         projects.MapPost("/{id}/save", SaveAsync);
         projects.MapDelete("/{id}", DeleteAsync);
         projects.MapPost("/{id}/duplicate", DuplicateAsync);
+    }
+
+    private static async Task<IResult> LyricsAsync(
+        HttpContext http, string id, string clip, string format, ProjectReader reader, CancellationToken cancellationToken)
+    {
+        if (!TryParse(id, out ProjectId project) || !IdRules.IsValid(clip))
+        {
+            return NotAnId();
+        }
+        if (format is not ("lrc" or "srt"))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Choose LRC or SRT.");
+        }
+        ProjectDocument document = await reader.CurrentAsync(http.RequireUser(), project, cancellationToken);
+        ClipId target = ClipId.From(clip);
+        AudioClip? found = document.Tracks.SelectMany(track => track.Clips).FirstOrDefault(item => item.Id == target);
+        if (found is null)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "That audio clip was not found.");
+        }
+        byte[] bytes = LyricsFile.Write(found, format == "srt");
+        if (bytes.Length == 0)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "No timed words in this part of the clip.");
+        }
+        const string Content = "text/plain; charset=utf-8";
+        AttachmentResponse.Apply(http.Response, Content, AttachmentResponse.FileName(found.Name, "Lyrics", "." + format), bytes.Length);
+        return Results.Bytes(bytes, Content);
     }
 
     private static async Task<IResult> ListAsync(HttpContext http, ProjectService service, CancellationToken cancellationToken)

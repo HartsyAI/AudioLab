@@ -104,6 +104,11 @@ public sealed partial class LyricsPanel
 
     private string TextCaption => _draft == _saved ? "Saved" : "Unsaved changes";
 
+    private string? ExportBlock => _draft != _saved ? "Save your changes before exporting."
+        : Found is { } found && LyricsRules.Placed(found.Clip).Any() ? null : "Time words inside the visible part of the clip first.";
+
+    private string Download(ClipId id, string format) => $"api/projects/{Document.Id.Value}/clips/{id.Value}/lyrics/{format}";
+
     // The shift is what the field says; a field that is not a number, or zero, moves nothing.
     private bool TryShift(out double seconds)
     {
