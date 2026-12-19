@@ -1,0 +1,26 @@
+<section class="lyric-strip" aria-label="Timed lyrics">
+    @if (_current is { } line)
+    {
+        <div class="lyric-line" role="group" aria-label="Current line">
+            @foreach (LyricWord word in Window(line))
+            {
+                <Button Name="@SeekName(word)" Variant="@Look(word)" OnClick="() => Playback.Seek(word.Start)">
+                    <span class="lyric-word">@word.Word<span class="sung" style="width: @Fill(word)"></span></span>
+                </Button>
+            }
+        </div>
+    }
+    @if (_next is { } next)
+    {
+        <div class="lyric-next" @key="next">
+            <span>Next</span>
+            <Button Name="@next.SeekName" OnClick="() => Playback.Seek(next.Start)">
+                <span class="lyric-preview">@next.Line.Preview</span>
+            </Button>
+        </div>
+    }
+    else if (_current is null)
+    {
+        <span>End of lyrics</span>
+    }
+</section>
