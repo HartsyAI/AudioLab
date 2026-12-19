@@ -12,7 +12,8 @@ namespace AudioLab.Server.Services;
 /// Every method takes the user from the door and opens the project as that user, so a project of another user is
 /// never found. A change and its announcement happen under the project's publish order, so clients hear revisions in order.
 /// </remarks>
-public sealed class ProjectEditService(OpenProjects open, CommandRegistry registry, IProjectEvents events, AudioLabOptions options, MediaStore media)
+public sealed class ProjectEditService(
+    OpenProjects open, CommandRegistry registry, IProjectEvents events, AudioLabOptions options, MediaStore media, IMediaAdded? added = null)
 {
     /// <summary>Opens the project and, before any later change can be announced, calls <paramref name="subscribe"/>; returns the state to start from.</summary>
     /// <param name="user">The user the door resolved.</param>
@@ -198,6 +199,13 @@ public sealed class ProjectEditService(OpenProjects open, CommandRegistry regist
         if (outcome.Changed)
         {
             await events.ChangedAsync(user, outcome.Snapshot, outcome.Json!, reason, CancellationToken.None);
+            if (added is not null)
+            {
+                foreach (MediaRecord record in outcome.Added)
+                {
+                    await added.AddedAsync(record, CancellationToken.None);
+                }
+            }
         }
         return new CommandReply(true, outcome.Changed, outcome.Snapshot.Revision, [], created);
     }

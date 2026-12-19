@@ -1,4 +1,5 @@
 using AudioLab.Core.Commands;
+using AudioLab.Core.Model;
 
 namespace AudioLab.Server.Store;
 
@@ -7,4 +8,8 @@ namespace AudioLab.Server.Store;
 /// <param name="Snapshot">The project after the edit; the same snapshot as before when nothing changed.</param>
 /// <param name="Changed">Whether the edit raised the revision, so clients have something to hear.</param>
 /// <param name="Json">The new document as <c>ProjectJson</c> writes it, serialised once for every client; null when nothing changed.</param>
-public sealed record EditOutcome(CommandResult? Result, ProjectSnapshot Snapshot, bool Changed, string? Json);
+public sealed record EditOutcome(CommandResult? Result, ProjectSnapshot Snapshot, bool Changed, string? Json)
+{
+    /// <summary>Owned media newly referenced by the applied command, from the same catalog pass that validated it.</summary>
+    public IReadOnlyList<MediaRecord> Added { get; init; } = [];
+}

@@ -33,4 +33,8 @@ public sealed record TranscriptionJobFile(
 {
     /// <summary>The only format version the code writes and reads.</summary>
     public const int CurrentVersion = 1;
+
+    /// <summary>Admission order across restarts, including files uploaded in the same clock tick.</summary>
+    [JsonPropertyName("order")]
+    public long Order { get; init; }
 }

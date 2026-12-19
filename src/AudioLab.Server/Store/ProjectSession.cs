@@ -192,11 +192,12 @@ public sealed class ProjectSession
                 recorded = _ids.StopRecording();
             }
             string? json = null;
+            List<MediaRecord> additions = [];
             ProjectDocument? previewed = null;
             if (preview.Document is { } document && document != history.Current)
             {
                 // Before anything is applied or any gesture opened: the one place every command that names media is checked (D37).
-                if (MediaRules.VerifyChange(history.Current, document, _media) is { } mediaRefusal)
+                if (MediaRules.VerifyChange(history.Current, document, _media, additions) is { } mediaRefusal)
                 {
                     CommandResult refused = CommandResult.Refuse(mediaRefusal.Code, mediaRefusal.Message);
                     return new EditOutcome(refused, _snapshot, false, null);
@@ -219,7 +220,8 @@ public sealed class ProjectSession
             {
                 _ids.EndReplay();
             }
-            return Outcome(result, history, history.Current == previewed ? json : null);
+            EditOutcome outcome = Outcome(result, history, history.Current == previewed ? json : null);
+            return additions.Count > 0 && outcome.Changed && history.Current == previewed ? outcome with { Added = additions } : outcome;
         }
     }
 

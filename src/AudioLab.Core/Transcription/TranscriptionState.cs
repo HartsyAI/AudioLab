@@ -6,6 +6,10 @@ namespace AudioLab.Core.Transcription;
 [JsonConverter(typeof(JsonStringEnumConverter<TranscriptionState>))]
 public enum TranscriptionState
 {
+    /// <summary>An automatic request waiting for a place in its owner's queue.</summary>
+    [JsonStringEnumMemberName("waiting")]
+    Waiting,
+
     /// <summary>Accepted and waiting for a place to run.</summary>
     [JsonStringEnumMemberName("queued")]
     Queued,

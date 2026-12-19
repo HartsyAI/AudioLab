@@ -16,7 +16,7 @@ public sealed partial class SpeechModelPicker : IDisposable
     [Inject]
     private MediaApi Api { get; set; } = default!;
 
-    private string? BusyReason => !_busy ? null : _status is null ? "Loading speech models." : "Saving speech model.";
+    private string? BusyReason => !_busy ? null : _status is null ? "Loading speech models." : "Saving transcription settings.";
 
     private string? Description
     {
@@ -52,7 +52,7 @@ public sealed partial class SpeechModelPicker : IDisposable
     private Task ChooseAsync(string model) => model == _status?.Model ? Task.CompletedTask : RequestAsync(model);
 
     // Closing the dialog never interrupts a write. Wait for its result before the next read.
-    private async Task RequestAsync(string? model)
+    private async Task RequestAsync(string? model, bool? automatic = null)
     {
         if (_busy)
         {
@@ -60,13 +60,15 @@ public sealed partial class SpeechModelPicker : IDisposable
         }
         _busy = true;
         _error = null;
-        if (model is null)
+        if (model is null && automatic is null)
         {
             _status = null;
         }
         try
         {
-            _status = model is null ? await Api.SpeechModelAsync(_page.Token) : await Api.ChooseSpeechModelAsync(model, _page.Token);
+            _status = automatic is { } enabled
+                ? await Api.SetAutomaticAsync(enabled, _page.Token)
+                : model is null ? await Api.SpeechModelAsync(_page.Token) : await Api.ChooseSpeechModelAsync(model, _page.Token);
         }
         catch (OperationCanceledException) when (_page.IsCancellationRequested)
         {

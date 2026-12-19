@@ -32,7 +32,9 @@ public sealed class SpeechGpuAdmissionTests
         };
         string path = Path.Combine(folder.Path, "Audio", "stt", _model.Folder);
         Directory.CreateDirectory(path);
-        foreach (string name in new[] { "model.safetensors", "vocab.json", "merges.txt", "config.json" })
+        string[] files =
+            ["model.safetensors", "vocab.json", "merges.txt", "config.json", "added_tokens.json", "tokenizer_config.json", "generation_config.json"];
+        foreach (string name in files)
         {
             File.WriteAllText(Path.Combine(path, name), "fixture");
         }

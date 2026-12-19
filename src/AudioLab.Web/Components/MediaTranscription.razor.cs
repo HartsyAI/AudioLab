@@ -39,7 +39,7 @@ public sealed partial class MediaTranscription : IDisposable
     [Inject]
     private TranscriptionApi Api { get; set; } = default!;
 
-    private bool Active => _status?.State is TranscriptionState.Running or TranscriptionState.Queued;
+    private bool Active => _status?.State is TranscriptionState.Running or TranscriptionState.Queued or TranscriptionState.Waiting;
 
     private bool CanStart => (_error is null && _status is null)
         || _status?.State is TranscriptionState.Cancelled or TranscriptionState.Failed or TranscriptionState.Done;
@@ -55,6 +55,7 @@ public sealed partial class MediaTranscription : IDisposable
     {
         null => _error is null ? "No transcription yet. Transcribe the entire file with your selected speech model." : string.Empty,
         { CancelRequested: true, State: TranscriptionState.Running } => "Stopping after the current audio window.",
+        { State: TranscriptionState.Waiting } => "Waiting for space in your transcription queue. You can cancel this request.",
         { State: TranscriptionState.Queued } => "Queued. You can close this dialog and return later.",
         { State: TranscriptionState.Running } job => $"Transcribing. {job.ChunksDone} of {job.Chunks} windows complete.",
         { State: TranscriptionState.Failed } job => job.Reason ?? "Transcription failed.",

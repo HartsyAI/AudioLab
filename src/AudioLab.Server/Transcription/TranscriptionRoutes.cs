@@ -24,6 +24,28 @@ public static class TranscriptionRoutes
         RouteGroupBuilder speech = routes.MapGroup("/transcription/speech-model").AddEndpointFilter<TranscriptionErrorFilter>();
         speech.MapGet(string.Empty, SpeechModelAsync);
         speech.MapPut(string.Empty, ChooseSpeechModelAsync);
+        speech.MapPut("/automatic", ChooseAutomaticAsync);
+    }
+
+    private static async Task<IResult> ChooseAutomaticAsync(HttpContext http, TranscriptionService service, CancellationToken cancellationToken)
+    {
+        if (http.Request.HasJsonContentType())
+        {
+            try
+            {
+                AutomaticTranscription? choice = await http.Request.ReadFromJsonAsync(
+                    TranscriptJsonContext.Default.AutomaticTranscription, cancellationToken);
+                if (choice is not null)
+                {
+                    return Results.Ok(await service.ChooseAutomaticAsync(http.RequireUser(), choice, cancellationToken));
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or BadHttpRequestException or NotSupportedException)
+            {
+                // The same response for a missing value, a wrong type or an unknown member.
+            }
+        }
+        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Send a boolean enabled setting as JSON.");
     }
 
     private static async Task<IResult> SpeechModelAsync(HttpContext http, TranscriptionService service, CancellationToken cancellationToken)

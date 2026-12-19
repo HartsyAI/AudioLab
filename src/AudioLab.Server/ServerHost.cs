@@ -126,6 +126,11 @@ public static class ServerHost
             services.AddSingleton(SpeechGpuAdmission.Unverified);
         }
         services.AddTranscription(options.Transcription);
+        // Automatic work must not bypass a proxy's processing permission or a hosted account's model-time allowance.
+        if (options.Door.Kind == DoorKind.Desktop)
+        {
+            services.AddSingleton<IMediaAdded>(provider => provider.GetRequiredService<TranscriptionJobs>());
+        }
         services.AddSingleton(options.Render);
         services.AddSingleton<RenderMediaProvider>();
         services.AddKeyedSingleton(

@@ -1,5 +1,7 @@
 using AudioLab.Core.Transcription;
 using AudioLab.Engine;
+using HartsyInference.Audio.Cache;
+using HartsyInference.Audio.Pipelines;
 using HartsyInference.Core.Configuration;
 using HartsyInference.Engine;
 using HartsyInference.Engine.Dispatch;
@@ -23,8 +25,6 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
     private const string Failed = "The speech model failed.";
     private const string Busy = "The speech model is busy; it will be asked again.";
     private static readonly TimeSpan _disposeWait = TimeSpan.FromSeconds(1);
-
-    private static readonly string[] _requiredFiles = ["model.safetensors", "vocab.json", "merges.txt", "config.json"];
 
     private readonly TranscriptionOptions _options;
     private readonly SpeechModelEntry _entry;
@@ -79,7 +79,21 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
             return false;
         }
         string folder = ModelFolder(options, entry);
-        return _requiredFiles.All(file => File.Exists(Path.Combine(folder, file)));
+        // The engine attempts to fetch even optional files before it tolerates their absence.
+        return WhisperPipeline.ModelFiles.All(file => File.Exists(Path.Combine(folder, file.Name)));
+    }
+
+    internal static bool UsesCheckedFolder(TranscriptionOptions options, SpeechModelEntry entry, string audioCache)
+    {
+        if (!entry.Id.StartsWith("whisper:", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        string variant = entry.Id["whisper:".Length..];
+        string repository = variant == "turbo" ? "large-v3-turbo" : variant;
+        string target = Path.Combine(audioCache, "stt", $"openai--whisper-{repository}");
+        StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return string.Equals(Path.GetFullPath(ModelFolder(options, entry)), Path.GetFullPath(target), comparison);
     }
 
     /// <inheritdoc />
@@ -232,6 +246,11 @@ public sealed class HartsyInferenceSpeechModel : ISpeechModel, IAsyncDisposable
                     return _native;
                 }
                 KnobStore.Set(EngineKnobs.ModelsRoot, _options.ModelsRoot!);
+                // The engine resolves its own cache root once, and a configured override can take precedence over ModelsRoot.
+                if (!UsesCheckedFolder(_options, _entry, AudioModelCache.CacheRoot) || !IsInstalled(_options, _entry))
+                {
+                    throw new SpeechModelException(CouldNotOpen, retryable: false);
+                }
                 engine = new InferenceEngine(_options.Device);
                 // The engine is given the folder the entry names, the same one IsInstalled checked.
                 ModelSpec spec = ModelResolver.Resolve(_entry.Id, ModelFolder(_options, _entry), Modality.Transcribe);

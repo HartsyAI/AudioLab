@@ -118,6 +118,21 @@ public sealed class MediaApiTests
         Assert.Contains("other", status.Installed);
     }
 
+    /// <summary>The automatic setting uses the proxy prefix and a separate body, even without any installed model.</summary>
+    [Fact]
+    public async Task SettingAutomaticDoesNotSendAModelChoice()
+    {
+        SpeechModelStatus reply = new("speech:en", [], false);
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes(reply, TranscriptJsonContext.Default.SpeechModelStatus);
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        SpeechModelStatus status = await Api(handler).SetAutomaticAsync(false, CancellationToken.None);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Put, sent.Method);
+        Assert.Equal("/audiolab/api/transcription/speech-model/automatic", sent.Path);
+        Assert.False(JsonSerializer.Deserialize(sent.Body, TranscriptJsonContext.Default.AutomaticTranscription)!.Enabled);
+        Assert.False(status.Automatic);
+    }
+
     /// <summary>A removed model cannot be treated as a successful choice.</summary>
     [Fact]
     public async Task ChoosingAnUninstalledModelReportsTheRefusal()

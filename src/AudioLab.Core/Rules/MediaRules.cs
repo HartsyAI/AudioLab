@@ -35,7 +35,12 @@ public static class MediaRules
     /// <see cref="DurationTolerance"/> at the file's own rate. A file that the document already names may be mid-delete, which only hides it from new
     /// references, so it is looked up with <see cref="IMediaCatalog.FindIncludingPendingDelete"/>.
     /// </remarks>
-    public static CommandError? VerifyChange(ProjectDocument before, ProjectDocument after, IMediaCatalog catalog)
+    /// <param name="before">The current project.</param>
+    /// <param name="after">The prospective edit.</param>
+    /// <param name="catalog">The server's media records.</param>
+    /// <param name="additions">Collects new references for use only if validation succeeds and the edit commits.</param>
+    public static CommandError? VerifyChange(
+        ProjectDocument before, ProjectDocument after, IMediaCatalog catalog, ICollection<MediaRecord>? additions = null)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
@@ -43,10 +48,15 @@ public static class MediaRules
         IReadOnlySet<MediaId> known = ProjectContent.ReferencedMedia(before);
         foreach (MediaId media in ProjectContent.ReferencedMedia(after))
         {
-            if (!known.Contains(media) && catalog.Find(after.Owner, media) is null)
+            if (known.Contains(media))
+            {
+                continue;
+            }
+            if (catalog.Find(after.Owner, media) is not { } record)
             {
                 return new CommandError(CommandErrorCode.NotFound, NotFoundMessage);
             }
+            additions?.Add(record);
         }
         Dictionary<ClipId, AudioClip> previous = before.Tracks.SelectMany(track => track.Clips).ToDictionary(clip => clip.Id);
         foreach (AudioClip clip in after.Tracks.SelectMany(track => track.Clips))

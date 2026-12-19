@@ -42,12 +42,34 @@ public sealed class HartsyInferenceSpeechModelTests
     }
 
     [Fact]
+    public void MissingOptionalFilesOrADifferentCacheCannotTriggerAFetch()
+    {
+        using TempFolder folder = new();
+        SpeechModelEntry entry = SpeechModelCatalog.Entries[0];
+        TranscriptionOptions options = new() { ModelsRoot = folder.Path };
+        string stt = HartsyInferenceSpeechModel.ModelFolder(options, entry);
+        Directory.CreateDirectory(stt);
+        foreach (string file in new[] { "model.safetensors", "vocab.json", "merges.txt", "config.json" })
+        {
+            File.WriteAllText(Path.Combine(stt, file), "fixture");
+        }
+        Assert.False(HartsyInferenceSpeechModel.IsInstalled(options, entry));
+        foreach (string file in new[] { "added_tokens.json", "tokenizer_config.json", "generation_config.json" })
+        {
+            File.WriteAllText(Path.Combine(stt, file), "fixture");
+        }
+        Assert.True(HartsyInferenceSpeechModel.IsInstalled(options, entry));
+        Assert.False(HartsyInferenceSpeechModel.UsesCheckedFolder(options, entry, Path.Combine(folder.Path, "other")));
+        Assert.True(HartsyInferenceSpeechModel.UsesCheckedFolder(options, entry, Path.Combine(folder.Path, "Audio")));
+    }
+
+    [Fact]
     public async Task TheFolderAndLanguageComeFromTheEntryNotFromTheDefault()
     {
         using TempFolder folder = new();
         string stt = Path.Combine(folder.Path, "Audio", "stt", _custom.Folder);
         Directory.CreateDirectory(stt);
-        foreach (string file in new[] { "model.safetensors", "vocab.json", "merges.txt", "config.json" })
+        foreach (string file in _fixtureFiles)
         {
             File.WriteAllText(Path.Combine(stt, file), "x");
         }
@@ -291,11 +313,14 @@ public sealed class HartsyInferenceSpeechModelTests
         Assert.Equal("The speech model could not be opened.", error.Message);
     }
 
+    private static readonly string[] _fixtureFiles =
+        ["model.safetensors", "vocab.json", "merges.txt", "config.json", "added_tokens.json", "tokenizer_config.json", "generation_config.json"];
+
     private static void WriteInstalledFiles(string root)
     {
         string stt = Path.Combine(root, "Audio", "stt", _custom.Folder);
         Directory.CreateDirectory(stt);
-        foreach (string file in new[] { "model.safetensors", "vocab.json", "merges.txt", "config.json" })
+        foreach (string file in _fixtureFiles)
         {
             File.WriteAllText(Path.Combine(stt, file), "x");
         }
