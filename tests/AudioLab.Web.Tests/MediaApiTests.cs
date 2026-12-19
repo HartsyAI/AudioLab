@@ -12,6 +12,41 @@ namespace AudioLab.Web.Tests;
 /// <summary>Holds the media api tests.</summary>
 public sealed class MediaApiTests
 {
+    /// <summary>Tempo is a description hint for instrumentals. Sound effects and existing tempo tags keep their own prompts.</summary>
+    [Fact]
+    public void SoundPromptsRespectEngineCapabilities()
+    {
+        SoundSettings settings = new("4.5", "6", "0", true);
+        Assert.Null(settings.Error(11.88));
+        Assert.Equal(new GenerateSound("stableaudio", "Slow strings, 121 BPM", 4.5, 6, 0),
+            settings.Request("stableaudio", "Slow strings", 120.5));
+        Assert.Equal("Slow strings 90 bpm", settings.Request("stableaudio", "Slow strings 90 bpm", 120).Prompt);
+        Assert.Equal("Rain", settings.Request("stableaudio", "Rain", null).Prompt);
+        Assert.NotNull((settings with { Seconds = "NaN" }).Error(11.88));
+        Assert.NotNull((settings with { Seconds = "11.89" }).Error(11.88));
+        Assert.NotNull((settings with { Seed = "-1" }).Error(11.88));
+        Assert.NotNull((settings with { Steps = "0" }).Error(11.88));
+    }
+
+    /// <summary>Sound generation uses the app base and sends no seed or step override by default.</summary>
+    [Fact]
+    public async Task GeneratesSoundWithDefaults()
+    {
+        SoundInventory model = new("stableaudio", 11.88, null);
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes(model, MediaJsonContext.Default.SoundInventory);
+        RecordingHandler list = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        Assert.Equal(model, await Api(list).SoundModelAsync(CancellationToken.None));
+        Assert.Equal("/audiolab/api/generation/sound", Assert.Single(list.Requests).Path);
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.Created, Encoding.UTF8.GetBytes(Summary), "application/json");
+        GenerateSound request = new SoundSettings().Request(model.Model, "Rain", 120);
+        MediaSummary saved = await Api(handler).GenerateSoundAsync(request, CancellationToken.None);
+        Assert.Equal("kick.wav", saved.Name);
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("/audiolab/api/generation/sound", sent.Path);
+        Assert.Equal("""{"model":"stableaudio","prompt":"Rain","duration":5}""", Encoding.UTF8.GetString(sent.Body));
+    }
+
     /// <summary>Inventory is a read below the app base, independent of project and model selection.</summary>
     [Fact]
     public async Task ListsLocalSpeechVoices()

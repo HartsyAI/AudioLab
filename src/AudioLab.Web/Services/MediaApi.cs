@@ -34,6 +34,26 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
     public long MaxUploadBytes { get; set; } = DefaultMaxUploadBytes;
 
     private const string SpeechEndpoint = "api/generation/speech";
+    private const string SoundEndpoint = "api/generation/sound";
+
+    /// <summary>Checks availability and duration of the local sound model without loading its weights.</summary>
+    public Task<SoundInventory> SoundModelAsync(CancellationToken cancellationToken) =>
+        RunAsync(async () =>
+        {
+            using HttpResponseMessage response = await http.GetAsync(SoundEndpoint, cancellationToken);
+            await ApiAnswers.EnsureAsync(response, cancellationToken);
+            return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.SoundInventory, cancellationToken);
+        }, cancellationToken);
+
+    /// <summary>Waits for a stereo sound or instrumental to be stored in Media.</summary>
+    public Task<MediaSummary> GenerateSoundAsync(GenerateSound request, CancellationToken cancellationToken) =>
+        RunAsync(async () =>
+        {
+            using HttpResponseMessage response = await uploads.PostAsJsonAsync(
+                SoundEndpoint, request, MediaJsonContext.Default.GenerateSound, cancellationToken);
+            await ApiAnswers.EnsureAsync(response, cancellationToken);
+            return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.MediaSummary, cancellationToken);
+        }, cancellationToken);
 
     /// <summary>Discovers local speech voices without fetching any model files.</summary>
     public Task<SpeechInventory> SpeechVoicesAsync(CancellationToken cancellationToken = default) =>
