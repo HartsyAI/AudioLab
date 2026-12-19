@@ -74,6 +74,21 @@ public sealed class MediaApi(HttpClient http, HttpClient uploads)
             cancellationToken);
     }
 
+    /// <summary>Renders the saved pattern at the landing tempo directly into the user's media library.</summary>
+    public Task<MediaSummary> RenderBeatAsync(ProjectId project, double start, int repeats, CancellationToken cancellationToken)
+    {
+        string path = $"api/projects/{Uri.EscapeDataString(project.Value)}/export/beat";
+        string url = FormattableString.Invariant($"{path}?start={start:R}&repeats={repeats}");
+        return RunAsync(
+            async () =>
+            {
+                using HttpResponseMessage response = await uploads.PostAsync(url, null, cancellationToken);
+                await ApiAnswers.EnsureAsync(response, cancellationToken);
+                return await ApiAnswers.ReadAsync(response, MediaJsonContext.Default.MediaSummary, cancellationToken);
+            },
+            cancellationToken);
+    }
+
     /// <summary>One media file's summary.</summary>
     public Task<MediaSummary> GetAsync(string id, CancellationToken cancellationToken = default)
     {

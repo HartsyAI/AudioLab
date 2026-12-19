@@ -250,7 +250,7 @@ public sealed class CoreCommandsTests
     {
         string[] names =
         [
-            "clip_add", "midi_clip_add", "clip_move", "clip_trim", "clip_split", "clip_duplicate", "clip_delete", "clip_set_gain",
+            "clip_add", "audio_track_add", "midi_clip_add", "clip_move", "clip_trim", "clip_split", "clip_duplicate", "clip_delete", "clip_set_gain",
             "clip_set_fades", "midi_clip_set_length", "clip_set_muted", "clip_rename", "clip_set_color", "clip_reorder",
         ];
 

@@ -49,6 +49,10 @@ public sealed class SessionActions
     public SendActions Sends { get; init; } = new();
     /// <summary>What can be done to the drum pattern.</summary>
     public BeatActions Beats { get; init; } = new();
+
+    /// <summary>Renders the pattern with the chosen number of repeats and adds it on a new audio track.</summary>
+    public Func<int, Task>? RenderBeat { get; init; }
+
     /// <summary>What can be done to a track's automation lane.</summary>
     public AutomationActions Automation { get; init; } = new();
 

@@ -15,6 +15,7 @@
             <Button OnClick="ApplyStepsAsync" Disabled="!CanApplySteps" DisabledReason="@StepsBlock">Set steps</Button>
         </div>
         <Button Variant="ButtonVariant.Primary" OnClick="AddLaneAsync" Disabled="!Actions.CanEdit" DisabledReason="@Block">Add lane</Button>
+        <BeatPrint Pattern="Pattern" Actions="Actions" />
     </div>
     @if (Pattern.Lanes.Count == 0)
     {
