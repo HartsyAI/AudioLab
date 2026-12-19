@@ -8,6 +8,9 @@ public sealed class ArrangementKeys
     /// <summary>Runs the command of a key chord and says whether it took it; null while no menus are shown.</summary>
     public Func<KeyChord, bool>? Handler { get; set; }
 
-    /// <summary>Offers a key chord to the menus and says whether they took it.</summary>
-    public bool Handle(KeyChord chord) => Handler?.Invoke(chord) ?? false;
+    /// <summary>Receives selection commands while the range tool is open.</summary>
+    public Func<KeyChord, bool>? RangeHandler { get; set; }
+
+    /// <summary>Offers a key chord to the range tool and the menus.</summary>
+    public bool Handle(KeyChord chord) => RangeHandler?.Invoke(chord) == true || Handler?.Invoke(chord) == true;
 }

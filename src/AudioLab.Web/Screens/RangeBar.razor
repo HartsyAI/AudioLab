@@ -4,6 +4,8 @@
     <Button Name="Split audio at range edges" OnClick="SplitAsync" Disabled="@(SplitReason is not null)" DisabledReason="@SplitReason">
         Split audio at edges
     </Button>
+    <Button Name="Crossfade" OnClick="CrossfadeAsync" Shortcut="@Shortcuts.RangeCrossfade.Display"
+            Disabled="@(CrossfadeReason is not null)" DisabledReason="@CrossfadeReason">Crossfade</Button>
     <Button Name="Delete range" OnClick="DeleteAsync" Disabled="@(Reason is not null)" DisabledReason="@Reason">@DeleteText</Button>
     <Button Name="Return to pointer" OnClick="Done">Done</Button>
 </div>

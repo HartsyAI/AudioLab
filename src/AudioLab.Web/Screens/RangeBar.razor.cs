@@ -1,5 +1,7 @@
 using System.Globalization;
 using AudioLab.Core.Model;
+using AudioLab.Web.Components;
+using AudioLab.Web.Interop;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
 using Microsoft.AspNetCore.Components;
@@ -7,8 +9,16 @@ using Microsoft.AspNetCore.Components;
 namespace AudioLab.Web.Screens;
 
 /// <summary>An explicit keyboard path to the same time and track range as a drag. Selecting alone cannot edit the project.</summary>
-public sealed partial class RangeBar
+public sealed partial class RangeBar : IDisposable
 {
+    private (int Pairs, int Separate) _crossfades;
+
+    [Inject]
+    private ArrangementKeys Keys { get; set; } = default!;
+
+    [Inject]
+    private ToastService Toasts { get; set; } = default!;
+
     private bool _busy;
     private bool _editing;
     private bool _open;
@@ -51,6 +61,36 @@ public sealed partial class RangeBar
     private string DeleteText => Document.View.EditMode == EditMode.Shuffle ? "Delete and close gap" : "Delete range";
 
     private string? SplitReason => Reason ?? (Interval?.CanSplitAudio(Document) == true ? null : "Place a range edge inside an audio clip.");
+
+    private string? CrossfadeReason => Reason ?? (_crossfades.Pairs > 0 ? null : "Select the facing ends of two unmuted audio clips.");
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Keys.RangeHandler = Handle;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet() => _crossfades = Interval?.Crossfades(Document) ?? default;
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (Keys.RangeHandler == Handle)
+        {
+            Keys.RangeHandler = null;
+        }
+    }
+
+    private bool Handle(KeyChord chord)
+    {
+        if (_editing || !Shortcuts.RangeCrossfade.Matches(chord) || CrossfadeReason is not null)
+        {
+            return false;
+        }
+        if (!chord.Repeat)
+        {
+            _ = InvokeAsync(CrossfadeAsync);
+        }
+        return true;
+    }
 
     private string Summary
     {
@@ -108,9 +148,13 @@ public sealed partial class RangeBar
 
     private Task SplitAsync() => SplitReason is null ? ApplyAsync(Actions.SplitRange) : Task.CompletedTask;
 
+    private Task CrossfadeAsync() => CrossfadeReason is null
+        ? ApplyAsync(Actions.CrossfadeRange, _crossfades.Separate > 0)
+        : Task.CompletedTask;
+
     private Task DeleteAsync() => ApplyAsync(Actions.DeleteRange);
 
-    private async Task ApplyAsync(Func<ArrangementRange, Task<EditResult>> send)
+    private async Task ApplyAsync(Func<ArrangementRange, Task<EditResult>> send, bool separate = false)
     {
         if (Reason is not null || Interval is not { } range)
         {
@@ -122,6 +166,10 @@ public sealed partial class RangeBar
             EditResult result = await send(range);
             if (result.Succeeded && Interval == range)
             {
+                if (separate)
+                {
+                    Toasts.Show(ToastKind.Info, "Applied separate fades where there was too little audio to overlap.");
+                }
                 await IntervalChanged.InvokeAsync(null);
             }
         }
