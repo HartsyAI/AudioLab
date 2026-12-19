@@ -132,6 +132,7 @@ public sealed partial class Timeline : IDisposable
     {
         Selection.Changed -= OnSelectionChanged;
         Lanes.AnnouncementChanged -= OnAnnouncement;
+        Playback.Changed -= FollowPlayback;
         if (_drag is { } drag)
         {
             // The screen went while a clip was lifted: the listeners are let go and the drag is dropped without a move.
@@ -146,6 +147,7 @@ public sealed partial class Timeline : IDisposable
     {
         Selection.Changed += OnSelectionChanged;
         Lanes.AnnouncementChanged += OnAnnouncement;
+        Playback.Changed += FollowPlayback;
     }
 
     /// <inheritdoc />
@@ -158,6 +160,7 @@ public sealed partial class Timeline : IDisposable
         _laidOut = Document;
         _layout = TrackLayout.Of(Document);
         _length = SessionExtent.LengthSeconds(Document);
+        Zoom.Limit(_length);
         _bars = BarGrid.Lines(Document, _length);
         Selection.Prune(Document);
         PruneAutomation();
@@ -170,6 +173,7 @@ public sealed partial class Timeline : IDisposable
     /// <inheritdoc />
     protected override void OnAfterRender(bool firstRender)
     {
+        ApplyZoom();
         if (!_guarded && OperatingSystem.IsBrowser())
         {
             _guarded = true;

@@ -3,6 +3,7 @@ using AudioLab.Core.Model;
 using AudioLab.Core.Playback;
 using AudioLab.Web.Components;
 using AudioLab.Web.Services;
+using AudioLab.Web.Session;
 using Microsoft.AspNetCore.Components;
 
 namespace AudioLab.Web.Screens;
@@ -26,6 +27,9 @@ public sealed partial class TopBar : IDisposable
 
     [Inject]
     private PlaybackService Playback { get; set; } = default!;
+
+    [Inject]
+    private TimelineZoom Zoom { get; set; } = default!;
 
     private bool Playing => Playback.Transport == TransportState.Playing;
 

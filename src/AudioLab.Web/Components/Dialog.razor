@@ -15,7 +15,10 @@
             <p class="dialog-reason">@ConfirmDisabledReason</p>
         }
         <div class="dialog-actions">
-            <Button OnClick="RequestCloseAsync">Cancel</Button>
+            @if (ShowCancel)
+            {
+                <Button OnClick="RequestCloseAsync">Cancel</Button>
+            }
             <Button Variant="@ConfirmVariant" Submit="true" Disabled="ConfirmDisabled" DisabledReason="@ConfirmDisabledReason">@ConfirmText</Button>
         </div>
     </form>

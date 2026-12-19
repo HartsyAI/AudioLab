@@ -21,7 +21,7 @@
         <Toggle Label="Click" Name="Click" On="Document.Metronome" Disabled="@(!Actions.CanEdit)" Reason="@Actions.Reason"
                 OnClick="ToggleClickAsync" />
         <Toggle Label="Punch" Name="Punch" Disabled="true" Reason="Punching in arrives with recording, which needs the audio devices." />
-        <Toggle Label="Follow" Name="Follow" Disabled="true" Reason="Following the playhead arrives with scrolling the timeline." />
+        <Toggle Label="Follow" Name="Follow" On="Zoom.Follow" OnClick="() => Zoom.Follow = !Zoom.Follow" />
     </div>
     <div class="spacer"></div>
     <Segmented Label="Tool" Items="ToolItems" Value="pointer" />

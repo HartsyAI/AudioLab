@@ -9,7 +9,7 @@
             }
             break;
         case RulerRowKind.Bars:
-            @foreach (BarLine bar in Bars)
+            @foreach (BarLine bar in Labels)
             {
                 <span class="tick" data-strong="@(bar.Strong ? "true" : "false")" style="left: @Css.Px(Left(bar.Time))">@bar.Number</span>
             }
