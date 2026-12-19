@@ -397,6 +397,12 @@ public static class Shortcuts
     /// <summary>Rename the group of the selected track.</summary>
     public static readonly Shortcut GroupRename = new("group.rename", "Rename group", "g", Session, Shift: true);
 
+    /// <summary>Move the selected track's group up a step.</summary>
+    public static readonly Shortcut GroupUp = new("group.up", "Move group up", "PageUp", Session, Shift: true, Alt: true);
+
+    /// <summary>Move the selected track's group down a step.</summary>
+    public static readonly Shortcut GroupDown = new("group.down", "Move group down", "PageDown", Session, Shift: true, Alt: true);
+
     /// <summary>Take the selected track out of its group.</summary>
     public static readonly Shortcut GroupLeave = new("group.leave", "Take track out of group", "u", Session);
 
@@ -419,6 +425,7 @@ public static class Shortcuts
     public static readonly IReadOnlyList<Shortcut> Arrangement =
     [
         TrackUp, TrackDown, TrackRemove, SectionAdd, SectionRename, SectionDelete, GroupCreate, GroupRename, GroupLeave, GroupUngroup, ArrangementMenu,
+        GroupUp, GroupDown,
     ];
 
     /// <summary>Every shortcut of the effects panel, in the order they are listed.</summary>

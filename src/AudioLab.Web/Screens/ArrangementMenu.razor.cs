@@ -95,6 +95,8 @@ public sealed partial class ArrangementMenu : IDisposable
                 Item(Shortcuts.SectionRename, section is null ? "Rename section" : $"Rename section {section.Name}", off || section is null),
                 Item(Shortcuts.GroupCreate, track is null ? "New group from track" : $"New group from {track.Name}", off || _busy || track is null),
                 Item(Shortcuts.GroupRename, group is null ? "Rename group" : $"Rename group {group.Name}", off || group is null),
+                Item(Shortcuts.GroupUp, Shortcuts.GroupUp.Name, !CanMoveGroup(group, MoveDirection.Up)),
+                Item(Shortcuts.GroupDown, Shortcuts.GroupDown.Name, !CanMoveGroup(group, MoveDirection.Down)),
                 Item(
                     Shortcuts.GroupLeave,
                     track is not null && group is not null ? $"Take {track.Name} out of {group.Name}" : "Take track out of group",
@@ -116,6 +118,9 @@ public sealed partial class ArrangementMenu : IDisposable
 
     private bool CanMove(Track? track, MoveDirection direction) => Actions.CanEdit && !_busy && track is not null
         && GroupRules.MoveTrack(Document.Tracks, track.Id, direction) is not null;
+
+    private bool CanMoveGroup(TrackGroup? group, MoveDirection direction) => Actions.CanEdit && !_busy && group is not null
+        && GroupRules.MoveGroup(Document.Tracks, group.Id, direction) is not null;
 
     internal bool Removing => _removing is not null;
 
@@ -192,6 +197,15 @@ public sealed partial class ArrangementMenu : IDisposable
             if (SelectedTrack is { } moving && CanMove(moving, direction))
             {
                 await OnceAsync(() => Actions.MoveTrack(moving.Id, direction));
+            }
+            return;
+        }
+        if (id == Shortcuts.GroupUp.Id || id == Shortcuts.GroupDown.Id)
+        {
+            MoveDirection direction = id == Shortcuts.GroupUp.Id ? MoveDirection.Up : MoveDirection.Down;
+            if (SelectedGroup is { } movingGroup && CanMoveGroup(movingGroup, direction))
+            {
+                await OnceAsync(() => Actions.Groups.Move(movingGroup.Id, direction));
             }
             return;
         }

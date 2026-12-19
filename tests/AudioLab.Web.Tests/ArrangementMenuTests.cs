@@ -36,6 +36,40 @@ public sealed class ArrangementMenuTests
         Assert.Equal(2, opened.Hub.Sent.Count);
     }
 
+    /// <summary>Selecting any member moves the whole group and preserves the order of both groups.</summary>
+    [Fact]
+    public async Task GroupsMoveAsBlocksAndStopAtEachBoundary()
+    {
+        TrackId three = TrackId.From("t3");
+        TrackId four = TrackId.From("t4");
+        ProjectDocument song = Song.Empty().With(Song.NewTrack("t1"), Song.NewTrack("t2"), Song.NewTrack("t3"), Song.NewTrack("t4"));
+        song = Apply(song, new CreateGroup { Project = song.Id, Tracks = [_one, _two], Name = "Drums" });
+        song = Apply(song, new CreateGroup { Project = song.Id, Tracks = [three, four], Name = "Keys" });
+        await using Opened opened = await OpenAsync(song, _two);
+        Assert.True(opened.Item(Shortcuts.GroupUp.Id).Disabled);
+        await opened.RunAsync(Shortcuts.GroupUp.Id);
+        await opened.RunAsync(Shortcuts.GroupDown.Id);
+        Assert.Equal("group_move", Assert.Single(opened.Hub.Sent).Command);
+        Assert.Equal([three, four, _one, _two], opened.Live.Document!.Tracks.Select(track => track.Id));
+        Assert.Equal("Drums", opened.Menu.SelectedGroup?.Name);
+        Assert.True(opened.Item(Shortcuts.GroupDown.Id).Disabled);
+        await opened.RunAsync(Shortcuts.GroupDown.Id);
+        await opened.RunAsync(Shortcuts.GroupUp.Id);
+        Assert.Equal(2, opened.Hub.Sent.Count);
+        Assert.Equal(song.Tracks, opened.Live.Document.Tracks);
+    }
+
+    /// <summary>A track outside a group cannot move a neighbouring group.</summary>
+    [Fact]
+    public async Task AnUngroupedTrackDisablesGroupMoves()
+    {
+        await using Opened opened = await OpenAsync(Grouped(), _two);
+        Assert.True(opened.Item(Shortcuts.GroupUp.Id).Disabled);
+        Assert.True(opened.Item(Shortcuts.GroupDown.Id).Disabled);
+        await opened.RunAsync(Shortcuts.GroupUp.Id);
+        Assert.Empty(opened.Hub.Sent);
+    }
+
     /// <summary>The only member of a group cannot jump outside it by moving one step.</summary>
     [Fact]
     public async Task AGroupedTrackCannotLeaveItsGroupByMoving()

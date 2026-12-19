@@ -1,6 +1,7 @@
 using AudioLab.Core.Commands;
 using AudioLab.Core.Model;
 using AudioLab.Core.Realtime;
+using AudioLab.Core.Rules;
 
 namespace AudioLab.Web.Services;
 
@@ -59,6 +60,14 @@ public sealed class GroupEditor(LiveProject live)
         return EditRunner.RunInGestureAsync(
             live,
             (project, gesture) => live.SendAsync(new AssignToGroup { Project = project, Tracks = [.. tracks], Group = group }, gesture));
+    }
+
+    /// <summary>Moves the group past its neighbour in one gesture.</summary>
+    public Task<EditResult> MoveAsync(GroupId group, MoveDirection direction)
+    {
+        return EditRunner.RunInGestureAsync(
+            live,
+            (project, gesture) => live.SendAsync(new MoveGroup { Project = project, Group = group, Direction = direction }, gesture));
     }
 
     /// <summary>Renames a group, as one gesture.</summary>
