@@ -30,7 +30,7 @@
                 <TrackHeader @key="track.Id" Track="track" Index="index" Height="Layout.ClipHeights[index]" Selected="@(track.Id == Selection.Track)"
                              ColorToken="@Colors.Token(track.Color)" OnSelect="SelectTrack" Editable="Actions.CanEdit" Reason="@Actions.Reason"
                              OnMute="Actions.ToggleMute" OnAppearance="OpenAppearance" OnMove="StartMove"
-                             OnSolo="Actions.ToggleSolo" OnRename="Actions.RenameTrack" />
+                             OnSolo="Actions.ToggleSolo" OnPan="SetTrackPanAsync" OnRename="Actions.RenameTrack" />
                 @if (track.View.AutomationVisible)
                 {
                     <AutomationHeader Track="track" Editable="Actions.CanEdit" Reason="@Actions.Reason" Actions="Actions.Automation" />

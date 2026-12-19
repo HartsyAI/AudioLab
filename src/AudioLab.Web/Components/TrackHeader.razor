@@ -36,8 +36,16 @@
             </div>
         </div>
         <div class="row">
-            <span class="source">@Source</span>
+            <span class="source" title="@Source">@Source</span>
             <Slider Label="@($"Volume of {Track.Name}")" Position="VolumePosition" Text="@VolumeText" />
+            @if (Height >= 48 && OnPan.HasDelegate)
+            {
+                <div class="pan" @onclick:stopPropagation>
+                    <Knob Label="@($"Header pan of {Track.Name}")" Position="Track.Pan" Text="@TrackText.Pan(Track.Pan)"
+                          Format="TrackText.Pan" OnCommit="PanAsync" Disabled="!Editable" Reason="@(Editable ? null : Reason)"
+                          ResetShortcut="@Shortcuts.ControlReset.Display" />
+                </div>
+            }
         </div>
     </div>
     <div class="meter">

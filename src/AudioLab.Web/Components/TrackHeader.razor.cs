@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace AudioLab.Web.Components;
 
-/// <summary>The catalogue track header: colour strip, number, name with M S R I, source with the volume, and the meter.</summary>
+/// <summary>The track header shows identity, toggles, source, volume, pan and a meter.</summary>
 public sealed partial class TrackHeader
 {
     private Track? _drawn;
@@ -12,6 +12,8 @@ public sealed partial class TrackHeader
     private bool _selected;
 
     private bool _editable;
+
+    private bool _hasPan;
 
     private string? _reason;
 
@@ -57,6 +59,10 @@ public sealed partial class TrackHeader
     [Parameter]
     public EventCallback<TrackId> OnSolo { get; set; }
 
+    /// <summary>Receives a pan change on a full-height header, from -1 to 1.</summary>
+    [Parameter]
+    public EventCallback<(TrackId Track, double Pan)> OnPan { get; set; }
+
     /// <summary>Raised with the track when its name is double-clicked.</summary>
     [Parameter]
     public EventCallback<TrackId> OnRename { get; set; }
@@ -100,6 +106,8 @@ public sealed partial class TrackHeader
         bool changed = !ReferenceEquals(_drawn, Track) && !Equals(_drawn, Track);
         changed |= Editable != _editable || Reason != _reason || Selected != _selected;
         changed |= Height != _height || ColorToken != _color || Index != _index;
+        changed |= _hasPan != OnPan.HasDelegate;
+        _hasPan = OnPan.HasDelegate;
         _drawn = Track;
         _selected = Selected;
         _editable = Editable;
@@ -111,6 +119,8 @@ public sealed partial class TrackHeader
     }
 
     private Task MuteAsync() => OnMute.InvokeAsync(Track.Id);
+
+    private Task PanAsync(double pan) => OnPan.InvokeAsync((Track.Id, pan));
 
     private Task SoloAsync() => OnSolo.InvokeAsync(Track.Id);
 

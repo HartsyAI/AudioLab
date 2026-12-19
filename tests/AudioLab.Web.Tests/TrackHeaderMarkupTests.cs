@@ -2,6 +2,8 @@ using AudioLab.Core.Model;
 using AudioLab.Web.Components;
 using AudioLab.Web.Services;
 using AudioLab.Web.Session;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace AudioLab.Web.Tests;
 
@@ -41,6 +43,35 @@ public sealed class TrackHeaderMarkupTests
         Assert.Contains("listitem", header.Values("role"));
         Assert.Contains(header.Values("title"), title => title.StartsWith("Select ", StringComparison.Ordinal));
         Assert.Contains("button", header.Values("type"));
+    }
+
+    /// <summary>The header sends the track's pan, follows updates and hides the knob at compact heights.</summary>
+    [Fact]
+    public async Task PanFollowsTheTrackAndEditsOnlyFromTheFullHeader()
+    {
+        Track track = Song.NewTrack("t1");
+        TaskCompletionSource<(TrackId Id, double Pan)> sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Dictionary<string, object?> parameters = new()
+        {
+            ["Track"] = track,
+            ["Height"] = 64.0,
+            ["ColorToken"] = "var(--track-1)",
+            ["Editable"] = true,
+            ["OnPan"] = EventCallback.Factory.Create<(TrackId, double)>(new object(), value => sent.SetResult(value)),
+        };
+        RenderedMarkup header = await RenderedMarkup.StartAsync<TrackHeader>(parameters);
+        Assert.Contains("C", header.Values("aria-valuetext"));
+        await header.RaiseAsync("onkeydown", new KeyboardEventArgs { Key = "ArrowLeft" });
+        (TrackId id, double pan) = await sent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(track.Id, id);
+        Assert.True(pan < 0);
+        parameters["Track"] = track with { Pan = 0.5 };
+        await header.RenderAgainAsync(parameters);
+        Assert.Equal("R50", header.Values("aria-valuetext")[^1]);
+        // RenderedMarkup retains prior attributes, so inspect a fresh compact header.
+        parameters["Height"] = 30.0;
+        RenderedMarkup compact = await RenderedMarkup.OfAsync<TrackHeader>(parameters);
+        Assert.Empty(compact.Values("aria-valuetext"));
     }
 
     /// <summary>A clip that moved to another track is still the selection, on its new track.</summary>
