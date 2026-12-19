@@ -139,6 +139,24 @@ public sealed class SessionEditor(LiveProject live)
         });
     }
 
+    /// <summary>Replaces one clip's media with the duration measured by the library.</summary>
+    public Task<EditResult> ReplaceClipAsync(MediaReplacement change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        if (live.Document?.Id != change.Project)
+        {
+            return Task.FromResult(EditResult.Refused("The project changed. Select the clip again."));
+        }
+        return EditRunner.RunInGestureAsync(live, (project, gesture) => live.SendAsync(
+            new ReplaceClipMedia
+            {
+                Project = project,
+                Clip = change.Clip.Id,
+                Media = MediaId.From(change.File.Id),
+                Duration = change.File.Duration,
+            }, gesture));
+    }
+
     /// <summary>Adds a media file as a clip: one gesture of one command, one undo step, with the duration the server measured.</summary>
     public Task<EditResult> AddClipAsync(MediaPlacement placement)
     {
