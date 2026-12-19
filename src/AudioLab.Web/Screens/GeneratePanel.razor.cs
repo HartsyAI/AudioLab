@@ -14,6 +14,7 @@ public sealed partial class GeneratePanel : IDisposable
     private string? _error;
     private string _model = string.Empty;
     private IReadOnlyList<SpeechVoice> _voices = [];
+    private IReadOnlyList<SpeechVoice> _packs = [];
     private VoiceSettings _options = new(string.Empty);
     private VoiceSettings _draft = new(string.Empty);
     private string _text = string.Empty;
@@ -89,13 +90,14 @@ public sealed partial class GeneratePanel : IDisposable
         {
             SpeechInventory inventory = await Api.SpeechVoicesAsync(_panel.Token);
             _voices = inventory.Voices;
+            _packs = inventory.BlendVoices;
             _model = inventory.Model;
             _setup = inventory.Setup;
             if (_voices.Count > 0 && !_voices.Any(voice => voice.Id == _options.Voice))
             {
                 _options = new VoiceSettings(_voices[0].Id);
             }
-            if (!_voices.Any(voice => voice.Id == _options.Blend))
+            if (!_packs.Any(voice => voice.Id == _options.Blend))
             {
                 _options = _options with { Blend = null };
             }

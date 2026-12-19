@@ -16,7 +16,8 @@ public sealed class MediaApiTests
     [Fact]
     public async Task ListsLocalSpeechVoices()
     {
-        SpeechInventory inventory = new("kokoro", [new SpeechVoice("af_heart", "en-US")], null);
+        SpeechVoice main = new("af_heart", "en-US");
+        SpeechInventory inventory = new("kokoro", [main], null) { BlendVoices = [main, new SpeechVoice("bf_emma", "en-GB")] };
         byte[] body = JsonSerializer.SerializeToUtf8Bytes(inventory, MediaJsonContext.Default.SpeechInventory);
         RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
         SpeechInventory result = await Api(handler).SpeechVoicesAsync();
@@ -24,6 +25,7 @@ public sealed class MediaApiTests
         Assert.Equal(HttpMethod.Get, sent.Method);
         Assert.Equal("/audiolab/api/generation/speech", sent.Path);
         Assert.Equal(inventory.Voices[0], Assert.Single(result.Voices));
+        Assert.Equal(inventory.BlendVoices, result.BlendVoices);
     }
 
     /// <summary>Speech options become typed engine inputs. A default request carries no override fields.</summary>
