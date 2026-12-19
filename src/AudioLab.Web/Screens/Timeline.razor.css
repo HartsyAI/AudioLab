@@ -23,6 +23,7 @@
     left: 0;
     z-index: var(--z-sticky);
     display: flex;
+    flex-wrap: wrap;
     grid-column: 1;
     grid-row: 1;
     align-items: center;
@@ -37,6 +38,13 @@
 /* The menu is anchored inside the sticky corner. Keep its labels above the adjacent sticky ruler and headers. */
 .corner:focus-within {
     z-index: var(--z-popover);
+}
+
+.marker-nav {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .caption {

@@ -52,9 +52,13 @@ public sealed class TimelineZoom
 
     /// <summary>Leaves a visible playhead alone. After a seek, loop or page turn, leave space behind it for context.</summary>
     public double? Page(double position, double left, double width)
+        => Follow ? Reveal(position, left, width) : null;
+
+    /// <summary>Reveals an explicit jump even when continuous playback following is off.</summary>
+    public double? Reveal(double position, double left, double width)
     {
         double at = Geometry.X(position);
-        if (!Follow || width <= 0 || (at >= left && at < left + width))
+        if (width <= 0 || (at >= left && at < left + width))
         {
             return null;
         }
