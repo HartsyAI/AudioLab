@@ -23,6 +23,9 @@ internal static class NoteSchedule
     private const int PedalDownFrom = 64;
     private const double PedalTolerance = 1e-6;
 
+    /// <summary>The amplitude of a positive velocity, shared by played and auditioned notes.</summary>
+    internal static float Strength(int velocity) => Math.Max(QuietestVelocity, Math.Min(1f, velocity / 127f));
+
     /// <summary>The notes that sound, ordered by start frame, then pitch, then their place in the track.</summary>
     public static NoteEvent[] Build(IReadOnlyList<MidiClip> clips, int sampleRate)
     {
@@ -92,7 +95,7 @@ internal static class NoteSchedule
         }
         long onFrame = RenderPlan.Frames(on, sampleRate);
         long offFrame = Math.Max(onFrame + 1, RenderPlan.Frames(on + duration, sampleRate));
-        return new NoteEvent(onFrame, offFrame, note.Pitch, Math.Max(QuietestVelocity, Math.Min(1f, note.Velocity / 127f)));
+        return new NoteEvent(onFrame, offFrame, note.Pitch, Strength(note.Velocity));
     }
 
     // The note's length inside its clip, with the pedal held at the moment it ends carrying it on to the pedal's release.

@@ -189,6 +189,7 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     public void Stop()
     {
         StopBeat();
+        StopNote();
         _commandedPlaying = false;
         _host.Stop();
     }
@@ -423,6 +424,8 @@ public sealed partial class PlaybackService : IDisposable, IPlaybackTransport
     {
         PreviewProblem = null;
         ForgetPreview();
+        _noteStartup = null;
+        StopNote();
         _engineGeneration++;
         _host.Dispose();
         Phase = PlaybackPhase.Idle;

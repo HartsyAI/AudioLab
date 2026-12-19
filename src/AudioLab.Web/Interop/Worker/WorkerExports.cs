@@ -32,6 +32,14 @@ public static partial class WorkerExports
     [JSExport]
     public static void StopBeat() => Host.StopBeat();
 
+    /// <summary>Plays a piano-roll key.</summary>
+    [JSExport]
+    public static Task NoteOn(string track, int pitch, int velocity) => Host.NoteOnAsync(AudioLab.Core.Model.TrackId.From(track), pitch, velocity);
+
+    /// <summary>Releases the piano-roll key.</summary>
+    [JSExport]
+    public static void NoteOff() => Host.NoteOff();
+
     /// <summary>Starts playing.</summary>
     [JSExport]
     public static void Play() => Host.Play();

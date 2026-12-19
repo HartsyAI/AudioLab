@@ -64,6 +64,91 @@ public sealed class LiveHostTests
         return clips;
     }
 
+    private static ProjectDocument Keys(Instrument instrument) => SynthProject.Project(SynthProject.InstrumentTrack("keys", instrument));
+
+    [Fact]
+    public async Task TheSynthSoundsEvenWithoutClipsAndLeavesTheSongStopped()
+    {
+        LiveHost host = HostOf(Clips());
+        await Send(host, Keys(InstrumentPresets.CreateSynth("Soft Keys")), 1);
+        host.Seek(2);
+        TrackId track = TrackId.From("keys");
+        await host.NoteOnAsync(track, 64, 0);
+        Assert.Equal(0, Left(host.RenderChunk(), 80));
+        await host.NoteOnAsync(track, 64, 110);
+        byte[] chunk = host.RenderChunk();
+        Assert.Equal(LiveHost.Audible, BinaryPrimitives.ReadDoubleLittleEndian(chunk.AsSpan(8)));
+        Assert.Contains(Enumerable.Range(0, Chunk), i => Math.Abs(Left(chunk, i)) > 1e-5);
+        Assert.Equal(Rate * 2, BinaryPrimitives.ReadDoubleLittleEndian(chunk));
+        host.NoteOff();
+        host.RenderChunk();
+        Assert.Equal(0, Left(host.RenderChunk(), 80));
+        Assert.Equal(TransportState.Stopped, Status(host).State);
+    }
+
+    [Fact]
+    public async Task RapidCachedNotesCarryTheOutgoingFadeIntoTheNewAttack()
+    {
+        FakeClips clips = Clips("tone");
+        LiveHost host = HostOf(clips);
+        SamplerInstrument sampler = InstrumentPresets.CreateSampler() with { Sample = MediaId.From("tone"), SampleName = "tone" };
+        await Send(host, Keys(sampler), 1);
+        TrackId track = TrackId.From("keys");
+        await host.NoteOnAsync(track, 60, 127);
+        float held = Left(host.RenderChunk(), Chunk - 1);
+        Assert.True(held > 0);
+
+        host.NoteOff();
+        await host.NoteOnAsync(track, 62, 127);
+        await host.NoteOnAsync(track, 64, 32);
+        byte[] next = host.RenderChunk();
+        Assert.InRange(Left(next, 0), held * 0.9f, held * 1.1f);
+        Assert.Equal(held * 32 / 127, Left(next, Chunk - 1), 5);
+        Assert.Single(clips.Fetched);
+    }
+
+    [Fact]
+    public async Task ReleasingTheKeyStopsEvenAOneShotAndChangingInstrumentsStopsARetrigger()
+    {
+        FakeClips clips = Clips("tone");
+        LiveHost host = HostOf(clips);
+        SamplerInstrument sampler = InstrumentPresets.CreateSampler() with
+        {
+            Sample = MediaId.From("tone"),
+            SampleName = "tone",
+            OneShot = true,
+        };
+        await Send(host, Keys(sampler), 1);
+        TrackId track = TrackId.From("keys");
+        await host.NoteOnAsync(track, 60, 127);
+        float loud = Left(host.RenderChunk(), 100);
+        Assert.True(loud > 0);
+        host.NoteOff();
+        host.RenderChunk();
+        Assert.Equal(0, Left(host.RenderChunk(), 100));
+        await host.NoteOnAsync(track, 60, 64);
+        Assert.Equal(loud * 64 / 127, Left(host.RenderChunk(), 100), 5);
+        Assert.Single(clips.Fetched);
+        await Send(host, Keys(InstrumentPresets.CreateSynth("Soft Keys")), 2);
+        host.RenderChunk();
+        Assert.Equal(0, Left(host.RenderChunk(), 100));
+    }
+
+    [Fact]
+    public async Task ReleasingBeforeTheSampleArrivesCannotSoundALateNote()
+    {
+        FakeClips clips = Clips("tone");
+        LiveHost host = HostOf(clips);
+        await Send(host, Keys(InstrumentPresets.CreateSampler() with { Sample = MediaId.From("tone"), SampleName = "tone" }), 1);
+        clips.Gate = new TaskCompletionSource();
+        Task pending = host.NoteOnAsync(TrackId.From("keys"), 60, 100);
+        Assert.False(pending.IsCompleted);
+        host.NoteOff();
+        clips.Gate.SetResult();
+        await pending;
+        Assert.Equal(0, Left(host.RenderChunk(), 100));
+    }
+
     private static string Preview(string id)
     {
         BeatLane lane = new() { Id = BeatLaneId.From("pad"), Media = MediaId.From(id), Name = "Kick", Gain = 0.5, Steps = [true] };

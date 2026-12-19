@@ -64,14 +64,49 @@ public sealed class NoteAudition(IAuditionSink sink, TimeProvider clock)
         {
             return;
         }
+        Task starting;
+        int generation;
         await _gate.WaitAsync();
         try
         {
             await StopCoreAsync();
             int sounded = Math.Clamp(pitch, 0, 127);
-            await sink.NoteOnAsync(track, sounded, Math.Clamp(velocity, 1, 127));
+            starting = sink.NoteOnAsync(track, sounded, Math.Clamp(velocity, 1, 127));
             _sounding = (track, sounded);
-            int generation = ++_generation;
+            generation = ++_generation;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        // A release or replacement must reach the worker even while the engine starts or a sample downloads.
+        bool started = false;
+        try
+        {
+            await starting;
+            started = true;
+        }
+        finally
+        {
+            await FinishStartAsync(generation, started, hold);
+        }
+    }
+
+    private async Task FinishStartAsync(int generation, bool started, TimeSpan? hold)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (generation != _generation || _sounding is null)
+            {
+                return;
+            }
+            if (!started)
+            {
+                await StopCoreAsync();
+                return;
+            }
             if (hold is { } span)
             {
                 CancellationTokenSource timer = new();

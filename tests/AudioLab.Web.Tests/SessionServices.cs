@@ -31,7 +31,8 @@ internal static class SessionServices
         services.TryAddSingleton<IElementMetrics, NoMetrics>();
         services.TryAddSingleton<ITokenReader, FixedTokens>();
         services.TryAddSingleton<IShortcutListener, NoShortcuts>();
-        services.TryAddSingleton<IAuditionSink, UnavailableAudition>();
+        services.TryAddSingleton<IAuditionSink>(provider =>
+            new PlaybackService(new FakeAudioHost { Available = false }, new HttpClient(), provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<IMidiTransfer, UnavailableMidiTransfer>();
         services.TryAddSingleton<ILyricsModels, UnavailableLyricsModels>();
         services.TryAddSingleton<LiveProjectFactory>();
