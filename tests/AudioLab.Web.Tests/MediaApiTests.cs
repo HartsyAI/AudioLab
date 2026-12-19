@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AudioLab.Core.Model;
 using AudioLab.Core.Rules;
+using AudioLab.Core.Transcription;
 using AudioLab.Web.Services;
 
 namespace AudioLab.Web.Tests;
@@ -20,6 +21,57 @@ public sealed class MediaApiTests
     private static MediaApi Api(HttpMessageHandler handler)
     {
         return new MediaApi(new HttpClient(handler, false) { BaseAddress = _site }, new HttpClient(handler, false) { BaseAddress = _site });
+    }
+
+    /// <summary>The saved model is not evidence of an installation. Opening settings never writes a choice.</summary>
+    [Fact]
+    public async Task SpeechModelListsAnUnavailableChoiceUnderTheBasePath()
+    {
+        byte[] body = Encoding.UTF8.GetBytes("""{"model":"old","installed":[]}""");
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        SpeechModelStatus status = await Api(handler).SpeechModelAsync(CancellationToken.None);
+
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Get, sent.Method);
+        Assert.Equal("/audiolab/api/transcription/speech-model", sent.Path);
+        Assert.Empty(sent.Body);
+        Assert.Equal("old", status.Model);
+        Assert.Empty(status.Installed);
+    }
+
+    /// <summary>The server returns the saved model and a fresh list in the same answer.</summary>
+    [Fact]
+    public async Task ChooseSpeechModelPutsOnlyTheChosenId()
+    {
+        byte[] body = Encoding.UTF8.GetBytes("""{"model":"speech:en","installed":["speech:en","other"]}""");
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        SpeechModelStatus status = await Api(handler).ChooseSpeechModelAsync("speech:en", CancellationToken.None);
+
+        SentRequest sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Put, sent.Method);
+        Assert.Equal("/audiolab/api/transcription/speech-model", sent.Path);
+        Assert.StartsWith("application/json", sent.ContentType, StringComparison.Ordinal);
+        Assert.Equal("""{"model":"speech:en"}""", Encoding.UTF8.GetString(sent.Body));
+        Assert.Equal("speech:en", status.Model);
+        Assert.Contains("other", status.Installed);
+    }
+
+    /// <summary>A removed model cannot be treated as a successful choice.</summary>
+    [Fact]
+    public async Task ChoosingAnUninstalledModelReportsTheRefusal()
+    {
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.UnprocessableEntity, [], "application/json");
+        ApiException error = await Assert.ThrowsAsync<ApiException>(() => Api(handler).ChooseSpeechModelAsync("gone", CancellationToken.None));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, error.Status);
+    }
+
+    /// <summary>An incomplete response must not look like an empty model folder.</summary>
+    [Fact]
+    public async Task MissingInstalledListFailsTheRequest()
+    {
+        byte[] body = Encoding.UTF8.GetBytes("""{"model":"old"}""");
+        RecordingHandler handler = RecordingHandler.Always(HttpStatusCode.OK, body, "application/json");
+        await Assert.ThrowsAsync<ApiException>(() => Api(handler).SpeechModelAsync(CancellationToken.None));
     }
 
     /// <summary>An instrument bounce requests only the chosen track, under the configured path prefix.</summary>
