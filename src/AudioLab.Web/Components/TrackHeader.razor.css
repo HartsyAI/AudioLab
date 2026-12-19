@@ -99,12 +99,16 @@
 }
 
 .source {
-    width: 4.875rem;
+    width: 3.25rem;
     overflow: hidden;
     color: var(--text-faint);
     font-size: var(--font-size-label);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.pan {
+    flex: 0 0 3.75rem;
 }
 
 .meter {
