@@ -36,6 +36,14 @@ public sealed partial class StatusBar
     [Parameter]
     public EventCallback<int> ChangeZoom { get; set; }
 
+    /// <summary>Whether the viewer has the song overview open.</summary>
+    [Parameter]
+    public bool Overview { get; set; }
+
+    /// <summary>Shows or hides the overview for this session.</summary>
+    [Parameter]
+    public EventCallback ToggleOverview { get; set; }
+
     private string Counts
     {
         get

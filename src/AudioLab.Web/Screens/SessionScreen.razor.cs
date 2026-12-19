@@ -13,6 +13,7 @@ public sealed partial class SessionScreen : IDisposable
     private ProjectId? _project;
 
     private bool _rangeTool;
+    private bool _overview;
     private ArrangementRange? _interval;
 
     private void SetTool(bool range)

@@ -612,7 +612,7 @@ and components and have no layout of their own beyond a centred column of panels
 | Region | Holds | Rules |
 |--------|-------|-------|
 | Transport bar | Project name and save state; undo and redo; transport (to start, stop, play, record) in one well; the counter (time, bars, tempo, meter, key); toggles (loop, click, punch, follow); tool and grid; who is in the session; export. | `--bar-height`, `--surface-panel`. Controls are grouped; groups wrap to a second row as a unit and never clip or scroll. |
-| Overview | The whole song at a glance, with the visible window marked. | Optional, a viewer preference. Not in the mock. |
+| Overview | The whole song at a glance, with the visible window marked. | Optional. Map in the status bar shows it for the session. Drag the window or use arrows to scroll, double-click to seek, or press Enter to seek to the window centre. The initial view follows the mock. |
 | Rulers | A corner cell (the `TRACKS` caption, Add track, Instrument), then rows: sections and bars always; time, tempo and markers on request. The loop range and the playhead's cap sit in the bars row. | Rows of `--ruler-row`, sticky above the lanes. Only the visible slice is drawn. |
 | Header column | One header per track: colour strip, number, name, M / S / R / I, source, volume with its dB readout, stereo meter. | `--header-column` wide, sticky at the left, `--surface-panel`. Each header is `--lane-height`. |
 | Lanes | Clips, MIDI clips, automation, the selection, the loop range, the playhead. | `--surface-lane`, the darkest working surface, so clips carry the colour. A `--grid-line` per bar and a `--grid-line-strong` every four. Scrolls both ways under the rulers and headers. |
@@ -1333,5 +1333,6 @@ Each phase ships on its own. SwarmUI users stay on the extension's DAW until the
 | 2026-12-19 | D32 describes the range tool for selection, audio splitting, deletion and export. D28 and D32 remain Proposed. |
 | 2026-12-19 | D32 describes selecting a take for a range and the clip_use_take command. D22, D28 and D32 remain Proposed. |
 | 2026-12-19 | D120 adds marker navigation, position and colour to the ruler. It remains Proposed. |
+| 2026-12-19 | The optional overview above the ruler shows the viewport, playhead, clips, markers and sections. Map is a viewer control. |
 | 2026-12-19 | The Track header entry in section 7 includes pan on the second row. The knob follows the mixer. |
 | 2026-12-19 | The range bar shows the selection start, end and elapsed time with the existing Counter. |

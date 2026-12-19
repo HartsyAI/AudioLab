@@ -12,6 +12,10 @@
             <Button Name="Zoom out" OnClick="() => ChangeZoom.InvokeAsync(-1)">−</Button>
             <Button Name="Fit arrangement" OnClick="() => ChangeZoom.InvokeAsync(0)">Fit</Button>
             <Button Name="Zoom in" OnClick="() => ChangeZoom.InvokeAsync(1)">+</Button>
+            @if (ToggleOverview.HasDelegate)
+            {
+                <Button Name="Song overview" aria-pressed="@(Overview ? "true" : "false")" OnClick="ToggleOverview">Map</Button>
+            }
         </div>
     }
     <span class="spacer"></span>

@@ -9,6 +9,11 @@ namespace AudioLab.Web.Screens;
 public sealed partial class Timeline
 {
     private double? _pendingLeft;
+    private SongOverview? _map;
+
+    /// <summary>Whether to draw the viewer's whole-song map above the ruler.</summary>
+    [Parameter]
+    public bool Overview { get; set; }
 
     [Inject]
     private IElementView View { get; set; } = default!;
@@ -16,7 +21,8 @@ public sealed partial class Timeline
     [Inject]
     private MediaDragState MediaDrag { get; set; } = default!;
 
-    private bool Dragging => _moving is not null || _drag is not null || MediaDrag.Current is not null || Lanes.Drag is not null;
+    private bool Dragging => _moving is not null || _drag is not null || MediaDrag.Current is not null || Lanes.Drag is not null
+        || (Overview && _map is { Dragging: true });
 
     /// <summary>Changes the shared scale before the parent redraws the lanes, ruler and lyrics together.</summary>
     public void ChangeZoom(int step)
