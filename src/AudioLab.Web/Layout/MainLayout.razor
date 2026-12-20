@@ -3,7 +3,9 @@
 <div class="shell" @ondragenter="DragEnter" @ondragover:preventDefault="@(!_dropping)" @ondrop:preventDefault="@(!_dropping)"
      @onkeydown="CloseOnKey" @onpointerdown="CloseOnPress">
     <ErrorBoundary @ref="_boundary">
-        <ChildContent>@Body</ChildContent>
+        <ChildContent>
+            <CascadingValue Value="_incoming">@Body</CascadingValue>
+        </ChildContent>
         <ErrorContent>
             <EmptyState Heading="Something went wrong" Message="This screen stopped working. Try again, or go back to your projects.">
                 <Button Variant="ButtonVariant.Primary" OnClick="Recover">Try again</Button>
@@ -11,6 +13,7 @@
             </EmptyState>
         </ErrorContent>
     </ErrorBoundary>
+    <InputFile id="audio-inbox" hidden OnChange="Receive" />
     <MediaDropOverlay @bind-Active="_dropping" />
     <ToastHost />
 </div>

@@ -4,6 +4,15 @@
 <AppBar />
 <main class="projects">
     <div class="projects-column">
+        @if (Incoming is { Pending: true } audio)
+        {
+            <Panel Title="Incoming audio">
+                <Actions><Button OnClick="audio.Cancel">Cancel</Button></Actions>
+                <ChildContent>
+                    <p class="projects-note" role="status">@audio.Description. Open a project or create one to choose a track.</p>
+                </ChildContent>
+            </Panel>
+        }
         <Panel Title="Projects">
             <Actions>
                 <Button Variant="NewProjectVariant" OnClick="BeginCreate">
