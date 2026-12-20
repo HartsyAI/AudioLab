@@ -1133,6 +1133,14 @@ that the scan under `src` and `tests` does not find (for example one inside a `b
 
 The server starts and stops independently. It accepts no parent credentials or external model-release requests.
 
+### Standalone installation
+
+The user runs a script from AudioLab on the browser device. It verifies prerequisites, clones the official
+repository at a pinned revision into a dedicated folder and builds the server locally. A second invocation
+checks the desktop health response before starting a process. It leaves the checkout and project store intact.
+The scripts select CPU transcription. SwarmUI can offer the download and open the app, with no host process,
+shell endpoint or credentials passed to the installer.
+
 ## 10. Engine services
 
 AudioLab owns its application paths, keys and model services. The engine handles inference. Generation
@@ -1373,3 +1381,4 @@ Each phase ships on its own. D123 keeps the desktop and hosted deployments indep
 | 2026-12-19 | D122 separates retirement of the embedded editor from the SwarmUI integration in phase 9. |
 | 2026-12-19 | D123 retires SwarmUI hosting and the child control channel. D6 and section 9 cover desktop and hosted deployments. D121 keeps shared-device admission independent of the deployment mode. |
 | 2026-12-19 | D124 adds a confirmed browser handoff and its approved receive.js boundary in section 8. |
+| 2026-12-20 | Section 9 documents the independent source installer and launcher under D123. |

@@ -11,6 +11,24 @@ Until a capacity probe is available, use `AudioLab__Transcription__Device=cpu` f
 - [DESIGN.md](DESIGN.md): what AudioLab is, the architecture decisions, the open questions and the roadmap.
 - [AGENTS.md](AGENTS.md): how work is done here and the code style, for people and for coding agents.
 
+## Install and launch
+
+Download the [Windows installer](scripts/Install-AudioLab.ps1) or the [macOS and Linux installer](scripts/install-audiolab.sh).
+Review the script and run it on the computer where you use your browser. Install Git and the .NET 10 SDK first.
+On Windows, right-click Install-AudioLab.ps1 and choose Run with PowerShell. On macOS or Linux, run
+`sh install-audiolab.sh` in the download directory. The shell installer also requires curl.
+
+The first run clones a pinned AudioLab commit into `%LOCALAPPDATA%\HartsyAI\AudioLab-DAW` on Windows or
+`~/.local/share/HartsyAI/AudioLab-DAW` on macOS and Linux, builds it and starts it on http://127.0.0.1:5280.
+The launcher enables shared-device safeguards and uses CPU transcription. It prints the server process ID and
+a stop command. Keep the installer to launch again. It reuses the running desktop app or the verified checkout.
+It never updates an existing checkout. Pick an unused folder with `-InstallDir` on Windows or the
+`AUDIOLAB_INSTALL_DIR` environment variable on macOS and Linux for a separate installation.
+To start without opening a tab, use `-NoOpen` or `AUDIOLAB_NO_OPEN=1`.
+
+The DAW runs independently of SwarmUI. When a Send is waiting, return to SwarmUI and choose Retry.
+To use the latest source directly, follow the build and run instructions below.
+
 ## Build
 
 Requires the .NET 10 SDK.
