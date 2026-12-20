@@ -56,7 +56,7 @@ public sealed class HubDoorTests
     [Fact]
     public async Task AProxyDoorHubNeedsTheProxySecretAndAUser()
     {
-        await using RunningServer server = await Start(new Dictionary<string, string?> { ["AudioLab:Door:Kind"] = "Swarm", ["AudioLab:Door:ProxySecret"] = Secret });
+        await using RunningServer server = await Start(new Dictionary<string, string?> { ["AudioLab:Door:Kind"] = "Hosted", ["AudioLab:Door:ProxySecret"] = Secret });
         await using HubClient noSecret = HubClient.Build(server, options => options.Headers["X-AudioLab-User"] = "alice");
         await Assert.ThrowsAnyAsync<Exception>(() => noSecret.Connection.StartAsync());
         await using HubClient wrongSecret = HubClient.Build(server, options =>

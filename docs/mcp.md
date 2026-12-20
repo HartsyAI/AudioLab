@@ -52,7 +52,6 @@ project of another user is reported as not found, exactly as a project that does
 | Door | How an agent connects |
 |------|-----------------------|
 | Desktop | Nothing to give: it needs no sign-in, and a request from a web page of another origin is refused. |
-| SwarmUI tab | Through Swarm's own proxy URL, signed in as the Swarm user. Never hand an agent the proxy secret: it names any user. |
 | Hosted | Not possible yet: there is no credential an agent can hold. |
 
 ## Tools

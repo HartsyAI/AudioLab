@@ -21,26 +21,11 @@ public sealed partial class AudioLabOptionsValidator : IValidateOptions<AudioLab
         DoorOptions door = options.Door;
         if (!Enum.IsDefined(door.Kind))
         {
-            problems.Add("AudioLab:Door:Kind must be Desktop, Swarm or Hosted.");
+            problems.Add("AudioLab:Door:Kind must be Desktop or Hosted.");
         }
         if (door.Kind != DoorKind.Desktop && (door.ProxySecret?.Length ?? 0) < DoorOptions.MinSecretLength)
         {
             problems.Add($"AudioLab:Door:ProxySecret must be at least {DoorOptions.MinSecretLength} characters for the {door.Kind} door.");
-        }
-        if (door.Kind == DoorKind.Swarm)
-        {
-            if (options.Child.Secret is not { Length: >= DoorOptions.MinSecretLength } control
-                || control.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '-' and not '_')
-                || control == door.ProxySecret)
-            {
-                problems.Add($"AudioLab:Child:Secret needs at least {DoorOptions.MinSecretLength} base64url characters "
-                    + "and must differ from ProxySecret.");
-            }
-            if (string.Equals(door.SecretHeader, ChildOptions.SecretHeader, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(door.UserHeader, ChildOptions.SecretHeader, StringComparison.OrdinalIgnoreCase))
-            {
-                problems.Add("AudioLab:Door headers must differ from the child control header.");
-            }
         }
         if (!IsHeaderName(door.SecretHeader) || !IsHeaderName(door.UserHeader))
         {

@@ -49,13 +49,11 @@ public sealed class StemCatalogTests
         Assert.All((await ReadAsync(server)).Models, model => Assert.False(model.CheckpointPresent));
     }
 
-    [Theory]
-    [InlineData(DoorKind.Swarm)]
-    [InlineData(DoorKind.Hosted)]
-    public void SharedServersDoNotAdvertiseDesktopCheckpoints(DoorKind kind)
+    [Fact]
+    public void HostedServersDoNotAdvertiseDesktopCheckpoints()
     {
         using TempFolder root = new();
-        StemCatalog catalog = new(new AudioLabOptions { Door = new DoorOptions { Kind = kind }, ModelsRoot = root.Path });
+        StemCatalog catalog = new(new AudioLabOptions { Door = new DoorOptions { Kind = DoorKind.Hosted }, ModelsRoot = root.Path });
         StemModels result = catalog.List();
         Assert.False(result.Desktop);
         Assert.False(result.RootConfigured);

@@ -21,6 +21,9 @@ public sealed record TranscriptionOptions
     /// <summary>The HartsyInference models folder (the one holding <c>Audio/stt</c>). Unset means no speech model is installed.</summary>
     internal string? ModelsRoot { get; init; }
 
+    /// <summary>Require verified capacity and idle state before using a GPU shared with another workload.</summary>
+    public bool SharedDevice { get; init; }
+
     /// <summary>The backend selector HartsyInference takes: <c>auto</c>, <c>cuda</c> or <c>cpu</c>.</summary>
     public string Device { get; init; } = "auto";
 

@@ -57,8 +57,8 @@ public sealed class LyricsExportTests
     [Fact]
     public async Task TheDownloadReadsTheOpenProjectOnlyForItsOwner()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
-        UserId owner = ProxyDoor.UserFor("swarm", "alice");
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
+        UserId owner = ProxyDoor.UserFor("hosted", "alice");
         ProjectId project = await CreateProjectAsync(server, user: "alice");
         MediaSummary media = await UploadAsync(server, TestWav.Build(SampleEncoding.Pcm16, 1, 48000, 48000, (_, _) => 0), "alice");
         string track = (await ApplyAsync(server, owner, project, "track_add", "\"kind\":\"audio\"")).Created.Single();

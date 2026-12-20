@@ -127,7 +127,7 @@ public sealed class DecoderInstallTests
     {
         Dictionary<string, string?> settings = new()
         {
-            ["AudioLab:Door:Kind"] = "Swarm",
+            ["AudioLab:Door:Kind"] = "Hosted",
             ["AudioLab:Door:ProxySecret"] = DecoderTestSupport.Secret,
             ["AudioLab:Decoder:InstallEnabled"] = "true",
         };
@@ -165,7 +165,7 @@ public sealed class DecoderInstallTests
     {
         Dictionary<string, string?> settings = new()
         {
-            ["AudioLab:Door:Kind"] = "Swarm",
+            ["AudioLab:Door:Kind"] = "Hosted",
             ["AudioLab:Door:ProxySecret"] = "0123456789abcdef0123456789abcdef",
         };
         await using RunningServer server = await RunningServer.StartAsync(settings);

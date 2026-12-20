@@ -8,7 +8,6 @@ public sealed class ConfigurationTests
     private const string Secret = "0123456789abcdef0123456789abcdef";
 
     [Theory]
-    [InlineData("Swarm")]
     [InlineData("Hosted")]
     public void AProxyDoorWithoutASecretDoesNotStart(string kind)
     {
@@ -23,7 +22,7 @@ public sealed class ConfigurationTests
         Dictionary<string, string?> settings = new()
         {
             ["urls"] = "http://127.0.0.1:0",
-            ["AudioLab:Door:Kind"] = "Swarm",
+            ["AudioLab:Door:Kind"] = "Hosted",
             ["AudioLab:Door:ProxySecret"] = "short",
         };
         Assert.Throws<InvalidOperationException>(() => ServerHost.Build([], settings));
@@ -42,23 +41,24 @@ public sealed class ConfigurationTests
         Assert.Throws<InvalidOperationException>(() => ServerHost.Build([], settings));
     }
 
-    [Fact]
-    public void AnUnknownDoorDoesNotStart()
+    [Theory]
+    [InlineData("Swarm")]
+    [InlineData("1")]
+    [InlineData("7")]
+    public void AnUnknownDoorDoesNotStart(string kind)
     {
-        Dictionary<string, string?> settings = new() { ["urls"] = "http://127.0.0.1:0", ["AudioLab:Door:Kind"] = "7" };
+        Dictionary<string, string?> settings = new() { ["urls"] = "http://127.0.0.1:0", ["AudioLab:Door:Kind"] = kind, ["AudioLab:Door:ProxySecret"] = Secret };
         Assert.Throws<InvalidOperationException>(() => ServerHost.Build([], settings));
     }
 
     [Theory]
     [InlineData("Desktop")]
-    [InlineData("Swarm")]
     public void ALoopbackOnlyDoorDoesNotStartOnAnOutwardAddress(string kind)
     {
         Dictionary<string, string?> settings = new()
         {
             ["urls"] = "http://0.0.0.0:0",
             ["AudioLab:Door:Kind"] = kind,
-            ["AudioLab:Child:Secret"] = ChildControlTests.ControlSecret,
             ["AudioLab:Door:ProxySecret"] = Secret,
         };
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ServerHost.Build([], settings));

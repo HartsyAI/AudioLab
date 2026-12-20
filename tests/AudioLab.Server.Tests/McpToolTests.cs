@@ -246,7 +246,7 @@ public sealed class McpToolTests
             [],
             new() { ["project"] = "Not An Id" },
             new() { ["project"] = 7 },
-            new() { ["project"] = "p1", ["owner"] = "swarm-bob" },
+            new() { ["project"] = "p1", ["owner"] = "hosted-bob" },
         ];
         foreach (Dictionary<string, object?> arguments in malformed)
         {

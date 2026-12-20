@@ -35,7 +35,6 @@ public sealed class RunningServer : IAsyncDisposable
         {
             ["urls"] = "http://127.0.0.1:0",
             ["Logging:LogLevel:Default"] = "Warning",
-            ["AudioLab:Child:Secret"] = ChildControlTests.ControlSecret,
             ["AudioLab:Storage:Root"] = folder.Path,
         };
         foreach (KeyValuePair<string, string?> pair in settings ?? new Dictionary<string, string?>())

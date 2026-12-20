@@ -21,7 +21,7 @@ internal static class ExportTestSupport
 
     public static readonly ClientId Client = ClientId.From("export-tests");
 
-    public static Dictionary<string, string?> Swarm() => new() { ["AudioLab:Door:Kind"] = "Swarm", ["AudioLab:Door:ProxySecret"] = Secret };
+    public static Dictionary<string, string?> Hosted() => new() { ["AudioLab:Door:Kind"] = "Hosted", ["AudioLab:Door:ProxySecret"] = Secret };
 
     public static HttpRequestMessage Request(HttpMethod method, string path, string? user = null, HttpContent? content = null)
     {

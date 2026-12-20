@@ -6,7 +6,7 @@ namespace AudioLab.Core.Tests;
 
 public sealed class MediaRulesTests
 {
-    private static readonly UserId _other = UserId.ForDoor("swarm", "someoneelse");
+    private static readonly UserId _other = UserId.ForDoor("hosted", "someoneelse");
 
     private readonly FakeCatalog _catalog = new();
     private readonly CommandRig _rig = new();

@@ -1,11 +1,10 @@
 # AudioLab
 
-A digital audio workstation with AI audio built in, written in C#. It runs as a desktop app, inside a SwarmUI tab,
-and as a hosted site, from one codebase, on the [HartsyInference](https://github.com/HartsyAI/HartsyInference) engine.
+AudioLab is a standalone digital audio workstation written in C# with [HartsyInference](https://github.com/HartsyAI/HartsyInference).
+Run it locally or deploy it behind an authenticated reverse proxy. AudioLab owns its projects and lifecycle.
 
-**Status: early.** The repository holds the design, the contributor rules and the build gates. The application is not
-usable yet. The working DAW today is the [SwarmUI-AudioLab](https://github.com/HartsyAI/SwarmUI-AudioLab) extension,
-which this project will replace.
+On a shared GPU, set `AudioLab__Transcription__SharedDevice=true` to require verified device admission.
+Until a capacity probe is available, use `AudioLab__Transcription__Device=cpu` for shared setups.
 
 ## Read first
 

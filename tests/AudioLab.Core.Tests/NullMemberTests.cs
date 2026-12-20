@@ -43,8 +43,8 @@ public sealed class NullMemberTests
     }
 
     [Theory]
-    [InlineData("swarm", "")]
-    [InlineData("swarm", "a-b")]
+    [InlineData("hosted", "")]
+    [InlineData("hosted", "a-b")]
     public void ForDoorNamesTheArgumentThatIsWrong(string door, string subject)
     {
         ArgumentException error = Assert.Throws<ArgumentException>(() => UserId.ForDoor(door, subject));
@@ -55,7 +55,7 @@ public sealed class NullMemberTests
     [Fact]
     public void ForDoorNamesTheSubjectWhenTheTwoTogetherAreTooLong()
     {
-        ArgumentException error = Assert.Throws<ArgumentException>(() => UserId.ForDoor("swarm", new string('a', 64)));
+        ArgumentException error = Assert.Throws<ArgumentException>(() => UserId.ForDoor("hosted", new string('a', 64)));
         Assert.Equal("subject", error.ParamName);
     }
 

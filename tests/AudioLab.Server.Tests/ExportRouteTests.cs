@@ -215,7 +215,7 @@ public sealed class ExportRouteTests
     [Fact]
     public async Task AProjectOfAnotherUserAndOneThatDoesNotExistAreTheSameNotFound()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
         ProjectId bobs = await CreateProjectAsync(server, "Bob's", "bob");
 
         using HttpResponseMessage foreign = await ExportAsync(server, bobs, "mix", user: "alice");
@@ -232,8 +232,8 @@ public sealed class ExportRouteTests
     [Fact]
     public async Task AProjectNamingAnotherUsersMediaIsRefusedLikeOneNamingNothingAndNamesOnlyItsOwnIds()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
-        UserId alice = ProxyDoor.UserFor("swarm", "alice");
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
+        UserId alice = ProxyDoor.UserFor("hosted", "alice");
         MediaSummary mine = await UploadAsync(server, Constant(), "alice");
         MediaSummary bobs = await UploadAsync(server, Constant(), "bob");
         ProjectId project = await CreateProjectAsync(server, "Mixed up", "alice");
@@ -398,13 +398,13 @@ public sealed class ExportRouteTests
     public async Task AUserOverTheirLimitIsToldToWaitAndAnotherUserIsNot()
     {
         await using RunningServer server = await RunningServer.StartAsync(
-            new Dictionary<string, string?>(Swarm())
+            new Dictionary<string, string?>(Hosted())
             {
                 ["AudioLab:Render:MaxConcurrentExportsPerUser"] = "1",
                 ["AudioLab:Render:MaxConcurrentExports"] = "8",
             });
-        UserId alice = ProxyDoor.UserFor("swarm", "alice");
-        UserId bob = ProxyDoor.UserFor("swarm", "bob");
+        UserId alice = ProxyDoor.UserFor("hosted", "alice");
+        UserId bob = ProxyDoor.UserFor("hosted", "bob");
         MediaSummary aliceMedia = await UploadAsync(server, TestWav.Build(SampleEncoding.Pcm16, 1, 8000, 300 * 8000, (_, _) => 0), "alice");
         ProjectId aliceProject = await CreateProjectAsync(server, "A", "alice");
         _ = await AddClipAsync(server, alice, aliceProject, aliceMedia);

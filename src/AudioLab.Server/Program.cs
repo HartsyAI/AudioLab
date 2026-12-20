@@ -1,4 +1,4 @@
 using AudioLab.Server;
 
-WebApplication app = ServerHost.Build(args, configureServices: services => services.AddHostedService<ChildLifetime>());
+WebApplication app = ServerHost.Build(args);
 await app.RunAsync();

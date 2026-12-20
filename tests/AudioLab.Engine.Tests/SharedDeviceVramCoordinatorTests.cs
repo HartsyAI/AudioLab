@@ -1,7 +1,7 @@
 namespace AudioLab.Engine.Tests;
 
 /// <summary>Admission under contention and when device evidence cannot be trusted, with no model or hardware dependency.</summary>
-public sealed class SwarmVramCoordinatorTests
+public sealed class SharedDeviceVramCoordinatorTests
 {
     private static readonly VramRequest _speech = new("speech", "gpu0", 500);
     private static readonly VramRequest _music = new("music", "gpu0", 700);
@@ -18,7 +18,7 @@ public sealed class SwarmVramCoordinatorTests
         public override long GetTimestamp() => Now;
     }
 
-    private SwarmVramCoordinator Coordinator(Func<string, VramReading?> read) =>
+    private SharedDeviceVramCoordinator Coordinator(Func<string, VramReading?> read) =>
         new((device, _) => Task.FromResult(read(device)), _clock, _fresh);
 
     /// <summary>Neither a missing requirement nor an unidentified device can be approved by a positive reading.</summary>
@@ -29,7 +29,7 @@ public sealed class SwarmVramCoordinatorTests
     [InlineData("", "gpu0", 500)]
     public async Task UnknownRequirementsNeverReachTheProbe(string model, string device, long bytes)
     {
-        SwarmVramCoordinator gate = Coordinator(_ => throw new InvalidOperationException());
+        SharedDeviceVramCoordinator gate = Coordinator(_ => throw new InvalidOperationException());
         VramRequest request = new(model, device, bytes);
         await Assert.ThrowsAsync<VramRefusal>(() => gate.AcquireAsync(request, CancellationToken.None));
     }
@@ -46,7 +46,7 @@ public sealed class SwarmVramCoordinatorTests
     [InlineData("gpu0", 500, null, 100)]
     public async Task BadEvidenceNeverAuthorizesALoad(string? device, long free, bool? idle, long timestamp)
     {
-        SwarmVramCoordinator gate = Coordinator(_ => device is null ? null : new VramReading(device, free, idle, timestamp));
+        SharedDeviceVramCoordinator gate = Coordinator(_ => device is null ? null : new VramReading(device, free, idle, timestamp));
         await Assert.ThrowsAsync<VramRefusal>(() => gate.AcquireAsync(_speech, CancellationToken.None));
     }
 
@@ -55,7 +55,7 @@ public sealed class SwarmVramCoordinatorTests
     public async Task StaleResponsesReleaseTheReservationAndTheNextAttemptReadsAgain()
     {
         int calls = 0;
-        SwarmVramCoordinator gate = Coordinator(device =>
+        SharedDeviceVramCoordinator gate = Coordinator(device =>
         {
             VramReading result = new(device, 500, true, _clock.Now);
             if (++calls == 1)
@@ -74,7 +74,7 @@ public sealed class SwarmVramCoordinatorTests
     [Fact]
     public async Task ContentionIsPerDeviceAndReleasingAnOlderLeaseNeverClearsANewerReservation()
     {
-        SwarmVramCoordinator gate = Coordinator(device => new VramReading(device, 700, true, _clock.Now));
+        SharedDeviceVramCoordinator gate = Coordinator(device => new VramReading(device, 700, true, _clock.Now));
         VramLease first = await gate.AcquireAsync(_speech, CancellationToken.None);
         await Assert.ThrowsAsync<VramRefusal>(() => gate.AcquireAsync(_music, CancellationToken.None));
         using VramLease other = await gate.AcquireAsync(_speech with { Device = "gpu1" }, CancellationToken.None);
@@ -96,7 +96,7 @@ public sealed class SwarmVramCoordinatorTests
     public async Task CancellationDoesNotGrantOrLeakAnAdmission()
     {
         TaskCompletionSource<VramReading?> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        SwarmVramCoordinator gate = new((_, _) => pending.Task, _clock, _fresh);
+        SharedDeviceVramCoordinator gate = new((_, _) => pending.Task, _clock, _fresh);
         using CancellationTokenSource stop = new();
         Task<VramLease> load = gate.AcquireAsync(_speech, stop.Token);
         await Assert.ThrowsAsync<VramRefusal>(() => gate.AcquireAsync(_music, CancellationToken.None));
@@ -112,7 +112,7 @@ public sealed class SwarmVramCoordinatorTests
     public async Task ProbeFailureDoesNotPermitOrBlockTheNextLoad()
     {
         int calls = 0;
-        SwarmVramCoordinator gate = Coordinator(device => ++calls == 1
+        SharedDeviceVramCoordinator gate = Coordinator(device => ++calls == 1
             ? throw new IOException()
             : new VramReading(device, 700, true, _clock.Now));
         await Assert.ThrowsAsync<VramRefusal>(() => gate.AcquireAsync(_speech, CancellationToken.None));

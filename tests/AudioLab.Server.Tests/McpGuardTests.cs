@@ -18,7 +18,7 @@ public sealed class McpGuardTests
     [Fact]
     public async Task OnEveryDoorAPostThatIsNotJsonIsAnswered415BeforeAnythingIsRead()
     {
-        foreach (Dictionary<string, string?> settings in new[] { new Dictionary<string, string?>(), McpTestClient.SwarmSettings() })
+        foreach (Dictionary<string, string?> settings in new[] { new Dictionary<string, string?>(), McpTestClient.HostedSettings() })
         {
             await using RunningServer server = await McpTestClient.StartAsync(settings);
             Dictionary<string, string> door = settings.Count == 0 ? [] : McpTestClient.AsUser("alice");
@@ -41,7 +41,7 @@ public sealed class McpGuardTests
     [Fact]
     public async Task OnAProxyDoorARequestARealBrowserMarksAsFromAnotherOriginOrSiteIsRefusedEvenWithTheProxyHeaders()
     {
-        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.SwarmSettings());
+        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.HostedSettings());
 
         foreach ((string header, string value) in new[]
         {
@@ -66,7 +66,7 @@ public sealed class McpGuardTests
     [Fact]
     public async Task ARequestWithNoBrowserHeadersIsAnAgentAndIsAdmittedOnEveryDoor()
     {
-        foreach (Dictionary<string, string?> settings in new[] { new Dictionary<string, string?>(), McpTestClient.SwarmSettings() })
+        foreach (Dictionary<string, string?> settings in new[] { new Dictionary<string, string?>(), McpTestClient.HostedSettings() })
         {
             await using RunningServer server = await McpTestClient.StartAsync(settings);
             await using McpClient client = await McpTestClient.ConnectAsync(server, settings.Count == 0 ? null : McpTestClient.AsUser("alice"));

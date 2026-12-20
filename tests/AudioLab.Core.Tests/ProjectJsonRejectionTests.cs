@@ -416,7 +416,7 @@ public sealed class ProjectJsonRejectionTests
     public void ADuplicatePropertyIsRefusedInsteadOfTheLastOneWinning()
     {
         string json = ProjectJson.Write(SampleProject.Create(UserId.Local));
-        string doubled = json.Replace("\"owner\":\"desktop-local\"", "\"owner\":\"swarm-eve\",\"owner\":\"desktop-local\"", StringComparison.Ordinal);
+        string doubled = json.Replace("\"owner\":\"desktop-local\"", "\"owner\":\"hosted-eve\",\"owner\":\"desktop-local\"", StringComparison.Ordinal);
         Assert.NotEqual(json, doubled);
         Assert.Throws<ProjectFormatException>(() => ProjectJson.Read(doubled));
     }

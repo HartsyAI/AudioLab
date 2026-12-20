@@ -180,7 +180,7 @@ public sealed class TranscriptionRouteTests
     {
         FakeSpeechModel model = new();
         await using RunningServer server = await RunningServer.StartAsync(
-            ExportTestSupport.Swarm(), services => services.AddSingleton<ISpeechModel>(model));
+            ExportTestSupport.Hosted(), services => services.AddSingleton<ISpeechModel>(model));
         MediaSummary file = await ExportTestSupport.UploadAsync(server, TranscriptionTestSupport.Wav(), "alice");
         using HttpRequestMessage request = ExportTestSupport.Request(HttpMethod.Get, $"/api/media/{file.Id}/transcription", "alice");
         using HttpResponseMessage response = await server.Client.SendAsync(request);

@@ -57,7 +57,7 @@ public sealed class ProjectRouteTests
     public async Task ARequestCannotNameTheOwnerOrAnythingElseItDoesNotKnow()
     {
         await using RunningServer server = await RunningServer.StartAsync();
-        using StringContent body = new("""{"name":"x","owner":"swarm-someoneelse"}""", Encoding.UTF8, "application/json");
+        using StringContent body = new("""{"name":"x","owner":"hosted-someoneelse"}""", Encoding.UTF8, "application/json");
         using HttpResponseMessage response = await server.Client.PostAsync("/api/projects", body);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(Directory.GetFiles(server.StoreFolder, "p*", SearchOption.AllDirectories));
@@ -131,7 +131,7 @@ public sealed class ProjectRouteTests
     {
         await using RunningServer server = await RunningServer.StartAsync(new Dictionary<string, string?>
         {
-            ["AudioLab:Door:Kind"] = "Swarm",
+            ["AudioLab:Door:Kind"] = "Hosted",
             ["AudioLab:Door:ProxySecret"] = Secret,
         });
         using HttpResponseMessage made = await Send(server, HttpMethod.Post, "/api/projects", "alice", JsonContent.Create(new CreateProjectRequest("Alice's"), ApiJsonContext.Default.CreateProjectRequest));

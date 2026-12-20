@@ -237,8 +237,8 @@ public sealed class McpCommandToolTests
     [Fact]
     public async Task ABadCommandIsRefusedBeforeAnythingChangesAndAnotherUsersProjectIsNotFound()
     {
-        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.SwarmSettings());
-        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.SwarmUser("alice"));
+        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.HostedSettings());
+        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.HostedUser("alice"));
         await using McpClient alice = await McpTestClient.ConnectAsync(server, McpTestClient.AsUser("alice"));
         await using McpClient bob = await McpTestClient.ConnectAsync(server, McpTestClient.AsUser("bob"));
 

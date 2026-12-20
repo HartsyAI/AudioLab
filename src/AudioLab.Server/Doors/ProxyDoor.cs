@@ -6,7 +6,7 @@ using Microsoft.Extensions.Primitives;
 
 namespace AudioLab.Server.Doors;
 
-/// <summary>A door behind a trusted proxy (Swarm or hosted): the proxy proves itself with a secret and names the user.</summary>
+/// <summary>A door behind a trusted proxy: the proxy proves itself with a secret and names the user.</summary>
 /// <remarks>
 /// The user header is read only on a request that carries the secret. The subject is hashed into the user id, so any
 /// subject maps to a valid id and two different subjects never share one.
@@ -24,7 +24,7 @@ public sealed class ProxyDoor : IDoor
     private readonly string _userHeader;
 
     /// <summary>Creates a door that trusts the proxy that knows the secret in <paramref name="options"/>.</summary>
-    /// <param name="name">The door's name: lower-case letters and digits, such as swarm or hosted.</param>
+    /// <param name="name">The door's name: lower-case letters and digits, such as hosted.</param>
     /// <param name="options">The door's configuration; the secret must be present.</param>
     public ProxyDoor(string name, DoorOptions options)
     {
