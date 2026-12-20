@@ -34,9 +34,9 @@ public sealed class McpIdentityTests
     [Fact]
     public async Task AnAgentActsAsTheUserTheDoorResolvedAndSeesOnlyThatUsersProjects()
     {
-        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.SwarmSettings());
-        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.SwarmUser("alice"), "Alice's song");
-        string bobs = await McpTestClient.CreateProjectAsync(server, McpTestClient.SwarmUser("bob"), "Bob's song");
+        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.HostedSettings());
+        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.HostedUser("alice"), "Alice's song");
+        string bobs = await McpTestClient.CreateProjectAsync(server, McpTestClient.HostedUser("bob"), "Bob's song");
         await using McpClient alice = await McpTestClient.ConnectAsync(server, McpTestClient.AsUser("alice"));
         await using McpClient bob = await McpTestClient.ConnectAsync(server, McpTestClient.AsUser("bob"));
 
@@ -58,7 +58,7 @@ public sealed class McpIdentityTests
     [Fact]
     public async Task TheDoorAnswersBeforeAnyMcpMessageIsRead()
     {
-        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.SwarmSettings());
+        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.HostedSettings());
 
         Dictionary<string, string>[] refused =
         [
@@ -100,9 +100,9 @@ public sealed class McpIdentityTests
     [Fact]
     public async Task TheEndpointKeepsNoSessionSoAnotherUserCannotReplayOne()
     {
-        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.SwarmSettings());
-        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.SwarmUser("alice"), "Alice's song");
-        string bobsProject = await McpTestClient.CreateProjectAsync(server, McpTestClient.SwarmUser("bob"), "Bob's song");
+        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.HostedSettings());
+        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.HostedUser("alice"), "Alice's song");
+        string bobsProject = await McpTestClient.CreateProjectAsync(server, McpTestClient.HostedUser("bob"), "Bob's song");
 
         using HttpResponseMessage initialized = await PostAsync(server, Initialize, McpTestClient.AsUser("alice"));
         Assert.Equal(HttpStatusCode.OK, initialized.StatusCode);

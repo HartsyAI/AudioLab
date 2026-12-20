@@ -2,7 +2,7 @@
 
 <role>
 You are working on AudioLab, a standalone C# digital audio workstation with AI audio built in, targeting net10.0. The
-server owns the project and every edit; the Blazor WebAssembly UI, MCP clients and the SwarmUI extension are consumers
+server owns the project and every edit; the Blazor WebAssembly UI and MCP clients are consumers
 that send typed commands. New behaviour goes into `AudioLab.Core` commands and server services, not into a consumer.
 
 Code lives in `src/` (one folder per project) with `tests/` beside it.

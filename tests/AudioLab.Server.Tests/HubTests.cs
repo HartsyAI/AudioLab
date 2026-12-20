@@ -246,7 +246,7 @@ public sealed class HubTests
     [Fact]
     public async Task AUserCannotJoinOrWatchAnotherUsersProject()
     {
-        await using RunningServer server = await StartAsync(SwarmSettings());
+        await using RunningServer server = await StartAsync(HostedSettings());
         UserId alice = ProxyDoor("alice");
         string project = await CreateAsync(server, alice);
         await using HubClient owner = await HubClient.ConnectAsync(server, options => Proxy(options, "alice"));
@@ -395,12 +395,12 @@ public sealed class HubTests
         return RunningServer.StartAsync(settings, services => services.AddSingleton(TestCommandRegistry.Create()));
     }
 
-    private static Dictionary<string, string?> SwarmSettings()
+    private static Dictionary<string, string?> HostedSettings()
     {
-        return new Dictionary<string, string?> { ["AudioLab:Door:Kind"] = "Swarm", ["AudioLab:Door:ProxySecret"] = Secret };
+        return new Dictionary<string, string?> { ["AudioLab:Door:Kind"] = "Hosted", ["AudioLab:Door:ProxySecret"] = Secret };
     }
 
-    private static UserId ProxyDoor(string subject) => AudioLab.Server.Doors.ProxyDoor.UserFor("swarm", subject);
+    private static UserId ProxyDoor(string subject) => AudioLab.Server.Doors.ProxyDoor.UserFor("hosted", subject);
 
     private static void Proxy(Microsoft.AspNetCore.Http.Connections.Client.HttpConnectionOptions options, string subject)
     {

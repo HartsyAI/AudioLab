@@ -75,7 +75,7 @@ public sealed class MediaExcerptTests
     [Fact]
     public async Task ConformCannotReadSomebodyElsesAudio()
     {
-        await using RunningServer server = await RunningServer.StartAsync(ExportTestSupport.Swarm());
+        await using RunningServer server = await RunningServer.StartAsync(ExportTestSupport.Hosted());
         byte[] wav = TestWav.Build(SampleEncoding.Pcm16, 1, 48000, 48000);
         MediaSummary source = await ExportTestSupport.UploadAsync(server, wav, "alice");
         string path = $"/api/media/{source.Id}/conform?offset=0&length=1&name=test.wav&rate=2";

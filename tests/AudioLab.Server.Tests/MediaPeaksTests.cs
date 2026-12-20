@@ -390,7 +390,7 @@ public sealed class MediaPeaksTests
     {
         await using RunningServer server = await RunningServer.StartAsync(new Dictionary<string, string?>
         {
-            ["AudioLab:Door:Kind"] = "Swarm",
+            ["AudioLab:Door:Kind"] = "Hosted",
             ["AudioLab:Door:ProxySecret"] = "0123456789abcdef0123456789abcdef",
         });
         using HttpRequestMessage upload = new(HttpMethod.Post, "/api/media?name=a.wav") { Content = WavContent(Wav(100)) };

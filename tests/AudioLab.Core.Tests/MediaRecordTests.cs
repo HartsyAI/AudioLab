@@ -4,7 +4,7 @@ namespace AudioLab.Core.Tests;
 
 public sealed class MediaRecordTests
 {
-    private static readonly UserId _bob = UserId.ForDoor("swarm", "bob");
+    private static readonly UserId _bob = UserId.ForDoor("hosted", "bob");
 
     private static MediaRecord Valid => TestMedia.Record(owner: _bob);
 

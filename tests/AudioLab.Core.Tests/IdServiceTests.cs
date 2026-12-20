@@ -68,9 +68,9 @@ public sealed class IdServiceTests
     public void TheLocalUserBelongsToTheDesktopDoorAndNoOtherDoorCanMakeIt()
     {
         Assert.Equal("desktop-local", UserId.Local.Value);
-        Assert.NotEqual(UserId.Local, UserId.ForDoor("swarm", "local"));
-        Assert.Equal("swarm-alice", UserId.ForDoor("swarm", "alice").Value);
-        Assert.Throws<ArgumentException>(() => UserId.ForDoor("swarm", "../x"));
+        Assert.NotEqual(UserId.Local, UserId.ForDoor("hosted", "local"));
+        Assert.Equal("hosted-alice", UserId.ForDoor("hosted", "alice").Value);
+        Assert.Throws<ArgumentException>(() => UserId.ForDoor("hosted", "../x"));
         Assert.Throws<ArgumentException>(() => UserId.ForDoor(string.Empty, "x"));
     }
 

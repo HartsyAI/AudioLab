@@ -62,7 +62,7 @@ internal static class DecoderTestSupport
         // The install is off on a shared door unless a test turns it on; the decoder tests install, and the 403 test turns it off.
         Dictionary<string, string?> all = new()
         {
-            ["AudioLab:Door:Kind"] = "Swarm",
+            ["AudioLab:Door:Kind"] = "Hosted",
             ["AudioLab:Door:ProxySecret"] = Secret,
             ["AudioLab:Decoder:InstallEnabled"] = "true",
         };

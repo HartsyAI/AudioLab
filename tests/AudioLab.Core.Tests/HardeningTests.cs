@@ -125,12 +125,12 @@ public sealed class HardeningTests
     [Fact]
     public void ADoorAndItsUserNeverRunIntoAnotherPair()
     {
-        Assert.Throws<ArgumentException>(() => UserId.ForDoor("swarm-a", "b"));
-        Assert.Throws<ArgumentException>(() => UserId.ForDoor("swarm", "a-b"));
-        Assert.Throws<ArgumentException>(() => UserId.ForDoor("Swarm", "a"));
-        Assert.Throws<ArgumentException>(() => UserId.ForDoor("swarm", "a_b"));
-        Assert.Throws<ArgumentException>(() => UserId.ForDoor("swarm", string.Empty));
-        Assert.NotEqual(UserId.ForDoor("swarm", "local"), UserId.Local);
+        Assert.Throws<ArgumentException>(() => UserId.ForDoor("hosted-a", "b"));
+        Assert.Throws<ArgumentException>(() => UserId.ForDoor("hosted", "a-b"));
+        Assert.Throws<ArgumentException>(() => UserId.ForDoor("Hosted", "a"));
+        Assert.Throws<ArgumentException>(() => UserId.ForDoor("hosted", "a_b"));
+        Assert.Throws<ArgumentException>(() => UserId.ForDoor("hosted", string.Empty));
+        Assert.NotEqual(UserId.ForDoor("hosted", "local"), UserId.Local);
     }
 
     [Theory]

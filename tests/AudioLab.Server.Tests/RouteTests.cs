@@ -40,19 +40,19 @@ public sealed class RouteTests
     }
 
     [Fact]
-    public async Task TheSwarmDoorTakesTheUserFromTheProxy()
+    public async Task TheHostedDoorTakesTheUserFromTheProxy()
     {
-        await using RunningServer server = await RunningServer.StartAsync(SwarmSettings());
+        await using RunningServer server = await RunningServer.StartAsync(HostedSettings());
         using HttpRequestMessage request = Proxied("/api/session", "alice");
         using HttpResponseMessage response = await server.Client.SendAsync(request);
         SessionInfo? session = await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.SessionInfo);
-        Assert.Equal(new SessionInfo("swarm", ProxyDoor.UserFor("swarm", "alice").Value), session);
+        Assert.Equal(new SessionInfo("hosted", ProxyDoor.UserFor("hosted", "alice").Value), session);
     }
 
     [Fact]
-    public async Task TheSwarmDoorRefusesARequestThatDidNotComeThroughItsProxy()
+    public async Task TheHostedDoorRefusesARequestThatDidNotComeThroughItsProxy()
     {
-        await using RunningServer server = await RunningServer.StartAsync(SwarmSettings());
+        await using RunningServer server = await RunningServer.StartAsync(HostedSettings());
         using HttpRequestMessage noSecret = new(HttpMethod.Get, "/api/session");
         noSecret.Headers.Add("X-AudioLab-User", "alice");
         Assert.Equal(HttpStatusCode.Forbidden, (await server.Client.SendAsync(noSecret)).StatusCode);
@@ -63,9 +63,9 @@ public sealed class RouteTests
         Assert.Equal(HttpStatusCode.OK, (await server.Client.GetAsync("/health")).StatusCode);
     }
 
-    private static Dictionary<string, string?> SwarmSettings()
+    private static Dictionary<string, string?> HostedSettings()
     {
-        return new Dictionary<string, string?> { ["AudioLab:Door:Kind"] = "Swarm", ["AudioLab:Door:ProxySecret"] = Secret };
+        return new Dictionary<string, string?> { ["AudioLab:Door:Kind"] = "Hosted", ["AudioLab:Door:ProxySecret"] = Secret };
     }
 
     private static HttpRequestMessage Proxied(string path, string? user, string secret = Secret)

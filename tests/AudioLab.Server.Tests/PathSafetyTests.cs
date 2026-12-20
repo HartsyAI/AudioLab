@@ -66,7 +66,7 @@ public sealed partial class PathSafetyTests
         string root = Path.Combine(parent.Path, "store");
         await using (TestStore store = TestStore.On(root))
         {
-            foreach (UserId user in new[] { Users.Alice, Users.Bob, UserId.Local, UserId.ForDoor("swarm", "dotdot") })
+            foreach (UserId user in new[] { Users.Alice, Users.Bob, UserId.Local, UserId.ForDoor("hosted", "dotdot") })
             {
                 ProjectSummary created = await store.Service.CreateAsync(user, "../../escape", _none);
                 ProjectId id = ProjectId.From(created.Id);

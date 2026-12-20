@@ -11,7 +11,7 @@ public sealed record DoorOptions
     /// <summary>Which door this instance serves.</summary>
     public DoorKind Kind { get; init; } = DoorKind.Desktop;
 
-    /// <summary>The secret a proxy door's proxy sends with every request; required for Swarm and Hosted.</summary>
+    /// <summary>The secret a proxy door's proxy sends with every request; required for Hosted.</summary>
     public string? ProxySecret { get; init; }
 
     /// <summary>The header that carries the proxy secret.</summary>

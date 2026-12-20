@@ -43,7 +43,7 @@ public sealed class MidiRouteTests
 
     private static async Task<(ProjectId Project, string Track)> ProjectWithInstrumentAsync(RunningServer server, string? user = null)
     {
-        UserId owner = user is null ? _local : ProxyDoor.UserFor("swarm", user);
+        UserId owner = user is null ? _local : ProxyDoor.UserFor("hosted", user);
         ProjectId project = await CreateProjectAsync(server, "Song", user);
         string track = (await ApplyAsync(server, owner, project, "track_add", "\"kind\":\"instrument\"")).Created.Single();
         return (project, track);
@@ -160,7 +160,7 @@ public sealed class MidiRouteTests
     [Fact]
     public async Task RecordedTakeCannotTargetAnotherUsersInstrument()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
         (ProjectId project, string track) = await ProjectWithInstrumentAsync(server, "bob");
         MidiTake take = new(0, 1, [new ImportedNote(60, 0, 0.125, 100)], []);
         using JsonContent body = JsonContent.Create(take, ApiJsonContext.Default.MidiTake);
@@ -362,7 +362,7 @@ public sealed class MidiRouteTests
     [Fact]
     public async Task AnotherUsersProjectTrackAndClipAreTheSameNotFoundAsOnesThatDoNotExist()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
         (ProjectId bobs, string bobTrack) = await ProjectWithInstrumentAsync(server, "bob");
         using HttpResponseMessage made = await ImportAsync(server, bobs, bobTrack, File(), user: "bob");
         string bobClip = (await made.Content.ReadFromJsonAsync(ApiJsonContext.Default.MidiImportResult))!.Clip;
@@ -379,7 +379,7 @@ public sealed class MidiRouteTests
         HttpResponseMessage[] all = [importForeign, importGhost, clipForeign, clipGhost, clipInMine, clipMissing, trackForeign];
         Assert.All(all, response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
         Assert.Equal(Strip(await clipMissing.Content.ReadAsStringAsync()), Strip(await clipInMine.Content.ReadAsStringAsync()));
-        Assert.Single((await DocumentAsync(server, ProxyDoor.UserFor("swarm", "bob"), bobs)).Tracks.Single().MidiClips);
+        Assert.Single((await DocumentAsync(server, ProxyDoor.UserFor("hosted", "bob"), bobs)).Tracks.Single().MidiClips);
     }
 
     private static (int, double, double, int)[] Shape(IEnumerable<MidiNote> notes) =>

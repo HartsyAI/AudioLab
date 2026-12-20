@@ -2,7 +2,7 @@ using System.Net;
 
 namespace AudioLab.Server.Configuration;
 
-/// <summary>Keeps the desktop and Swarm doors on the loopback interface, as section 9 of DESIGN.md requires.</summary>
+/// <summary>Keeps the desktop door on the loopback interface, as section 9 of DESIGN.md requires.</summary>
 public static class ListenGuard
 {
     /// <summary>Every way the configuration makes a loopback-only door listen beyond the loopback interface.</summary>

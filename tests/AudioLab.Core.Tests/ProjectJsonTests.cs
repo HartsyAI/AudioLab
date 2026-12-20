@@ -80,8 +80,8 @@ public sealed class ProjectJsonTests
     [Fact]
     public void EachOwnerKeepsItsOwnProjectAndMedia()
     {
-        UserId alice = UserId.ForDoor("swarm", "alice");
-        UserId bob = UserId.ForDoor("swarm", "bob");
+        UserId alice = UserId.ForDoor("hosted", "alice");
+        UserId bob = UserId.ForDoor("hosted", "bob");
         Assert.Equal(alice, ProjectJson.Read(ProjectJson.Write(SampleProject.Create(alice))).Owner);
         Assert.Equal(bob, ProjectJson.Read(ProjectJson.Write(SampleProject.Create(bob))).Owner);
         Assert.Equal(UserId.Local, ProjectJson.Read(ProjectJson.Write(SampleProject.Create(UserId.Local))).Owner);

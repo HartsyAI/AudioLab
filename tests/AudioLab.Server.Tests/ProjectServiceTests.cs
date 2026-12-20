@@ -240,10 +240,10 @@ public sealed class ProjectServiceTests
     }
 
     [Theory]
-    [InlineData("""{"id":{"id":"prj_nested"},"owner":"swarm-x","name":"n"}""")]
-    [InlineData("""{"id":"prj_a","owner":["swarm-x"],"name":"n"}""")]
-    [InlineData("""{"id":"prj_a","owner":"swarm-x","name":{"name":"n"}}""")]
-    [InlineData("""{"id":"prj_a","owner":"swarm-x"}""")]
+    [InlineData("""{"id":{"id":"prj_nested"},"owner":"hosted-x","name":"n"}""")]
+    [InlineData("""{"id":"prj_a","owner":["hosted-x"],"name":"n"}""")]
+    [InlineData("""{"id":"prj_a","owner":"hosted-x","name":{"name":"n"}}""")]
+    [InlineData("""{"id":"prj_a","owner":"hosted-x"}""")]
     public void TheHeaderIsNeverReadFromANestedValue(string json)
     {
         Assert.False(ProjectHeader.TryRead(System.Text.Encoding.UTF8.GetBytes(json), out ProjectHeader? header));
@@ -253,9 +253,9 @@ public sealed class ProjectServiceTests
     [Fact]
     public void TheHeaderRefusesAnOverlongName()
     {
-        string json = "{\"id\":\"prj_a\",\"owner\":\"swarm-x\",\"name\":\"" + new string('n', ProjectLimits.MaxName + 1) + "\"}";
+        string json = "{\"id\":\"prj_a\",\"owner\":\"hosted-x\",\"name\":\"" + new string('n', ProjectLimits.MaxName + 1) + "\"}";
         Assert.False(ProjectHeader.TryRead(System.Text.Encoding.UTF8.GetBytes(json), out _));
-        string ok = "{\"id\":\"prj_a\",\"owner\":\"swarm-x\",\"name\":\"" + new string('n', ProjectLimits.MaxName) + "\"}";
+        string ok = "{\"id\":\"prj_a\",\"owner\":\"hosted-x\",\"name\":\"" + new string('n', ProjectLimits.MaxName) + "\"}";
         Assert.True(ProjectHeader.TryRead(System.Text.Encoding.UTF8.GetBytes(ok), out ProjectHeader? header));
         Assert.Equal("prj_a", header!.Id.Value);
     }

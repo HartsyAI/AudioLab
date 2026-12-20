@@ -11,13 +11,13 @@ public sealed class SpeechGpuAdmissionTests
     private static readonly SpeechModelEntry _model = SpeechModelCatalog.Entries[0];
 
     [Theory]
-    [InlineData("Swarm", "auto", true)]
-    [InlineData("Swarm", "cuda", true)]
-    [InlineData("Swarm", "other", true)]
-    [InlineData("Swarm", "cpu", false)]
-    [InlineData("Desktop", "auto", false)]
-    [InlineData("Hosted", "auto", false)]
-    public async Task OnlySharedGpuLoadsRequireAdmission(string door, string device, bool shared)
+    [InlineData("Desktop", "auto", true, true)]
+    [InlineData("Hosted", "cuda", true, true)]
+    [InlineData("Desktop", "other", true, true)]
+    [InlineData("Desktop", "cpu", true, false)]
+    [InlineData("Desktop", "auto", false, false)]
+    [InlineData("Hosted", "auto", false, false)]
+    public async Task OnlySharedGpuLoadsRequireAdmission(string door, string device, bool shared, bool expected)
     {
         using TempFolder folder = new();
         Dictionary<string, string?> settings = new()
@@ -26,9 +26,9 @@ public sealed class SpeechGpuAdmissionTests
             ["AudioLab:Storage:Root"] = folder.Path,
             ["AudioLab:Door:Kind"] = door,
             ["AudioLab:Door:ProxySecret"] = new string('a', 32),
-            ["AudioLab:Child:Secret"] = ChildControlTests.ControlSecret,
             ["AudioLab:ModelsRoot"] = folder.Path,
             ["AudioLab:Transcription:Device"] = device,
+            ["AudioLab:Transcription:SharedDevice"] = shared.ToString(),
         };
         string path = Path.Combine(folder.Path, "Audio", "stt", _model.Folder);
         Directory.CreateDirectory(path);
@@ -39,8 +39,8 @@ public sealed class SpeechGpuAdmissionTests
             File.WriteAllText(Path.Combine(path, name), "fixture");
         }
         await using WebApplication app = ServerHost.Build([], settings);
-        Assert.Equal(shared, app.Services.GetService<SpeechGpuAdmission>() is not null);
-        if (shared)
+        Assert.Equal(expected, app.Services.GetService<SpeechGpuAdmission>() is not null);
+        if (expected)
         {
             ISpeechModel model = app.Services.GetRequiredService<ISpeechModel>();
             SpeechWindow window = new(0, new float[16000]);
@@ -55,7 +55,7 @@ public sealed class SpeechGpuAdmissionTests
     public async Task TheResolvedModelAndDeviceAreVerifiedBeforeAReservationIsGranted()
     {
         TimeProvider clock = TimeProvider.System;
-        SwarmVramCoordinator coordinator = new(
+        SharedDeviceVramCoordinator coordinator = new(
             (device, _) => Task.FromResult<VramReading?>(new VramReading(device, 500, true, clock.GetTimestamp())),
             clock,
             TimeSpan.FromSeconds(5));

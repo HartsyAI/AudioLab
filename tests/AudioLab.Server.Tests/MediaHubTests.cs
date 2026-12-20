@@ -41,7 +41,7 @@ public sealed class MediaHubTests
     {
         await using RunningServer server = await RunningServer.StartAsync(new Dictionary<string, string?>
         {
-            ["AudioLab:Door:Kind"] = "Swarm",
+            ["AudioLab:Door:Kind"] = "Hosted",
             ["AudioLab:Door:ProxySecret"] = Secret,
         });
         MediaSummary alices = await UploadAsync(server, "alice", MediaTestSupport.Wav());

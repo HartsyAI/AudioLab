@@ -25,9 +25,9 @@ public static class McpTestClient
         });
     }
 
-    public static Dictionary<string, string?> SwarmSettings()
+    public static Dictionary<string, string?> HostedSettings()
     {
-        return new Dictionary<string, string?> { ["AudioLab:Door:Kind"] = "Swarm", ["AudioLab:Door:ProxySecret"] = Secret };
+        return new Dictionary<string, string?> { ["AudioLab:Door:Kind"] = "Hosted", ["AudioLab:Door:ProxySecret"] = Secret };
     }
 
     public static Dictionary<string, string> AsUser(string subject)
@@ -35,7 +35,7 @@ public static class McpTestClient
         return new Dictionary<string, string> { ["X-AudioLab-Secret"] = Secret, ["X-AudioLab-User"] = subject };
     }
 
-    public static UserId SwarmUser(string subject) => AudioLab.Server.Doors.ProxyDoor.UserFor("swarm", subject);
+    public static UserId HostedUser(string subject) => AudioLab.Server.Doors.ProxyDoor.UserFor("hosted", subject);
 
     public static Task<McpClient> ConnectAsync(RunningServer server, IDictionary<string, string>? headers = null)
     {

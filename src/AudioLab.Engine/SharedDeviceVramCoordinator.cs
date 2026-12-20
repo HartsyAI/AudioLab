@@ -1,7 +1,7 @@
 namespace AudioLab.Engine;
 
-/// <summary>Admits a child model only on fresh evidence that SwarmUI is idle and that the target device has room.</summary>
-public sealed class SwarmVramCoordinator : IVramCoordinator
+/// <summary>Admits a model only on fresh evidence that the shared device is idle and that the target device has room.</summary>
+public sealed class SharedDeviceVramCoordinator : IVramCoordinator
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
 
@@ -13,7 +13,7 @@ public sealed class SwarmVramCoordinator : IVramCoordinator
     private readonly TimeSpan _freshness;
 
     /// <summary>The probe must take a new local measurement for every request and use this clock for its timestamp.</summary>
-    public SwarmVramCoordinator(Func<string, CancellationToken, Task<VramReading?>> read, TimeProvider clock, TimeSpan freshness)
+    public SharedDeviceVramCoordinator(Func<string, CancellationToken, Task<VramReading?>> read, TimeProvider clock, TimeSpan freshness)
     {
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(clock);
@@ -106,7 +106,7 @@ public sealed class SwarmVramCoordinator : IVramCoordinator
         catch (Exception exception) when (exception is IOException or HttpRequestException or TimeoutException or OperationCanceledException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw new VramRefusal("GPU availability could not be verified. Try again when SwarmUI is idle.");
+            throw new VramRefusal("GPU availability could not be verified. Try again when the device is idle.");
         }
         long now = _clock.GetTimestamp();
         if (timeout.IsCancellationRequested || reading is not { } sample || sample.Device != request.Device
@@ -115,9 +115,9 @@ public sealed class SwarmVramCoordinator : IVramCoordinator
         {
             throw new VramRefusal("A current free-memory reading for the requested GPU is unavailable.");
         }
-        if (sample.SwarmIdle != true)
+        if (sample.DeviceIdle != true)
         {
-            throw new VramRefusal("SwarmUI has priority. Wait until the GPU is confirmed idle.");
+            throw new VramRefusal("Wait until the GPU is confirmed idle.");
         }
         if (sample.FreeBytes < request.RequiredBytes)
         {

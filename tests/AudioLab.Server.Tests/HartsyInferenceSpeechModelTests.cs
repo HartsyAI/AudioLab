@@ -180,7 +180,7 @@ public sealed class HartsyInferenceSpeechModelTests
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using ManualResetEventSlim finish = new(false);
         int attempts = 0;
-        SwarmVramCoordinator coordinator = new(
+        SharedDeviceVramCoordinator coordinator = new(
             async (device, token) =>
             {
                 Interlocked.Increment(ref attempts);

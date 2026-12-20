@@ -10,9 +10,9 @@ public sealed class McpResourceTests
     [Fact]
     public async Task EachProjectOfTheUserIsAResourceWhoseTextIsTheStrictDocument()
     {
-        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.SwarmSettings());
-        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.SwarmUser("alice"), "Alice's song");
-        await McpTestClient.CreateProjectAsync(server, McpTestClient.SwarmUser("bob"), "Bob's song");
+        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.HostedSettings());
+        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.HostedUser("alice"), "Alice's song");
+        await McpTestClient.CreateProjectAsync(server, McpTestClient.HostedUser("bob"), "Bob's song");
         await using McpClient alice = await McpTestClient.ConnectAsync(server, McpTestClient.AsUser("alice"));
 
         IList<McpClientResource> resources = await alice.ListResourcesAsync();
@@ -30,8 +30,8 @@ public sealed class McpResourceTests
     [Fact]
     public async Task AnotherUsersProjectAndAnUnknownOneAreTheSameNotFoundAndABadUriIsInvalid()
     {
-        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.SwarmSettings());
-        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.SwarmUser("alice"));
+        await using RunningServer server = await McpTestClient.StartAsync(McpTestClient.HostedSettings());
+        string alices = await McpTestClient.CreateProjectAsync(server, McpTestClient.HostedUser("alice"));
         await using McpClient bob = await McpTestClient.ConnectAsync(server, McpTestClient.AsUser("bob"));
 
         McpProtocolException other = await Assert.ThrowsAsync<McpProtocolException>(

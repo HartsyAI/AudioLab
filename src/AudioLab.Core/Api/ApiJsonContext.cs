@@ -10,7 +10,6 @@ namespace AudioLab.Core.Api;
     RespectRequiredConstructorParameters = true,
     AllowDuplicateProperties = false,
     NumberHandling = JsonNumberHandling.Strict)]
-[JsonSerializable(typeof(ChildReady))]
 [JsonSerializable(typeof(SessionInfo))]
 [JsonSerializable(typeof(ProjectSummary))]
 [JsonSerializable(typeof(ProjectListing))]

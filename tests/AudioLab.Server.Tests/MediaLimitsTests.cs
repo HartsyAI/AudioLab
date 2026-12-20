@@ -13,7 +13,7 @@ public sealed class MediaLimitsTests
 {
     private const string Secret = "0123456789abcdef0123456789abcdef";
 
-    private static Dictionary<string, string?> Swarm() => new() { ["AudioLab:Door:Kind"] = "Swarm", ["AudioLab:Door:ProxySecret"] = Secret };
+    private static Dictionary<string, string?> Hosted() => new() { ["AudioLab:Door:Kind"] = "Hosted", ["AudioLab:Door:ProxySecret"] = Secret };
 
     private static HttpRequestMessage Request(HttpMethod method, string path, string? user = null, HttpContent? content = null)
     {
@@ -94,7 +94,7 @@ public sealed class MediaLimitsTests
     [Fact]
     public async Task EachUserSeesTheirOwnUseAndNeverAnotherUsersNameOrNumbers()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
         long alice = await UploadAsync(server, "alice");
 
         MediaLimits aliceLimits = await LimitsAsync(server, "alice");
@@ -237,7 +237,7 @@ public sealed class MediaLimitsTests
     [Fact]
     public async Task TheRouteIsBehindTheDoorAndALiteralPathBesideTheIdRoute()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
 
         using HttpRequestMessage anonymous = Request(HttpMethod.Get, "/api/media/limits");
         using HttpResponseMessage refused = await server.Client.SendAsync(anonymous);

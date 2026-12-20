@@ -24,7 +24,7 @@ public sealed class MediaRouteTests
         return RunningServer.StartAsync(new Dictionary<string, string?> { [key] = value });
     }
 
-    private static Dictionary<string, string?> Swarm() => new() { ["AudioLab:Door:Kind"] = "Swarm", ["AudioLab:Door:ProxySecret"] = Secret };
+    private static Dictionary<string, string?> Hosted() => new() { ["AudioLab:Door:Kind"] = "Hosted", ["AudioLab:Door:ProxySecret"] = Secret };
 
     private static byte[] Wav(int frames = 24000) => TestWav.Build(SampleEncoding.Pcm16, 2, 48000, frames);
 
@@ -313,9 +313,9 @@ public sealed class MediaRouteTests
     [Fact]
     public async Task AnotherUsersFileIsNeverFoundNeverListedAndNeverNamedInAnAnswer()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
         MediaSummary alices = await UploadedAsync(server, Wav(), "alice.wav", "alice");
-        UserId alice = UserId.ForDoor("swarm", "alice");
+        UserId alice = UserId.ForDoor("hosted", "alice");
 
         using HttpResponseMessage missing = await SendAsync(server, HttpMethod.Get, "/api/media/med_nothing", "bob");
         string missingBody = await missing.Content.ReadAsStringAsync();
@@ -351,7 +351,7 @@ public sealed class MediaRouteTests
     [Fact]
     public async Task EveryMediaRouteIsBehindTheDoorAndOnlyHealthIsOutsideIt()
     {
-        await using RunningServer server = await RunningServer.StartAsync(Swarm());
+        await using RunningServer server = await RunningServer.StartAsync(Hosted());
         foreach ((HttpMethod method, string path) in new[]
         {
             (HttpMethod.Get, "/api/media"),

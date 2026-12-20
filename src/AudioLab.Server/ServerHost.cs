@@ -107,10 +107,6 @@ public static class ServerHost
     {
         services.AddSingleton(options);
         services.AddSingleton<IDoor>(DoorFactory.Create(options.Door));
-        if (options.Door.Kind == DoorKind.Swarm)
-        {
-            services.AddSingleton(new ChildControl(options));
-        }
         services.AddSingleton<HealthService>();
         services.AddSingleton<SessionInfoService>();
         services.Configure<KestrelServerOptions>(kestrel => kestrel.Limits.MaxRequestBodySize = options.MaxRequestBodyBytes);
@@ -133,7 +129,7 @@ public static class ServerHost
         services.AddSingleton<SoundGeneration>();
         services.AddDecoder(options.Decoder);
         // Auto can select a GPU. Only an explicit CPU request can skip shared-device admission.
-        if (options.Door.Kind == DoorKind.Swarm && options.Transcription.Device != "cpu")
+        if (options.Transcription.SharedDevice && options.Transcription.Device != "cpu")
         {
             services.AddSingleton(SpeechGpuAdmission.Unverified);
         }

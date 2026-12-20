@@ -53,7 +53,7 @@ public sealed class SpeechGenerationTests
         {
             File.WriteAllText(Path.Combine(audio, file), "fixture");
         }
-        Dictionary<string, string?> settings = shared ? Swarm() : [];
+        Dictionary<string, string?> settings = shared ? Hosted() : [];
         settings["AudioLab:ModelsRoot"] = folder.Path;
         return RunningServer.StartAsync(settings, services => services.AddSingleton<ISpeechSynthesizer>(synth)
             .AddSingleton<IReferenceSpeech>(synth));

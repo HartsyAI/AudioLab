@@ -12,7 +12,6 @@ public static class DoorFactory
         return options.Kind switch
         {
             DoorKind.Desktop => new DesktopDoor(),
-            DoorKind.Swarm => new ProxyDoor("swarm", options),
             DoorKind.Hosted => new ProxyDoor("hosted", options),
             _ => throw new ArgumentException("Unknown door.", nameof(options)),
         };

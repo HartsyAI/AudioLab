@@ -256,7 +256,7 @@ public sealed class SoundGenerationTests
     {
         using TempFolder root = new();
         Generator generator = new();
-        await using RunningServer server = await StartAsync(root, generator, Swarm());
+        await using RunningServer server = await StartAsync(root, generator, Hosted());
         using HttpRequestMessage get = Request(HttpMethod.Get, Endpoint, "alice");
         using HttpResponseMessage reply = await server.Client.SendAsync(get);
         SoundInventory[]? list = await reply.Content.ReadFromJsonAsync(MediaJsonContext.Default.SoundInventoryArray);

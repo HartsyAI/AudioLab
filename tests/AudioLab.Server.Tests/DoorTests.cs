@@ -10,7 +10,7 @@ public sealed class DoorTests
 {
     private const string Secret = "0123456789abcdef0123456789abcdef";
 
-    private static readonly DoorOptions _swarm = new() { Kind = DoorKind.Swarm, ProxySecret = Secret };
+    private static readonly DoorOptions _hosted = new() { Kind = DoorKind.Hosted, ProxySecret = Secret };
 
     [Fact]
     public void DesktopDoorGivesTheOneLocalUserToLoopbackPeersOnly()
@@ -114,9 +114,9 @@ public sealed class DoorTests
     [Fact]
     public void ProxyDoorTakesTheUserFromAProxyThatKnowsTheSecret()
     {
-        ProxyDoor door = new("swarm", _swarm);
+        ProxyDoor door = new("hosted", _hosted);
         DoorResult result = door.Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", "alice")));
-        Assert.Equal(ProxyDoor.UserFor("swarm", "alice"), result.User);
+        Assert.Equal(ProxyDoor.UserFor("hosted", "alice"), result.User);
     }
 
     [Theory]
@@ -127,7 +127,7 @@ public sealed class DoorTests
     [InlineData("0123456789abcdef0123456789abcde")]
     public void ProxyDoorRefusesAMissingOrWrongSecretAndNeverReadsTheUser(string? offered)
     {
-        ProxyDoor door = new("swarm", _swarm);
+        ProxyDoor door = new("hosted", _hosted);
         List<(string, string)> headers = [("X-AudioLab-User", "alice")];
         if (offered is not null)
         {
@@ -141,7 +141,7 @@ public sealed class DoorTests
     [Fact]
     public void ProxyDoorRefusesRepeatedSecretAndUserHeaders()
     {
-        ProxyDoor door = new("swarm", _swarm);
+        ProxyDoor door = new("hosted", _hosted);
         Assert.Null(door.Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", "a"))).User);
         Assert.Null(door.Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", "a"), ("X-AudioLab-User", "b"))).User);
     }
@@ -154,7 +154,7 @@ public sealed class DoorTests
     [InlineData("ali\u0000ce")]
     public void ProxyDoorRefusesASubjectThatIsNotPrintableAsciiWithoutSpaces(string subject)
     {
-        DoorResult denied = new ProxyDoor("swarm", _swarm).Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", subject)));
+        DoorResult denied = new ProxyDoor("hosted", _hosted).Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", subject)));
         Assert.Null(denied.User);
         Assert.Equal(StatusCodes.Status401Unauthorized, denied.StatusCode);
     }
@@ -166,7 +166,7 @@ public sealed class DoorTests
     [InlineData("alice@example.com")]
     public void ProxyDoorMapsAnyOtherSubjectToAnId(string subject)
     {
-        DoorResult allowed = new ProxyDoor("swarm", _swarm).Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", subject)));
+        DoorResult allowed = new ProxyDoor("hosted", _hosted).Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", subject)));
         Assert.True(IdRules.IsValid(allowed.User?.Value));
     }
 
@@ -174,7 +174,7 @@ public sealed class DoorTests
     public void ProxyDoorRefusesASubjectOverTheLimit()
     {
         string subject = new('a', ProxyDoor.MaxSubjectLength + 1);
-        Assert.Null(new ProxyDoor("swarm", _swarm).Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", subject))).User);
+        Assert.Null(new ProxyDoor("hosted", _hosted).Identify(Request(IPAddress.Loopback, ("X-AudioLab-Secret", Secret), ("X-AudioLab-User", subject))).User);
     }
 
     [Fact]
@@ -183,35 +183,34 @@ public sealed class DoorTests
         HashSet<UserId> seen = [];
         foreach (string subject in new[] { "alice", "Alice", "alice ", "a", "A", "0", "alice-1", "alice_1", new string('z', ProxyDoor.MaxSubjectLength) })
         {
-            UserId user = ProxyDoor.UserFor("swarm", subject);
+            UserId user = ProxyDoor.UserFor("hosted", subject);
             Assert.True(IdRules.IsValid(user.Value));
-            Assert.StartsWith("swarm-", user.Value, StringComparison.Ordinal);
+            Assert.StartsWith("hosted-", user.Value, StringComparison.Ordinal);
             Assert.True(seen.Add(user), subject);
         }
-        Assert.NotEqual(ProxyDoor.UserFor("swarm", "alice"), ProxyDoor.UserFor("hosted", "alice"));
-        Assert.Equal(ProxyDoor.UserFor("swarm", "alice"), ProxyDoor.UserFor("swarm", "alice"));
+        Assert.NotEqual(ProxyDoor.UserFor("hosted", "alice"), ProxyDoor.UserFor("other", "alice"));
+        Assert.Equal(ProxyDoor.UserFor("hosted", "alice"), ProxyDoor.UserFor("hosted", "alice"));
         Assert.NotEqual(UserId.Local, ProxyDoor.UserFor("desktop", "local"));
     }
 
     [Fact]
     public void ADoorThatNeedsASecretCannotBeBuiltWithoutOne()
     {
-        Assert.Throws<ArgumentException>(() => new ProxyDoor("swarm", new DoorOptions { Kind = DoorKind.Swarm }));
-        Assert.Throws<ArgumentException>(() => new ProxyDoor("swarm", new DoorOptions { Kind = DoorKind.Swarm, ProxySecret = "short" }));
+        Assert.Throws<ArgumentException>(() => new ProxyDoor("hosted", new DoorOptions { Kind = DoorKind.Hosted }));
+        Assert.Throws<ArgumentException>(() => new ProxyDoor("hosted", new DoorOptions { Kind = DoorKind.Hosted, ProxySecret = "short" }));
     }
 
     [Fact]
     public void TheFactoryBuildsTheDoorTheConfigurationNames()
     {
         Assert.Equal("desktop", DoorFactory.Create(new DoorOptions()).Name);
-        Assert.Equal("swarm", DoorFactory.Create(_swarm).Name);
-        Assert.Equal("hosted", DoorFactory.Create(_swarm with { Kind = DoorKind.Hosted }).Name);
+        Assert.Equal("hosted", DoorFactory.Create(_hosted).Name);
     }
 
     [Fact]
     public void OptionsNeverPrintTheSecret()
     {
-        Assert.DoesNotContain(Secret, _swarm.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, _hosted.ToString(), StringComparison.Ordinal);
     }
 
     private static DoorRequest Request(IPAddress? remote, params (string Name, string Value)[] headers)
