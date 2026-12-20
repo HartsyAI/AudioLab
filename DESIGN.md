@@ -19,12 +19,9 @@ lyric alignment, music generation, score transcription, a voice agent and wake w
 [HartsyInference](https://github.com/HartsyAI/HartsyInference) engine. It is a standalone C# application. It runs
 on its own, inside a SwarmUI tab, and as a hosted site, from one codebase.
 
-It replaces the DAW inside the [SwarmUI-AudioLab](https://github.com/HartsyAI/SwarmUI-AudioLab) extension, which
-keeps the whole project in a private browser object and plays through Web Audio. That design means nothing but its own
-UI can drive it (no agent, no MCP), browser audio caps real-time work, and every change needs a SwarmUI rebuild.
-
-The extension is the behaviour specification, not a code source. Its `Assets/audio-daw*.js` say what each feature
-does, and the 79 rows of its `DAW_AUDIT.md` are the regression list: each row that still applies becomes a test here.
+AudioLab owns the only editor and project store. The [extension at 0ec2db6](https://github.com/HartsyAI/SwarmUI-AudioLab/tree/0ec2db6)
+records the former browser editor's behaviour. Use its [audit](https://github.com/HartsyAI/SwarmUI-AudioLab/blob/0ec2db6/DAW_AUDIT.md)
+as a regression checklist. Cover each applicable case here.
 
 ## 2. Decisions
 
@@ -116,6 +113,7 @@ does, and the 79 rows of its `DAW_AUDIT.md` are the regression list: each row th
 | D109 | The proxy's user and the per-user folder carry through. The extension's proxy sends `X-AudioLab-User` with the SwarmUI user's name, and the child maps it to the user id `swarm-<hash>` in the `<door>-<subject>` form of section 5. That user's projects are stored under `users/swarm-<hash>/projects` beneath the store root the extension configures, one root for each SwarmUI install, under SwarmUI's data folder. A request without a usable user is refused with 401, and a SwarmUI user never finds another user's project (404, section 5). Projects saved by the old extension are not moved, by owner decision (section 12). | Proposed | The door rules of section 9 and the store of section 5 apply unchanged; the extension chooses only the root. |
 | D110 | A refused acquire fails the request that asked for the model, with the refusal's reason in the engine's words, and an extension child must pass the D121 checks before each load. A model stays loaded until its lease ends or D105 releases it. | Proposed | A job that fails at once with a reason is retried by the user or by the transcription queue (D90 to D99); a model that loads and then runs out of memory halfway through a generation is the failure this rule exists to avoid. |
 | D121 | SwarmUI generation has priority over new AudioLab model loads on a shared device. Release only confirmed idle models. Preserve active leases. If the extension cannot verify idle state, it must leave the backend alone. The child must confirm current free bytes on the target device against a known load requirement immediately before loading, including after any release. Refuse the load on contention, insufficient memory, missing or stale measurements, or an unknown requirement. | Decided | A successful unload reports an operation. Other processes can consume the memory before the child starts. The probe and estimate still need the O16 spike. |
+| D122 | Retire the embedded editor and its project APIs before standalone parity. Keep Generate, Voice Agent and wake words usable without AudioLab. Remove the editor tab until the authenticated host is ready. Leave old files untouched and provide no project importer, fallback or compatibility API. | Decided | The owner approved a clean break before release. The SwarmUI tab in D6 is a later integration step. |
 | D111 | The voice agent is a client of the MCP tools of D36 and of no other tool surface. It calls those tools for the session's user, and gets the same tool catalogue, refusals and limits as any MCP client: at most four calls in flight, the 80,000-character result, `expectedRevision` on undo and redo, and the media checks of D37. It adds no tool of its own and no edit path (D2, D20). Speech in is the existing `ISpeechModel` of D98; speech out has no row yet. The wake word, the LLM and capture are D112 to D114. The call path, in process or over HTTP, is O22. | Proposed | D8 makes the MCP server the agent's control path, so the voice agent must not add a second one. Either call path keeps the door as the one identity check (D36); which one is O22. |
 | D112 | The wake word is detected on the device, by a service in `AudioLab.Engine` (planned in section 4). It is a capability of the model registry (D98), `wake.word`, separate from `transcribe.*`, and the user chooses its model per user as they choose speech models (D7). With no model installed, listening is off and the screen says why. No audio goes to a host to detect a word. Listening runs only where the microphone is on the listener's machine (the desktop door, D9 row 1); the other doors are O25. A model download waits for the owner's approval of its name and size (D98). | Proposed | D7 says models are chosen by the user and routed by capability, so the wake word cannot share the speech model's setting. Detection on the device keeps an always-on microphone from streaming to a server, and the process that owns the microphone is the one that listens (D29). |
 | D113 | `ILlmSource` is the seam the voice agent asks for its next step. Given the user's words and the MCP tool list (D111), it returns text or a tool call. It is defined in `AudioLab.Core` as a contract with no I/O and implemented in `AudioLab.Engine`. The model or provider behind it is chosen by the user for the capability `llm.chat`, on the D98 pattern. Proposed: local first, through HartsyInference, whose `LLM` package is in the D38 package evidence; O24 decides hosted providers. Whether a chat model runs on the owner's hardware is unmeasured, and no model is named or downloaded here. A hosted provider would send speech and project content off the machine, which contradicts D7 as written, so it is not proposed here: it is O24, and it would need key storage (section 10) and an approved package. | Proposed | Section 10 already lists an LLM source among the services to move behind an interface. Local-first keeps every model inside D7 and keeps the user's words on the machine until the owner decides otherwise. |
@@ -584,7 +582,7 @@ arrangement; everything around it recedes until it is needed.
 at full fidelity, built only from the tokens in 7.4. Open it in a browser before any UI work, at 1440 pixels wide or
 more. This section is the authority: where the mock and this text differ, the mock is wrong and gets fixed.
 
-The layout comes from the extension's DAW, which already reads as a professional workstation. Its styling does not:
+The layout comes from the extension's former DAW, which already reads as a professional workstation. Its styling does not:
 that stylesheet took every colour from SwarmUI's theme (675 theme-variable uses) and grew 32 font sizes, 22 corner
 radii and 12 stacking values with no scale behind them. The rules below exist so that cannot happen again.
 
@@ -1193,7 +1191,7 @@ the line. Numbers name the machine they were measured on.
 
 ## 12. Roadmap
 
-Each phase ships on its own. SwarmUI users stay on the extension's DAW until the cutover.
+Each phase ships on its own. D122 separates removal of the old editor from enabling the SwarmUI host in phase 9.
 
 | Phase | Outcome |
 |-------|---------|
@@ -1390,3 +1388,4 @@ Each phase ships on its own. SwarmUI users stay on the extension's DAW until the
 | 2026-12-19 | D7 and Section 7. Local MusicGen Small and AudioGen Medium in Generate and Sound Palette. |
 | 2026-12-19 | D7 and section 7 add desktop ACE-Step 1.5 Turbo with lyrics and project tempo in Generate and instrumental loops in Sound Palette. |
 | 2026-12-19 | D7 and section 7 add Chatterbox speech from a selected clip on desktop. |
+| 2026-12-19 | D122 separates retirement of the embedded editor from the SwarmUI integration in phase 9. |
