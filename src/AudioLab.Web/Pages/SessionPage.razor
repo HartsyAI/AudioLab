@@ -4,6 +4,14 @@
 @if (_live?.Document is { } document)
 {
     <SessionScreen Document="document" Revision="_live.Revision" Actions="_actions" Dot="Dot" State="@StateText" ShowHelp="ShowHelp" />
+    @if (Incoming is { Pending: true } audio)
+    {
+        <Dialog Title="Import audio" Description="@($"{audio.Description} into {document.Name} at the start of the timeline.")"
+                Open="true" OpenChanged="CancelImport" ConfirmText="Import" OnConfirm="ImportAsync"
+                ConfirmDisabled="@(!_actions.CanEdit)" ConfirmDisabledReason="@_actions.Reason">
+            <Menu Label="@Destination" Items="Destinations" OnSelect="SelectDestination" />
+        </Dialog>
+    }
     @if (_help)
     {
         <ShortcutHelp OnClose="() => _help = false" />

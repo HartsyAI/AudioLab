@@ -1,4 +1,7 @@
+using AudioLab.Web.Interop;
+using AudioLab.Web.Media;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Web;
 
@@ -10,6 +13,27 @@ public sealed partial class MainLayout : IDisposable
     private ErrorBoundary? _boundary;
 
     private bool _dropping;
+
+    private IncomingAudio? _incoming;
+
+    [Inject]
+    private IAudioHandoff Handoff { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Handoff.Listen();
+        }
+    }
+
+    private void Receive(InputFileChangeEventArgs change)
+    {
+        string origin = Handoff.Source();
+        _incoming = change.FileCount == 1 && origin.Length > 0
+            ? new IncomingAudio(Handoff, new BrowserFileSource(change.File), origin) : null;
+    }
 
     [Inject]
     private NavigationManager Navigation { get; set; } = default!;

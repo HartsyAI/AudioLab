@@ -1,6 +1,7 @@
 using AudioLab.Core.Api;
 using AudioLab.Core.Realtime;
 using AudioLab.Web.Components;
+using AudioLab.Web.Media;
 using AudioLab.Web.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -35,6 +36,9 @@ public sealed partial class ProjectListPage : IDisposable
 
     // The request of the open dialog; Cancel and Escape end it.
     private CancellationTokenSource? _request;
+
+    [CascadingParameter]
+    private IncomingAudio? Incoming { get; set; }
 
     [Inject]
     private ProjectApi Api { get; set; } = default!;

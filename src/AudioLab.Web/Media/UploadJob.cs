@@ -1,3 +1,5 @@
+using AudioLab.Core.Model;
+
 namespace AudioLab.Web.Media;
 
 /// <summary>One file on its way to the media store, as the library panel shows it.</summary>
@@ -13,6 +15,9 @@ public sealed class UploadJob
 
     /// <summary>A number that is unique among the jobs of this page.</summary>
     public long Id { get; }
+
+    /// <summary>The file the server stored, available when a successful upload ends.</summary>
+    public MediaSummary? Result { get; internal set; }
 
     /// <summary>The file's name.</summary>
     public string Name => Source.Name;

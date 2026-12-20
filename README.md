@@ -35,6 +35,14 @@ dotnet run --project src/AudioLab.Server -c Release
 Projects are stored under the user's local application data folder; `AudioLab__Storage__Root` names another folder, and
 `--urls` another address. One server at a time holds a store folder.
 
+## Receive audio from SwarmUI
+
+With the local app running at `http://127.0.0.1:5280`, use **Send to AudioLab** on an audio result in SwarmUI.
+Open or create a project, select a new or existing audio track and check the sender and filename before confirming.
+The file enters Media and becomes a clip at the start of the timeline. Cancel discards the offer.
+A browser offer lasts five minutes and accepts one file up to 128 MiB. Compressed audio requires the optional decoder.
+No account credentials or project data cross between the apps.
+
 ## License
 
 [MIT](LICENSE)

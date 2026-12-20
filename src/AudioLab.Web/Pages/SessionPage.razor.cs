@@ -51,6 +51,61 @@ public sealed partial class SessionPage
     private bool _busy;
     private bool _renderingTrack;
 
+    private TrackId? _destination;
+
+    [CascadingParameter]
+    private IncomingAudio? Incoming { get; set; }
+
+    private IEnumerable<Track> AudioTracks => _live?.Document?.Tracks.Where(track => track.Kind == TrackKind.Audio) ?? [];
+
+    private string Destination => AudioTracks.FirstOrDefault(track => track.Id == _destination)?.Name ?? "New audio track";
+
+    private MenuItem[] Destinations =>
+    [
+        new("", "New audio track", ""),
+        .. AudioTracks.Select(track => new MenuItem(track.Id.Value, track.Name, "")),
+    ];
+
+    private void SelectDestination(MenuItem item) => _destination = item.Id.Length == 0 ? null : TrackId.From(item.Id);
+
+    private void CancelImport(bool open)
+    {
+        if (!open)
+        {
+            Incoming?.Cancel();
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (Incoming is not { Pending: true } audio || !_actions.CanEdit || _editor is not { } editor)
+        {
+            return;
+        }
+        TrackId? track = _destination;
+        try
+        {
+            await audio.ImportAsync(async file =>
+            {
+                UploadJob job = Library.Add([file]).Single();
+                await job.Ended;
+                if (job.Result is not { } media)
+                {
+                    Library.Cancel(job.Id);
+                    throw new InvalidOperationException(job.Failure ?? "The upload was cancelled.");
+                }
+                if (_editor != editor || !await PlaceAudioAsync(media, track, 0))
+                {
+                    throw new InvalidOperationException("The audio is in Media. It could not be added to the track.");
+                }
+            });
+        }
+        catch (Exception exception)
+        {
+            Toasts.Show(ToastKind.Error, exception.Message);
+        }
+    }
+
     private bool _adding;
 
     private bool _reconnecting;
@@ -528,25 +583,31 @@ public sealed partial class SessionPage
     private async Task PlaceGeneratedAsync(MediaSummary file, TrackId? track, double start)
     {
         _ = Library.GeneratedAsync();
+        if (!await PlaceAudioAsync(file, track, start))
+        {
+            Toasts.Show(ToastKind.Info, $"The generated audio is available in Media as “{file.Name}”.");
+        }
+    }
+
+    private async Task<bool> PlaceAudioAsync(MediaSummary file, TrackId? track, double start)
+    {
         if (_editor is not { } editor)
         {
-            return;
+            return false;
         }
         EditResult placed = await ShowAsync(track is { } id
             ? editor.AddClipAsync(new MediaPlacement(file, id, start))
             : editor.AddAudioTrackAsync(file, start));
         if (_editor != editor)
         {
-            return;
+            return false;
         }
         if (placed.Succeeded && placed.Created.Count == (track is null ? 2 : 1))
         {
             Selection.SelectClip(track ?? TrackId.From(placed.Created[0]), ClipId.From(placed.Created[^1]));
+            return true;
         }
-        else
-        {
-            Toasts.Show(ToastKind.Info, $"The generated audio is available in Media as “{file.Name}”.");
-        }
+        return false;
     }
 
     private Task RenderBeatAsync(int repeats) => RenderTrackAsync(null, repeats);

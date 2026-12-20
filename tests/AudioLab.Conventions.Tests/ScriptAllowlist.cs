@@ -10,6 +10,8 @@ public static class ScriptAllowlist
     /// <summary>Approved script files in the repository. Adding one needs the owner's approval in the pull request that adds the file.</summary>
     public static readonly ScriptAllowance[] Entries =
     [
+        new("src/AudioLab.Web/wwwroot/receive.js",
+            "D124. Only the browser can validate a cross-window message source and pass a structured-cloned File to InputFile."),
         new("src/AudioLab.Web/wwwroot/audio-shim.js",
             "Two roles, no engine logic (D24). First, the AudioWorkletProcessor: a processor can only be a script, and it keeps the ring of "
             + "rendered chunks, the credits and the dropout counter on the audio thread. Second, the bootstrap of the engine's web worker: a "

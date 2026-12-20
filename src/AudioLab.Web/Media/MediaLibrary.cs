@@ -311,6 +311,7 @@ public sealed class MediaLibrary(MediaApi api, ToastService toasts, TimeProvider
                     _addedBeforeReady.Add(created);
                 }
             }
+            job.Result = created;
             _added.Add(created.Name);
             Remove(job);
             _ = RefreshAsync();
