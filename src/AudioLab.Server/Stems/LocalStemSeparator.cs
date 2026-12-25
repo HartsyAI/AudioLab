@@ -11,7 +11,7 @@ internal sealed class LocalStemSeparator : IStemSeparator
     public (float[] Left, float[] Right)[] Separate(string path, StemSeparatorInfo config, PcmAudio audio, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using InferenceEngine engine = new("cpu");
+        using InferenceEngine engine = new(StemCatalog.AutomaticDevice(config) ? "auto" : "cpu");
         float[] left = audio.Channel(0).ToArray();
         float[] right = audio.Channel(audio.ChannelCount - 1).ToArray();
         return engine.Fx.SeparateLocal(config, path, left, right, cancellationToken);

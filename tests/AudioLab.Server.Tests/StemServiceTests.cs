@@ -44,6 +44,10 @@ public sealed class StemServiceTests
         Directory.CreateDirectory(target);
         File.WriteAllText(Path.Combine(target, "htdemucs.th"), "test");
         File.WriteAllText(Path.Combine(target, "htdemucs_6s.safetensors"), "test");
+        string deformer = Path.Combine(folder.Path, "Audio", "fx", "deformer");
+        Directory.CreateDirectory(deformer);
+        File.WriteAllText(Path.Combine(deformer, "deformer_s.pt"), "test");
+        File.WriteAllText(Path.Combine(deformer, "deformer_m.pt"), "test");
         Dictionary<string, string?> settings = new()
         {
             ["AudioLab:ModelsRoot"] = folder.Path,
@@ -59,9 +63,11 @@ public sealed class StemServiceTests
         UploadAsync(server, TestWav.Build(SampleEncoding.Pcm16, 1, 48000, 48000, (frame, _) => frame is >= 12000 and < 36000 ? 0.25 : -0.75));
 
     [Theory]
-    [InlineData("htdemucs", 6)]
-    [InlineData("htdemucs_6s", 17)]
-    public async Task KaraokeUsesOnlyTheClipAndCombinesEveryNonVocalPart(string model, int sum)
+    [InlineData("htdemucs", 4, 6)]
+    [InlineData("htdemucs_6s", 4, 17)]
+    [InlineData("deformer_s", 3, 75)]
+    [InlineData("deformer_m", 3, 75)]
+    public async Task KaraokeUsesOnlyTheClipAndCombinesEveryNonVocalPart(string model, int vocals, int sum)
     {
         using TempFolder folder = new();
         Separator separator = new();
@@ -74,7 +80,7 @@ public sealed class StemServiceTests
         Assert.Equal((44100, 22050), (input.SampleRate, input.Frames));
         Assert.All(input.Channel(0).ToArray(), sample => Assert.InRange(sample, 0.20f, 0.30f));
         Assert.Equal(2, files.Files.Count);
-        foreach ((string name, int units) in new[] { ("vocals", 4), ("instrumental", sum) })
+        foreach ((string name, int units) in new[] { ("vocals", vocals), ("instrumental", sum) })
         {
             MediaSummary saved = files.Files[name];
             Assert.Equal(0.5, saved.Duration);
@@ -83,6 +89,50 @@ public sealed class StemServiceTests
             Assert.Equal(units / 16.0, audio.Sample(0, 0));
             Assert.Equal(-units / 16.0, audio.Sample(22049, 1));
         }
+    }
+
+    [Fact]
+    public async Task AllDeFormerOutputsBecomeDistinctMediaInSourceOrder()
+    {
+        using TempFolder folder = new();
+        await using RunningServer server = await StartAsync(folder, new Separator(), files: 13);
+        MediaSummary source = await SourceAsync(server);
+        StemSeparatorInfo model = Assert.Single(ModelCatalog.StemSeparators, item => item.Id == "deformer_s");
+        StemRequest request = _karaoke with { Model = model.Id, Outputs = model.Sources };
+        using HttpResponseMessage reply = await PostAsync(server, source, request);
+        reply.EnsureSuccessStatusCode();
+        StemFiles files = Assert.IsType<StemFiles>(await reply.Content.ReadFromJsonAsync(MediaJsonContext.Default.StemFiles));
+        Assert.Equal(model.Sources, files.Files.Keys);
+        Assert.Equal(12, files.Files.Values.Select(file => file.Id).Distinct().Count());
+        await CheckMixerAsync(server, files);
+    }
+
+    private static async Task CheckMixerAsync(RunningServer server, StemFiles files)
+    {
+        ProjectId project = await CreateProjectAsync(server);
+        UserId user = UserId.Local;
+        string vocals = await AddClipAsync(server, user, project, files.Files["vocals"]);
+        string strings = await AddClipAsync(server, user, project, files.Files["strings"]);
+        await ApplyAsync(server, user, project, "mixer_set_track_soloed", $"\"track\":\"{vocals}\",\"soloed\":true");
+        await CheckMixAsync(server, project, 3.0 / 16);
+        await ApplyAsync(server, user, project, "mixer_set_track_soloed", $"\"track\":\"{vocals}\",\"soloed\":false");
+        await ApplyAsync(server, user, project, "mixer_set_track_muted", $"\"track\":\"{strings}\",\"muted\":true");
+        await CheckMixAsync(server, project, 3.0 / 16);
+        string bus = (await ApplyAsync(server, user, project, "track_add", "\"kind\":\"bus\"")).Created.Single();
+        await ApplyAsync(server, user, project, "mixer_set_track_volume", $"\"track\":\"{bus}\",\"volume\":1");
+        await ApplyAsync(server, user, project, "mixer_send_add", $"\"track\":\"{vocals}\",\"bus\":\"{bus}\",\"level\":0.5");
+        await CheckMixAsync(server, project, 4.5 / 16);
+    }
+
+    private static async Task CheckMixAsync(RunningServer server, ProjectId project, double expected)
+    {
+        const string Options = """{"format":"float32","sampleRate":44100,"tail":false}""";
+        using HttpResponseMessage mix = await ExportAsync(server, project, "mix", Options);
+        mix.EnsureSuccessStatusCode();
+        WavInfo wav = WavInfo.Parse(await mix.Content.ReadAsByteArrayAsync());
+        Assert.Equal(22050, wav.Frames);
+        Assert.Equal(expected, wav.Sample(11025, 0), 0.002);
+        Assert.Equal(-expected, wav.Sample(11025, 1), 0.002);
     }
 
     [Fact]

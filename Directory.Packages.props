@@ -21,8 +21,8 @@
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" />
     <!-- Exact pins: the brackets forbid any other version, so a pre-release is used only as it was tested (D7). -->
-    <PackageVersion Include="HartsyInference.Engine" Version="[2.0.0-alpha.504]" />
-    <PackageVersion Include="HartsyInference.Cuda" Version="[2.0.0-alpha.504]" />
+    <PackageVersion Include="HartsyInference.Engine" Version="[2.0.0-alpha.505]" />
+    <PackageVersion Include="HartsyInference.Cuda" Version="[2.0.0-alpha.505]" />
     <!-- Pulled in by HartsyInference; pinned here at the versions it resolves to, so an update of the engine cannot move them silently. -->
     <PackageVersion Include="Google.Protobuf" Version="[3.30.2]" />
     <PackageVersion Include="Microsoft.ML.Tokenizers" Version="[2.0.0]" />

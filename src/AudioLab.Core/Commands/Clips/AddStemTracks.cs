@@ -7,6 +7,9 @@ namespace AudioLab.Core.Commands;
 /// <summary>Places a set of separated stems at their source and mutes that clip in the same undo step.</summary>
 public sealed record AddStemTracks : Command
 {
+    /// <summary>Maximum number of tracks in one separation edit.</summary>
+    internal const int MaxOutputs = 12;
+
     /// <summary>The audio clip that supplied the mix.</summary>
     [Description("The source audio clip.")]
     public required ClipId Clip { get; init; }
@@ -25,9 +28,9 @@ public sealed record AddStemTracks : Command
     [Range(ProjectLimits.Tolerance, ProjectLimits.MaxSeconds)]
     public required double Length { get; init; }
 
-    /// <summary>One to six outputs in track order.</summary>
-    [Description("One to six distinct stems. An instrumental may be paired only with vocals.")]
+    /// <summary>One to twelve outputs in track order.</summary>
+    [Description("One to twelve distinct stems. An instrumental may be paired only with vocals.")]
     [MinLength(1)]
-    [MaxLength(6)]
+    [MaxLength(MaxOutputs)]
     public required IReadOnlyList<StemOutput> Outputs { get; init; }
 }

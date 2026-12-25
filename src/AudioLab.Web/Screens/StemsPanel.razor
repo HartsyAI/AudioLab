@@ -28,7 +28,11 @@
                     <Toggle Name="@option.Id" Label="@option.Id" Tone="ToggleTone.Accent" On="@(model.Id == option.Id)"
                             OnClick="() => Choose(option)" />
                 }
-                <span class="stems-outputs">@model.Sources.Count stems · CPU</span>
+                <span class="stems-outputs">@model.Sources.Count stems · @(model.AutomaticDevice ? "Automatic device" : "CPU")</span>
+                @if (model.Licence is { } licence)
+                {
+                    <span>@licence</span>
+                }
             </div>
             <div class="stems-model" role="group" aria-label="Separation presets">
                 <strong>Outputs</strong>
@@ -46,14 +50,18 @@
                 </Button>
             </div>
         }
-        else if (Actions.SeparationStatus is null && _inventory is { Models.Count: > 0 } inventory)
+        @if (Actions.SeparationStatus is null && _inventory is { } inventory && inventory.Models.Any(item => !item.CheckpointPresent))
         {
             <div class="stems-models">
-                @foreach (StemModel entry in inventory.Models)
+                @foreach (StemModel entry in inventory.Models.Where(item => !item.CheckpointPresent))
                 {
                     <div class="stems-model">
                         <strong>@entry.Id</strong>
-                        <span>Missing checkpoint</span>
+                        <span>Missing checkpoint · @entry.CheckpointHint</span>
+                        @if (entry.Licence is { } terms)
+                        {
+                            <span>@terms</span>
+                        }
                         <span class="stems-outputs">@entry.Sources.Count stems · @string.Join(", ", entry.Sources)</span>
                     </div>
                 }

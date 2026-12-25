@@ -26,14 +26,16 @@ public sealed class StemCatalogTests
     }
 
     [Theory]
-    [InlineData("Audio", "htdemucs", ".th")]
-    [InlineData("audio", "htdemucs_6s", ".safetensors")]
-    public async Task RefreshSeesOnlySupportedLocalCheckpoints(string audio, string id, string extension)
+    [InlineData("Audio", "demucs", "htdemucs", ".th")]
+    [InlineData("audio", "demucs", "htdemucs_6s", ".safetensors")]
+    [InlineData("Audio", "deformer", "deformer_s", ".pt")]
+    [InlineData("audio", "deformer", "deformer_m", ".pt")]
+    public async Task RefreshSeesOnlySupportedLocalCheckpoints(string audio, string family, string id, string extension)
     {
         using TempFolder root = new();
         Dictionary<string, string?> config = new() { ["AudioLab:ModelsRoot"] = root.Path };
         await using RunningServer server = await RunningServer.StartAsync(config);
-        string folder = Path.Combine(root.Path, audio, "fx", "demucs");
+        string folder = Path.Combine(root.Path, audio, "fx", family);
         Assert.True((await ReadAsync(server)).RootConfigured);
         Assert.False(Directory.Exists(folder));
         Directory.CreateDirectory(folder);
@@ -43,7 +45,15 @@ public sealed class StemCatalogTests
         File.WriteAllText(local, "fixture");
         StemModels result = await ReadAsync(server);
         Assert.DoesNotContain(result.Models, model => model.Id == "htdemucs_ft");
-        Assert.Equal(id, Assert.Single(result.Models, model => model.CheckpointPresent).Id);
+        StemModel installed = Assert.Single(result.Models, model => model.CheckpointPresent);
+        Assert.Equal(id, installed.Id);
+        Assert.Equal(family == "deformer", installed.AutomaticDevice);
+        Assert.StartsWith($"Audio/fx/{family}/{id}", installed.CheckpointHint);
+        if (family == "deformer")
+        {
+            Assert.Equal("CC-BY-NC-4.0", installed.Licence);
+            Assert.Equal(12, installed.Sources.Count);
+        }
         StemCatalog catalog = new(new AudioLabOptions { ModelsRoot = root.Path });
         Assert.Equal(Path.GetFullPath(local), Path.GetFullPath(catalog.Checkpoint(id)!),
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
