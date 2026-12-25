@@ -4,7 +4,7 @@ using AudioLab.Audio;
 using AudioLab.Audio.Tests.Support;
 using AudioLab.Core.Model;
 using AudioLab.Server.Stems;
-using HartsyInference.Audio.Models.Demucs;
+using HartsyInference.Engine.Registry;
 using Microsoft.Extensions.DependencyInjection;
 using static AudioLab.Server.Tests.ExportTestSupport;
 
@@ -20,12 +20,12 @@ public sealed class StemServiceTests
         public Action? OnCall { get; init; }
         public bool Invalid { get; init; }
 
-        public (float[] Left, float[] Right)[] Separate(string path, HtDemucsConfig config, PcmAudio audio, CancellationToken cancellationToken)
+        public (float[] Left, float[] Right)[] Separate(string path, StemSeparatorInfo config, PcmAudio audio, CancellationToken cancellationToken)
         {
             Input = audio;
             OnCall?.Invoke();
-            (float[] Left, float[] Right)[] result = new (float[], float[])[config.NumSources];
-            for (int i = 0; i < config.NumSources; i++)
+            (float[] Left, float[] Right)[] result = new (float[], float[])[config.Sources.Count];
+            for (int i = 0; i < config.Sources.Count; i++)
             {
                 float sample = (i + 1) / 16f;
                 result[i] = (Enumerable.Repeat(sample, audio.Frames).ToArray(), Enumerable.Repeat(-sample, audio.Frames).ToArray());
