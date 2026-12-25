@@ -20,6 +20,10 @@ internal sealed class SoundCatalog(AudioLabOptions options)
     // Keep advertised hundredths inside the engine's latent window.
     private static readonly double _maxSeconds = Math.Floor(100.0 * _config.MaxLatentTokens * _config.VaeDownsample / _config.SampleRate) / 100;
 
+    /// <summary>Reports the installed engine's validation status for sound models only.</summary>
+    internal Func<string, ModelStatus?> Status { get; init; } = static id =>
+        ModelCatalog.Find(id) is { Modality: Modality.Music } model ? model.Status : null;
+
     private string MusicRoot
     {
         get
@@ -72,8 +76,10 @@ internal sealed class SoundCatalog(AudioLabOptions options)
             "stableaudio" => ("Stable Audio Open Small", _config.SampleRate, _maxSeconds),
             _ => throw new MediaRejectedException("Choose an installed sound model."),
         };
+        ModelStatus? status = Status(id);
         string? setup = options.Door.Kind != DoorKind.Desktop ? "Sound generation requires the desktop app."
-            : ModelCatalog.Find(id) is not { Modality: Modality.Music, Status: ModelStatus.Verified } ? $"{name} is unavailable in this engine."
+            : status == ModelStatus.ValidationPending ? $"{name} is awaiting validation in this engine."
+            : status != ModelStatus.Verified ? $"{name} is unavailable in this engine."
             : string.IsNullOrWhiteSpace(options.ModelsRoot) ? "Set AudioLab:ModelsRoot to the folder containing Audio/music and restart AudioLab."
             : Missing(id);
         return new SoundInventory(id, name, rate, seconds, setup);

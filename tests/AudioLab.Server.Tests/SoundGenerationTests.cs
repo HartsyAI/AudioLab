@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using AudioLab.Core.Model;
+using AudioLab.Server.Configuration;
 using AudioLab.Server.Generation;
 using HartsyInference.Diffusion.Models.Denoisers;
+using HartsyInference.Engine;
 using Microsoft.Extensions.DependencyInjection;
 using static AudioLab.Server.Tests.ExportTestSupport;
 
@@ -54,7 +56,8 @@ public sealed class SoundGenerationTests
 
     private static string Encoder(TempFolder root) => Path.Combine(root.Path, "Audio", "music", "google-t5--t5-base", "model.safetensors");
 
-    private static Task<RunningServer> StartAsync(TempFolder root, Generator generator, Dictionary<string, string?>? settings = null)
+    private static Task<RunningServer> StartAsync(TempFolder root, Generator generator, Dictionary<string, string?>? settings = null,
+        ModelStatus status = ModelStatus.Verified)
     {
         foreach (string part in new[] { "vae", "transformer", "conditioner" })
         {
@@ -68,7 +71,8 @@ public sealed class SoundGenerationTests
         settings["AudioLab:ModelsRoot"] = root.Path;
         return RunningServer.StartAsync(settings, services => services.AddSingleton<ISoundGenerator<StableAudioFiles>>(generator)
             .AddSingleton<ISoundGenerator<AudioCraftFiles>>(generator)
-            .AddSingleton<ISoundGenerator<AceStepFiles>>(generator));
+            .AddSingleton<ISoundGenerator<AceStepFiles>>(generator)
+            .AddSingleton(provider => new SoundCatalog(provider.GetRequiredService<AudioLabOptions>()) { Status = _ => status }));
     }
 
     private static Task<HttpResponseMessage> RunAsync(RunningServer server, GenerateSound request, CancellationToken token = default) =>
@@ -193,6 +197,19 @@ public sealed class SoundGenerationTests
         Assert.Equal((44100, 2, 55125), (wav.Rate, wav.Channels, wav.Frames));
         Assert.Equal(0.25, wav.Sample(0, 0));
         Assert.Equal(-0.5, wav.Sample(0, 1));
+    }
+
+    [Fact]
+    public async Task PendingValidationBlocksGenerationEvenWithAllFilesInstalled()
+    {
+        using TempFolder root = new();
+        Generator generator = new();
+        await using RunningServer server = await StartAsync(root, generator, status: ModelStatus.ValidationPending);
+        SoundInventory[]? list = await server.Client.GetFromJsonAsync(Endpoint, MediaJsonContext.Default.SoundInventoryArray);
+        Assert.Contains("awaiting validation", list!.Single(model => model.Model == _sound.Model).Setup);
+        using HttpResponseMessage reply = await RunAsync(server, _sound);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, reply.StatusCode);
+        Assert.Null(generator.Received);
     }
 
     [Fact]

@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using AudioLab.Core.Model;
 using AudioLab.Server.Configuration;
 using AudioLab.Server.Stems;
-using HartsyInference.Audio.Models.Demucs;
+using HartsyInference.Engine.Registry;
 
 namespace AudioLab.Server.Tests;
 
@@ -15,9 +15,13 @@ public sealed class StemCatalogTests
         StemModels reply = await ReadAsync(server);
         Assert.True(reply.Desktop);
         Assert.False(reply.RootConfigured);
-        Assert.Collection(reply.Models,
-            four => Assert.Equal(HtDemucsConfig.Htdemucs.Sources, four.Sources),
-            six => Assert.Equal(HtDemucsConfig.Htdemucs6s.Sources, six.Sources));
+        Assert.Contains(reply.Models, item => item.Id == "htdemucs");
+        Assert.Contains(reply.Models, item => item.Id == "htdemucs_6s");
+        foreach (StemModel item in reply.Models)
+        {
+            StemSeparatorInfo info = Assert.Single(ModelCatalog.StemSeparators, entry => entry.Id == item.Id);
+            Assert.Equal(info.Sources, item.Sources);
+        }
         Assert.All(reply.Models, model => Assert.False(model.CheckpointPresent));
     }
 
@@ -38,7 +42,7 @@ public sealed class StemCatalogTests
         string local = Path.Combine(folder, id + extension);
         File.WriteAllText(local, "fixture");
         StemModels result = await ReadAsync(server);
-        Assert.Equal(2, result.Models.Count);
+        Assert.DoesNotContain(result.Models, model => model.Id == "htdemucs_ft");
         Assert.Equal(id, Assert.Single(result.Models, model => model.CheckpointPresent).Id);
         StemCatalog catalog = new(new AudioLabOptions { ModelsRoot = root.Path });
         Assert.Equal(Path.GetFullPath(local), Path.GetFullPath(catalog.Checkpoint(id)!),

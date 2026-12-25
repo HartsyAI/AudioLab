@@ -1,21 +1,14 @@
 using AudioLab.Core.Model;
 using AudioLab.Server.Configuration;
-using HartsyInference.Audio.Models.Demucs;
 using HartsyInference.Engine;
 using HartsyInference.Engine.Registry;
 
 namespace AudioLab.Server.Stems;
 
-/// <summary>Discovers local Demucs checkpoints without opening the engine or invoking its automatic downloader.</summary>
+/// <summary>Lists the engine's separation capabilities without loading or downloading a model.</summary>
 internal sealed class StemCatalog(AudioLabOptions options)
 {
-    // The engine advertises the family. Only the two single-checkpoint configurations can run without an ensemble.
-    private static readonly (string Id, HtDemucsConfig Config)[] _variants =
-    [
-        ("htdemucs", HtDemucsConfig.Htdemucs),
-        ("htdemucs_6s", HtDemucsConfig.Htdemucs6s),
-    ];
-
+    /// <summary>Returns the desktop inventory in decoder order. A hosted server never probes local files.</summary>
     internal StemModels List()
     {
         if (options.Door.Kind != DoorKind.Desktop)
@@ -24,24 +17,22 @@ internal sealed class StemCatalog(AudioLabOptions options)
         }
         bool configured = !string.IsNullOrWhiteSpace(options.ModelsRoot);
         List<StemModel> models = [];
-        if (ModelCatalog.Find("demucs") is { Modality: Modality.Fx, Status: ModelStatus.Verified })
+        foreach (StemSeparatorInfo model in ModelCatalog.StemSeparators.Where(IsVerified))
         {
-            foreach ((string id, HtDemucsConfig config) in _variants)
-            {
-                models.Add(new StemModel(id, config.Sources, Checkpoint(id) is not null));
-            }
+            models.Add(new StemModel(model.Id, model.Sources, Checkpoint(model.Id) is not null));
         }
         return new StemModels(true, configured, models);
     }
 
-    internal HtDemucsConfig? Configuration(string id) =>
-        ModelCatalog.Find("demucs") is { Modality: Modality.Fx, Status: ModelStatus.Verified }
-            ? _variants.FirstOrDefault(item => item.Id == id).Config
-            : null;
+    /// <summary>Matches an exact engine variant before using any checkpoint path.</summary>
+    internal static StemSeparatorInfo? Configuration(string id) =>
+        ModelCatalog.StemSeparators.FirstOrDefault(model => model.Id == id && IsVerified(model));
 
+    /// <summary>Finds an installed checkpoint from engine-owned names without enabling downloads.</summary>
     internal string? Checkpoint(string id)
     {
-        if (options.Door.Kind != DoorKind.Desktop || string.IsNullOrWhiteSpace(options.ModelsRoot) || !_variants.Any(item => item.Id == id))
+        if (options.Door.Kind != DoorKind.Desktop || string.IsNullOrWhiteSpace(options.ModelsRoot)
+            || Configuration(id) is not { } model)
         {
             return null;
         }
@@ -50,10 +41,9 @@ internal sealed class StemCatalog(AudioLabOptions options)
         {
             audio = Path.Combine(options.ModelsRoot, "audio");
         }
-        string prefix = Path.Combine(audio, "fx", "demucs", id);
-        foreach (string suffix in new[] { ".th", ".safetensors" })
+        foreach (string file in model.CheckpointFiles)
         {
-            string path = prefix + suffix;
+            string path = Path.Combine(audio, "fx", model.Family, file);
             if (File.Exists(path))
             {
                 return path;
@@ -61,4 +51,7 @@ internal sealed class StemCatalog(AudioLabOptions options)
         }
         return null;
     }
+
+    private static bool IsVerified(StemSeparatorInfo model) =>
+        ModelCatalog.Find(model.Family) is { Modality: Modality.Fx, Status: ModelStatus.Verified };
 }

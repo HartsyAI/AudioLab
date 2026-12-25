@@ -4,7 +4,7 @@ using AudioLab.Core.Model;
 using AudioLab.Server.Configuration;
 using AudioLab.Server.Media;
 using AudioLab.Server.Render;
-using HartsyInference.Audio.Models.Demucs;
+using HartsyInference.Engine.Registry;
 
 namespace AudioLab.Server.Stems;
 
@@ -31,7 +31,7 @@ internal sealed partial class StemService(
         }
         try
         {
-            HtDemucsConfig config = catalog.Configuration(request.Model) ?? throw new MediaRejectedException("Unknown stem model.");
+            StemSeparatorInfo config = StemCatalog.Configuration(request.Model) ?? throw new MediaRejectedException("Unknown stem model.");
             Validate(request, config);
             string path = catalog.Checkpoint(request.Model) ?? throw new MediaRejectedException("The stem checkpoint is missing.");
             MediaLimits limits = await media.LimitsAsync(user, cancellationToken);
@@ -55,7 +55,7 @@ internal sealed partial class StemService(
         }
     }
 
-    private static void Validate(StemRequest request, HtDemucsConfig config)
+    private static void Validate(StemRequest request, StemSeparatorInfo config)
     {
         if (request.Outputs is not { Count: >= 1 and <= 6 }
             || request.Outputs.Any(name => name != "instrumental" && !config.Sources.Contains(name))
@@ -66,7 +66,7 @@ internal sealed partial class StemService(
         }
     }
 
-    private int CheckSize(StemRequest request, WavHeader selection, HtDemucsConfig config, MediaLimits limits)
+    private int CheckSize(StemRequest request, WavHeader selection, StemSeparatorInfo config, MediaLimits limits)
     {
         int channels = Math.Min(selection.Channels, 2);
         double target = Math.Round(request.Length * config.SampleRate);
@@ -79,7 +79,7 @@ internal sealed partial class StemService(
         long stereoBytes = (long)frames * 2 * sizeof(float);
         long bytes = WavStreamWriter.SizeOf(frames, _format);
         // Budget source, converted input, both model inputs, all model outputs, backing sum and one encoded file.
-        long total = selection.Frames * channels * sizeof(float) + stereoBytes * (config.NumSources + 3) + bytes;
+        long total = selection.Frames * channels * sizeof(float) + stereoBytes * (config.Sources.Count + 3) + bytes;
         if (stereoBytes > options.Render.MaxDecodedBytesPerFile || total > options.Render.MaxDecodedBytesPerRender
             || bytes > Math.Min(Array.MaxLength, limits.MaxUploadBytes))
         {
@@ -93,7 +93,7 @@ internal sealed partial class StemService(
     }
 
     private (float[] Left, float[] Right)[] Separate(
-        FileStream stream, WavHeader header, HtDemucsConfig config, string path, CancellationToken cancellationToken)
+        FileStream stream, WavHeader header, StemSeparatorInfo config, string path, CancellationToken cancellationToken)
     {
         PcmAudio source = UserMediaSource.Decode(stream, header, Math.Min(header.Channels, 2), cancellationToken);
         PcmAudio audio = Resampler.ToRate(source, config.SampleRate, cancellationToken);
@@ -104,7 +104,7 @@ internal sealed partial class StemService(
         try
         {
             (float[] Left, float[] Right)[] parts = separator.Separate(path, config, audio, cancellationToken);
-            if (parts.Length != config.NumSources || parts.Any(part => part.Left.Length != audio.Frames || part.Right.Length != audio.Frames))
+            if (parts.Length != config.Sources.Count || parts.Any(part => part.Left.Length != audio.Frames || part.Right.Length != audio.Frames))
             {
                 throw new InvalidDataException("The model returned the wrong number of stems or frames.");
             }
@@ -118,7 +118,7 @@ internal sealed partial class StemService(
     }
 
     private async Task<StemFiles> SaveAsync(
-        UserId user, HtDemucsConfig config, StemRequest request, (float[] Left, float[] Right)[] parts, int frames, CancellationToken token)
+        UserId user, StemSeparatorInfo config, StemRequest request, (float[] Left, float[] Right)[] parts, int frames, CancellationToken token)
     {
         Dictionary<string, MediaSummary> files = new(StringComparer.Ordinal);
         List<MediaRecord> saved = [];
@@ -156,7 +156,7 @@ internal sealed partial class StemService(
     }
 
     private static MemoryStream Encode(
-        HtDemucsConfig config, (float[] Left, float[] Right)[] parts, string name, int frames, CancellationToken token)
+        StemSeparatorInfo config, (float[] Left, float[] Right)[] parts, string name, int frames, CancellationToken token)
     {
         MemoryStream output = new((int)WavStreamWriter.SizeOf(frames, _format));
         try
