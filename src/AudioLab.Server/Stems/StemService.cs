@@ -8,7 +8,7 @@ using HartsyInference.Engine.Registry;
 
 namespace AudioLab.Server.Stems;
 
-/// <summary>Runs one local CPU separation at a time and stores the chosen outputs. Project edits remain commands.</summary>
+/// <summary>Runs one local separation at a time and stores the chosen outputs. Project edits remain commands.</summary>
 internal sealed partial class StemService(
     AudioLabOptions options,
     StemCatalog catalog,
@@ -38,7 +38,7 @@ internal sealed partial class StemService(
             await using FileStream stream = media.OpenContent(user, id);
             WavHeader selection = WavExcerpt.Interval(stream, request.Offset, request.Length);
             int frames = CheckSize(request, selection, config, limits);
-            // The synchronous pipeline cannot be interrupted. Even after a disconnect the slot belongs to it until return.
+            // Keep the slot until the current native call returns, even after a disconnect.
             (float[] Left, float[] Right)[] parts = await Task.Run(
                 () => Separate(stream, selection, config, path, cancellationToken), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -57,7 +57,7 @@ internal sealed partial class StemService(
 
     private static void Validate(StemRequest request, StemSeparatorInfo config)
     {
-        if (request.Outputs is not { Count: >= 1 and <= 6 }
+        if (request.Outputs is not { Count: >= 1 } || request.Outputs.Count > config.Sources.Count
             || request.Outputs.Any(name => name != "instrumental" && !config.Sources.Contains(name))
             || request.Outputs.Distinct(StringComparer.Ordinal).Count() != request.Outputs.Count
             || request.Outputs.Contains("instrumental") && request.Outputs.Any(name => name is not ("vocals" or "instrumental")))

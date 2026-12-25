@@ -19,10 +19,16 @@ internal sealed class StemCatalog(AudioLabOptions options)
         List<StemModel> models = [];
         foreach (StemSeparatorInfo model in ModelCatalog.StemSeparators.Where(IsVerified))
         {
-            models.Add(new StemModel(model.Id, model.Sources, Checkpoint(model.Id) is not null));
+            string hint = $"Audio/fx/{model.Family}/{string.Join(" or ", model.CheckpointFiles)}";
+            string? licence = ModelCatalog.Find(model.Family)?.Licence;
+            models.Add(new StemModel(model.Id, model.Sources, Checkpoint(model.Id) is not null, hint, licence, AutomaticDevice(model)));
         }
         return new StemModels(true, configured, models);
     }
+
+    /// <summary>Only device-capable separators use the engine's automatic backend selection.</summary>
+    internal static bool AutomaticDevice(StemSeparatorInfo model) =>
+        ModelCatalog.Find(model.Family)?.Features.HasFlag(CatalogFeatures.LocalDeviceSeparator) == true;
 
     /// <summary>Matches an exact engine variant before using any checkpoint path.</summary>
     internal static StemSeparatorInfo? Configuration(string id) =>

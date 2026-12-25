@@ -45,10 +45,10 @@ public sealed partial class StemsPanel : IDisposable
     {
         { Desktop: false } => "Local stem separation is available only in the desktop app.",
         { Models.Count: 0 } => "The engine has no supported separation models.",
-        { RootConfigured: false } => "Set AudioLab:ModelsRoot to the folder containing Audio/fx/demucs and restart AudioLab.",
+        { RootConfigured: false } => "Set AudioLab:ModelsRoot to the folder containing Audio/fx and restart AudioLab.",
         { } list when list.Models.Any(model => model.CheckpointPresent) =>
             Block ?? $"Separate the visible part of “{Selected?.Name}” into new tracks and mute the original. Undo restores the mix.",
-        _ => "Place a listed model in Audio/fx/demucs as a .th or .safetensors file, then refresh. For example, htdemucs.th.",
+        _ => "Place a checkpoint in the listed folder, then refresh models.",
     });
 
     /// <inheritdoc />

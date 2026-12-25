@@ -196,6 +196,28 @@ public sealed class ClipMetaCommandTests
     }
 
     [Fact]
+    public void TwelveStemsKeepTheSourceOrderAndUndoAsOneEdit()
+    {
+        string[] names = ["drums", "bass", "vocals", "piano", "ac_guitar", "e_guitar", "wind", "pitched_perc", "keys", "sitar", "sfx", "strings"];
+        StemOutput[] outputs = [.. names.Select((name, index) => new StemOutput(name, MediaId.From($"med_stem{index}")))];
+        ProjectDocument before = _rig.Project;
+        AddStemTracks add = Karaoke() with { Outputs = outputs };
+        _rig.Refused(add with { Outputs = [.. outputs, new StemOutput("other", MediaId.From("med_extra"))] });
+        Assert.Equal(24, _rig.Created(add).Count);
+        Assert.True(Clip(_a).Muted);
+        Track[] tracks = [.. _rig.Project.Tracks.Skip(before.Tracks.Count)];
+        Assert.Equal(names.Length, tracks.Length);
+        for (int i = 0; i < names.Length; i++)
+        {
+            AudioClip part = Assert.Single(tracks[i].Clips);
+            Assert.Equal(outputs[i].Media, part.Media);
+            Assert.Equal(new StemOf(_a, names[i], 2), part.Meta!.StemOf);
+        }
+        _rig.History.Undo();
+        Assert.Equal(before, _rig.Project);
+    }
+
+    [Fact]
     public void StaleOrOverlappingOutputsDoNotMuteTheSource()
     {
         AddStemTracks add = Karaoke();

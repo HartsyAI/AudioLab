@@ -40,15 +40,16 @@ internal static class ClipCommands
         {
             return CommandChecks.Rejected("The source selection changed. The separated files are still in Media.");
         }
-        if (command.Outputs is not { Count: >= 1 and <= 6 })
+        if (command.Outputs is not { Count: >= 1 and <= AddStemTracks.MaxOutputs })
         {
-            return CommandChecks.OutOfRange("Choose one to six stems.");
+            return CommandChecks.OutOfRange("Choose one to twelve stems.");
         }
         HashSet<string> names = new(StringComparer.Ordinal);
         HashSet<MediaId> files = [source.Media];
         foreach (StemOutput output in command.Outputs)
         {
-            if (output.Stem is not ("vocals" or "drums" or "bass" or "other" or "guitar" or "piano" or "instrumental")
+            if (output.Stem is not ("vocals" or "drums" or "bass" or "other" or "guitar" or "piano" or "instrumental"
+                or "ac_guitar" or "e_guitar" or "wind" or "pitched_perc" or "keys" or "sitar" or "sfx" or "strings")
                 || !names.Add(output.Stem) || !files.Add(output.Media))
             {
                 return CommandChecks.Rejected("Each stem needs a distinct supported name and a separate media file.");
