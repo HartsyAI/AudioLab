@@ -92,7 +92,7 @@ public sealed class ProjectHub(ProjectEditService edits, ProjectMembers members,
     {
         ProjectId id = RequireJoined(project);
         GestureId? gestureId = gesture is null ? null : ParseGesture(gesture);
-        return GuardAsync(() => edits.ApplyAsync(State.User, id, State.Client, command, json, gestureId, Context.ConnectionAborted));
+        return GuardAsync(() => edits.ApplyAsync(State, id, command, json, gestureId, Context.ConnectionAborted));
     }
 
     /// <summary>Goes back one undo step in a joined project, for everyone in it.</summary>

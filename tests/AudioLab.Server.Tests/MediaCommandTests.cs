@@ -16,7 +16,7 @@ public sealed partial class MediaCommandTests
     // CommandsThatNameMediaAreAllCoveredHere until it has a test here and a place in this list.
     private static readonly string[] _covered =
         ["audio_track_add", "beat_lane_add", "beat_lane_set_media", "clip_add", "clip_conform", "clip_replace_media",
-            "instrument_set_sample", "stems_add"];
+            "instrument_set_sample", "range_paste", "stems_add"];
 
     private static readonly CancellationToken _none = CancellationToken.None;
 
@@ -252,6 +252,30 @@ public sealed partial class MediaCommandTests
         SamplerInstrument sampler = (SamplerInstrument)(await DocumentAsync(store, project)).Tracks.Single().Instrument!;
         Assert.Equal(own.Id, sampler.Sample);
         await OkAsync(store, project, "instrument_set_sample", $"\"track\":\"{track}\"");
+    }
+
+    [Fact]
+    public async Task PasteRechecksTheMediaBehindTheSelectionBeforeChangingAnyTrack()
+    {
+        using TempFolder folder = new();
+        (TestStore store, ProjectId project, MediaRecord own, MediaRecord foreign) = await StartAsync(folder);
+        await using TestStore scope = store;
+        ProjectSession session = await store.Open.OpenAsync(Users.Alice, project, _none);
+        AddAudioTrack add = new() { Project = project, Media = own.Id, Duration = own.Duration, Start = 0 };
+        Assert.True(session.Apply(add, Client, null).Changed);
+        ProjectSnapshot before = session.Snapshot;
+        Track track = Assert.Single(before.Document.Tracks);
+        CopyRange copy = new() { Project = project, Tracks = [track.Id], Start = 0, End = own.Duration };
+        RangeContents copied = Assert.IsType<RangeContents>(session.Apply(copy, Client, null).Result?.Copied);
+        PasteRange paste = new() { Project = project, Tracks = [track.Id], Start = 2, Contents = copied };
+        RangeContents.Row row = Assert.Single(copied.Rows);
+        AudioClip clip = Assert.Single(row.Audio);
+        RangeContents invalid = copied with { Rows = [row with { Audio = [clip with { Media = foreign.Id }] }] };
+        EditOutcome refused = session.Apply(paste with { Contents = invalid }, Client, null);
+        Assert.Equal(CommandErrorCode.NotFound, Assert.Single(refused.Result!.Errors).Code);
+        Assert.Equal(before, session.Snapshot);
+        Assert.True(session.Apply(paste, Client, null).Changed);
+        Assert.Equal(before.Document, session.Undo()!.Snapshot.Document);
     }
 
     [Fact]

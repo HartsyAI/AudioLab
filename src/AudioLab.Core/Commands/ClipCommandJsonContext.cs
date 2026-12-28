@@ -29,6 +29,8 @@ namespace AudioLab.Core.Commands;
 [JsonSerializable(typeof(SetMidiClipLength))]
 [JsonSerializable(typeof(SetClipMuted))]
 [JsonSerializable(typeof(RenameClip))]
+[JsonSerializable(typeof(CopyRange))]
+[JsonSerializable(typeof(PasteRange))]
 [JsonSerializable(typeof(DeleteRange))]
 [JsonSerializable(typeof(SplitAtRange))]
 [JsonSerializable(typeof(CrossfadeRange))]

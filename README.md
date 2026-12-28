@@ -78,6 +78,14 @@ The file enters Media and becomes a clip at the start of the timeline. Cancel di
 A browser offer lasts five minutes and accepts one file up to 128 MiB. Compressed audio requires the optional decoder.
 No account credentials or project data cross between the apps.
 
+## Copy, cut and paste a range
+
+Choose **Range tool** and drag over clips or choose **Set range**. Use **Copy** or **Cut**, select the
+same number and kinds of tracks at the destination, then choose **Paste**. The new range's start
+sets the placement. Its end does not stretch the copied material. Grid and Slip layer the copies over
+existing clips. Shuffle opens a gap the length of the original selection. Undo reverses one paste.
+The selection belongs to this project connection and clears when you leave or reconnect.
+
 ## License
 
 [MIT](LICENSE)

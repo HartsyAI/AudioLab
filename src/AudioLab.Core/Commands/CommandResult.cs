@@ -21,6 +21,9 @@ public sealed record CommandResult
     /// <summary>The ids the handler allocated, in the order its command's description names them; empty when none.</summary>
     public ValueList<string> Created { get; }
 
+    /// <summary>The copied selection to retain on a successful range copy or cut.</summary>
+    public RangeContents? Copied { get; init; }
+
     /// <summary>Whether the command was applied.</summary>
     public bool Succeeded => Document is not null;
 
