@@ -2,9 +2,18 @@
 
   <PropertyGroup>
     <RootNamespace>AudioLab.Devices</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Hexa.NET.MiniAudio" />
+    <PackageReference Include="NAudio.Asio" />
+    <PackageReference Include="NAudio.Midi" />
+    <PackageReference Include="NAudio.WinMM" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AudioLab.Devices.Tests" />
     <ProjectReference Include="..\AudioLab.Core\AudioLab.Core.csproj" />
     <ProjectReference Include="..\AudioLab.Audio\AudioLab.Audio.csproj" />
   </ItemGroup>
