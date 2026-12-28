@@ -1196,7 +1196,7 @@ Each phase ships on its own. D123 keeps the desktop and hosted deployments indep
 | 6 | Engine services and the model manager, and compressed media (the media store itself, with its checks of D22, D25 and D27, is D37; decoding is D100 to D102). |
 | 7 | Recording, native devices and the desktop shell. |
 | 8 | Voice agent and wake word: proposed in D111 to D114, with the owner questions O22 to O25 open. |
-| 9 | Independent launch and optional media import. An external application can offer a selected file to AudioLab. The transfer protocol and installer are pending. |
+| 9 | Independent launch and optional media import. An external application can offer a selected file to AudioLab. D124 and the source installers ship for the local desktop. Native macOS and Linux launch verification remains open. |
 | 10 | Hosting: accounts, quotas, the job queue (D115 to D118; O6 and O26 to O31 open). |
 
 ## 13. Change log
@@ -1384,3 +1384,4 @@ Each phase ships on its own. D123 keeps the desktop and hosted deployments indep
 | 2026-12-20 | Section 9 documents the independent source installer and launcher under D123. |
 | 2026-12-25 | D7 uses engine capabilities for the local stem inventory and keeps float samples through separation. |
 | 2026-12-25 | D7. Desktop DeFormer uses a local CC BY-NC 4.0 checkpoint and automatic device selection. Demucs keeps its CPU path. |
+| 2026-12-28 | Phase 9 records the shipped transfer and desktop installers. Both scripts now install d568676. |

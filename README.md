@@ -18,13 +18,30 @@ Review the script and run it on the computer where you use your browser. Install
 On Windows, right-click Install-AudioLab.ps1 and choose Run with PowerShell. On macOS or Linux, run
 `sh install-audiolab.sh` in the download directory. The shell installer also requires curl.
 
-The first run clones a pinned AudioLab commit into `%LOCALAPPDATA%\HartsyAI\AudioLab-DAW` on Windows or
+The first run clones [AudioLab d568676](https://github.com/HartsyAI/AudioLab/tree/d568676be1355d67b6d07049f40f3b3e9a14ce92) with DeFormer support into `%LOCALAPPDATA%\HartsyAI\AudioLab-DAW` on Windows or
 `~/.local/share/HartsyAI/AudioLab-DAW` on macOS and Linux, builds it and starts it on http://127.0.0.1:5280.
 The launcher enables shared-device safeguards and uses CPU transcription. It prints the server process ID and
 a stop command. Keep the installer to launch again. It reuses the running desktop app or the verified checkout.
 It never updates an existing checkout. Pick an unused folder with `-InstallDir` on Windows or the
 `AUDIOLAB_INSTALL_DIR` environment variable on macOS and Linux for a separate installation.
 To start without opening a tab, use `-NoOpen` or `AUDIOLAB_NO_OPEN=1`.
+
+### Upgrade an earlier installation
+
+Stop the running desktop using the stop command printed at launch. A script will reuse any running
+AudioLab desktop on port 5280, even an older version. Download the new script and choose an unused folder.
+
+```powershell
+.\Install-AudioLab.ps1 -InstallDir "$env:LOCALAPPDATA\HartsyAI\AudioLab-d568676"
+```
+
+```sh
+AUDIOLAB_INSTALL_DIR="$HOME/.local/share/HartsyAI/AudioLab-d568676" sh install-audiolab.sh
+```
+
+Reuse the same command to reopen this version. Check `checkout.txt` in that folder for the installed commit.
+The old checkout stays intact. Projects live outside the installation. Keep the same storage settings
+and verify your projects reopen before retiring the old installation.
 
 The DAW runs independently of SwarmUI. When a Send is waiting, return to SwarmUI and choose Retry.
 To use the latest source directly, follow the build and run instructions below.
