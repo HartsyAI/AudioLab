@@ -86,6 +86,32 @@ sets the placement. Its end does not stretch the copied material. Grid and Slip 
 existing clips. Shuffle opens a gap the length of the original selection. Undo reverses one paste.
 The selection belongs to this project connection and clears when you leave or reconnect.
 
+## Measure a physical loopback on Windows x64
+
+The optional developer probe runs from a source checkout. The editor does not start native streams.
+List the available WASAPI endpoints, ASIO driver names and MIDI inputs without starting capture.
+
+```powershell
+dotnet run -c Release --project tests/AudioLab.DeviceCheck -- list
+```
+
+Patch line output 1 to line input 1 on the same interface. Disable input monitoring, direct monitoring
+and Windows Listen. Disconnect speakers and headphones from that path. Start at low output gain.
+Choose a stereo pair that supports 48 kHz. Use the full quoted IDs from the list or an ASIO driver name.
+Run only the command for the path you want to measure. The final argument enables audio.
+
+```powershell
+dotnet run -c Release --project tests/AudioLab.DeviceCheck -- wasapi "INPUT_ID" "OUTPUT_ID" 128 --emit
+dotnet run -c Release --project tests/AudioLab.DeviceCheck -- asio "DRIVER_NAME" 128 --emit
+```
+
+The probe requests exclusive access for five seconds. It emits five short bursts at about −36 dBFS on
+the left channel and retains the first four seconds of left input in memory only. It never routes input
+back to output. Each reported delay includes the full round trip. Record the device, driver, buffer size
+and all five delays. Exit 0 requires every return within 576 frames (12 ms). Exit 1 means a longer
+round trip. Exit 2 means no reliable result or an unsupported configuration. Retry with a buffer the
+driver accepts if necessary. A digital software loop cannot verify the analog path.
+
 ## License
 
 [MIT](LICENSE)

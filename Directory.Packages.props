@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageVersion Include="Hexa.NET.MiniAudio" Version="[1.0.1]" />
+    <PackageVersion Include="NAudio.Asio" Version="[3.3.0]" />
+    <PackageVersion Include="NAudio.Midi" Version="[3.3.0]" />
+    <PackageVersion Include="NAudio.WinMM" Version="[3.3.0]" />
     <PackageVersion Include="Bit.Bheadless" Version="11.0.0-pre-23" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.14" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.14" />
