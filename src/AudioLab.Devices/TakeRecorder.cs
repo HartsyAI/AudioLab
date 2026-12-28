@@ -4,7 +4,7 @@ namespace AudioLab.Devices;
 
 /// <summary>Records one take from a device's input into a buffer sized up front, so the device's callback never allocates.</summary>
 /// <remarks>
-/// A take starts once and stops once; a stopped recorder cannot start again. The output is silent: monitoring is a later step.
+/// A take starts once and stops once; a stopped recorder cannot start again. Optional backing playback never monitors the recording input.
 /// Latency compensation drops the first frames of the take, and the default of 0 drops none; the round trip measured on the
 /// owner's interface (D29) sets it. Disposing a recorder still running abandons the take: the device is stopped and the
 /// samples are discarded. A buffer the device delivers short is counted as lost, not thrown on the audio thread.
@@ -14,7 +14,8 @@ public sealed class TakeRecorder : IDisposable
     private readonly float[] _samples;
     private readonly int _capacityFrames;
     private readonly int _channels;
-    private readonly int _latencyFrames;
+    private readonly int _skipFrames;
+    private readonly RecordingPlayback? _playback;
     private readonly AudioStreamOptions _options;
     private readonly IAudioStream _stream;
     private int _frames;
@@ -32,8 +33,10 @@ public sealed class TakeRecorder : IDisposable
     /// <param name="options">The stream's options; they need an input.</param>
     /// <param name="maxFrames">The most frames the take can hold; the rest of the input is dropped and counted.</param>
     /// <param name="latencyFrames">The frames to drop from the start of the take, for the device's round trip.</param>
+    /// <param name="backing">Optional count-in and project playback on the same duplex clock as the input.</param>
     /// <exception cref="ArgumentException">The options have no input device.</exception>
-    public TakeRecorder(IAudioDevice device, AudioStreamOptions options, int maxFrames, int latencyFrames = 0)
+    public TakeRecorder(IAudioDevice device, AudioStreamOptions options, int maxFrames, int latencyFrames = 0,
+        RecordingCue? backing = null)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(options);
@@ -48,7 +51,8 @@ public sealed class TakeRecorder : IDisposable
         _options = options;
         _channels = options.InputChannels;
         _capacityFrames = maxFrames;
-        _latencyFrames = latencyFrames;
+        _playback = backing is null ? null : new RecordingPlayback(options, backing);
+        _skipFrames = checked(latencyFrames + (_playback?.LeadFrames ?? 0));
         _samples = new float[checked(maxFrames * _channels)];
         _stream = device.Open(options, OnBuffer);
     }
@@ -135,6 +139,8 @@ public sealed class TakeRecorder : IDisposable
             return;
         }
 
+        _playback?.Render(output, frames);
+
         // A short buffer is kept as silence for its frames, so the frames after it stay at their place in the take.
         bool lost = input.Length < frames * _channels;
         if (lost)
@@ -142,7 +148,7 @@ public sealed class TakeRecorder : IDisposable
             _lostBuffers++;
         }
 
-        int skip = Math.Min(_latencyFrames - _skipped, frames);
+        int skip = Math.Min(_skipFrames - _skipped, frames);
         _skipped += skip;
         int keep = Math.Min(frames - skip, _capacityFrames - _frames);
         if (keep > 0)

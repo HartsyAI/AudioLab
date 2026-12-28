@@ -11,7 +11,7 @@ public sealed class ArmedRecorder : IDisposable
 
     /// <summary>Validates every routing choice before opening the stream. The host resolves the system default device at capture time.</summary>
     public ArmedRecorder(IAudioDevice device, AudioStreamOptions options, string? defaultInputId, IEnumerable<Track> tracks,
-        int maxFrames, int latencyFrames = 0)
+        int maxFrames, int latencyFrames = 0, RecordingCue? backing = null)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(options);
@@ -50,7 +50,7 @@ public sealed class ArmedRecorder : IDisposable
         {
             throw new ArgumentException("Arm at least one audio track.", nameof(tracks));
         }
-        _recorder = new TakeRecorder(device, options, maxFrames, latencyFrames);
+        _recorder = new TakeRecorder(device, options, maxFrames, latencyFrames, backing);
     }
 
     /// <summary>Starts capturing the whole input once, regardless of the number of tracks.</summary>
