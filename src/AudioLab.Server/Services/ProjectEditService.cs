@@ -3,6 +3,7 @@ using AudioLab.Core.Model;
 using AudioLab.Core.Realtime;
 using AudioLab.Server.Configuration;
 using AudioLab.Server.Media;
+using AudioLab.Server.Realtime;
 using AudioLab.Server.Store;
 
 namespace AudioLab.Server.Services;
@@ -62,7 +63,7 @@ public sealed class ProjectEditService(
     /// <param name="cancellationToken">Cancels the call before the change is made.</param>
     /// <exception cref="ProjectNotFoundException">The user has no such project.</exception>
     /// <exception cref="SessionClosedException">The project was closed while the call was made.</exception>
-    public async Task<CommandReply> ApplyAsync(
+    public Task<CommandReply> ApplyAsync(
         UserId user,
         ProjectId project,
         ClientId client,
@@ -70,6 +71,20 @@ public sealed class ProjectEditService(
         string? json,
         GestureId? gesture,
         CancellationToken cancellationToken)
+    {
+        return ApplyCoreAsync(user, project, client, name, json, gesture, null, cancellationToken);
+    }
+
+    /// <summary>Applies a command with the transient selection of the connection that issued it.</summary>
+    internal Task<CommandReply> ApplyAsync(
+        ConnectionState state, ProjectId project, string? name, string? json, GestureId? gesture, CancellationToken cancellationToken)
+    {
+        return ApplyCoreAsync(state.User, project, state.Client, name, json, gesture, state, cancellationToken);
+    }
+
+    private async Task<CommandReply> ApplyCoreAsync(
+        UserId user, ProjectId project, ClientId client, string? name, string? json, GestureId? gesture,
+        ConnectionState? connection, CancellationToken cancellationToken)
     {
         // The media index is read here, where waiting is cheap, so the check inside the session's lock never touches the disk.
         await media.PrepareAsync(user, cancellationToken);
@@ -89,7 +104,19 @@ public sealed class ProjectEditService(
         {
             return Refused(parsed.Errors, session.Snapshot.Revision);
         }
+        if (command is CopyRange or PasteRange && connection is null)
+        {
+            return Refused([new CommandError(CommandErrorCode.Rejected, "A clipboard requires a project connection.")], session.Snapshot.Revision);
+        }
+        if (command is PasteRange paste)
+        {
+            command = paste with { Contents = connection!.SelectionFor(project) };
+        }
         EditOutcome outcome = session.Apply(command, client, gesture);
+        if (outcome.Result is { Succeeded: true, Copied: { } copied })
+        {
+            connection!.Remember(copied);
+        }
         return await FinishAsync(user, outcome, name, outcome.Result?.Created.ToArray() ?? []);
     }
 

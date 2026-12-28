@@ -132,6 +132,27 @@ public sealed class SessionEditor(LiveProject live)
             new CrossfadeRange { Project = project, Start = range.Start, End = range.End, Tracks = range.Tracks }, gesture));
     }
 
+    /// <summary>Copies or cuts a selection into this connection's clipboard.</summary>
+    public Task<EditResult> CopyRangeAsync(ArrangementRange range, bool cut)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return RunAsync(project => live.SendAsync(new CopyRange
+        {
+            Project = project,
+            Start = range.Start,
+            End = range.End,
+            Tracks = range.Tracks,
+            Cut = cut,
+        }));
+    }
+
+    /// <summary>Places the copied selection at the left edge of the new interval.</summary>
+    public Task<EditResult> PasteRangeAsync(ArrangementRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return RunAsync(project => live.SendAsync(new PasteRange { Project = project, Start = range.Start, Tracks = range.Tracks }));
+    }
+
     /// <summary>Removes one interval on the selected tracks, using the project's gap rule.</summary>
     public Task<EditResult> DeleteRangeAsync(ArrangementRange range)
     {

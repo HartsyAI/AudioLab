@@ -169,6 +169,58 @@ public sealed class RangeCommandTests
         Assert.Equal(["clp_1001"], _rig.Created(command));
     }
 
+    [Fact]
+    public void PasteRetainsTrackOffsetsAndOneUndoRestoresTheEntireArrangement()
+    {
+        ProjectDocument before = _rig.Project;
+        CopyRange copy = new() { Project = _rig.Id, Tracks = [_drums, _bass, _keys], Start = 3, End = 7 };
+        RangeContents contents = Assert.IsType<RangeContents>(_rig.Run(copy).Copied);
+        Assert.Equal(0, _rig.History.UndoCount);
+        PasteRange paste = new() { Project = _rig.Id, Tracks = copy.Tracks, Start = 30, Contents = contents };
+        _rig.Refused(paste with { Contents = null });
+        _rig.Refused(paste with { Tracks = [_drums, _keys, _lead] });
+        _rig.Refused(copy with { Start = 40, End = 41, Cut = true });
+        _rig.Ok(paste);
+        Assert.Equal((30.0, 34.0), Spans(Track(_drums))[^1]);
+        Assert.Equal((30.0, 33.0), Spans(Track(_bass))[^1]);
+        Assert.Equal(31, Track(_keys).MidiClips[^1].Start);
+        Assert.Equal(1, Track(_drums).Clips[^1].Offset);
+        Assert.NotEqual(Track(_drums).Clips[0].Id, Track(_drums).Clips[^1].Id);
+        Assert.Equal(1, _rig.History.UndoCount);
+        Assert.Equal(before, _rig.History.Undo());
+    }
+
+    [Fact]
+    public void CutKeepsMidiTailsAndSustainThroughPasteAndUndo()
+    {
+        ProjectDocument before = _rig.Project;
+        CopyRange cut = new() { Project = _rig.Id, Tracks = [_lead], Start = 6, End = 8, Cut = true };
+        RangeContents contents = Assert.IsType<RangeContents>(_rig.Run(cut).Copied);
+        ProjectDocument afterCut = _rig.Project;
+        _rig.Ok(new PasteRange { Project = _rig.Id, Tracks = [_keys], Start = 20, Contents = contents });
+        MidiClip placed = Track(_keys).MidiClips[^1];
+        Assert.Equal(20, placed.Start);
+        Assert.Equal(2, placed.Length);
+        Assert.Equal(new MidiControlChange(0, 64, 127), placed.ControlChanges[0]);
+        Assert.Equal([(0.0, 1.0), (1.0, 1.0)], placed.Notes.Select(n => (n.Start, n.Duration)).ToArray());
+        Assert.Equal(afterCut, _rig.History.Undo());
+        Assert.Equal(before, _rig.History.Undo());
+    }
+
+    [Fact]
+    public void ShufflePasteSplitsCrossingClipsAndShiftsLaterClipsByTheFullSelection()
+    {
+        CommandRig rig = new(Start(EditMode.Shuffle));
+        ProjectDocument before = rig.Project;
+        CopyRange copy = new() { Project = rig.Id, Tracks = [_drums], Start = 19, End = 23 };
+        RangeContents contents = Assert.IsType<RangeContents>(rig.Run(copy).Copied);
+        PasteRange paste = new() { Project = rig.Id, Tracks = [_drums], Start = 5, Contents = contents };
+        rig.Refused(paste with { Start = 2.0001 });
+        ProjectDocument after = rig.Ok(paste);
+        Assert.Equal([(2.0, 5.0), (9.0, 16.0), (24.0, 28.0), (6.0, 9.0)], Spans(after.Tracks[0]));
+        Assert.Equal(before, rig.History.Undo());
+    }
+
     // ----- range_delete
 
     [Fact]

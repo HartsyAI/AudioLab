@@ -18,9 +18,9 @@ public sealed class RollInputTests
 
     private static KeyChord Chord(Shortcut shortcut, bool repeat = false) => new(shortcut.Key, shortcut.Ctrl, shortcut.Shift, shortcut.Alt, repeat);
 
-    /// <summary>Seven chords are the roll's and the session's (Shift with an arrow, Alt with an arrow, Enter); the roll has them first.</summary>
+    /// <summary>The focused roll owns the shared navigation, note and clipboard shortcuts before the arrangement.</summary>
     [Fact]
-    public void TheRollHasItsKeysBeforeThePagesAndTheyShareSevenChords()
+    public void TheFocusedRollTakesItsSharedShortcutsBeforeThePage()
     {
         string[] shared =
         [
@@ -32,6 +32,7 @@ public sealed class RollInputTests
             [
                 Shortcuts.RollExtendPrevious.Id, Shortcuts.RollExtendNext.Id, Shortcuts.RollMoveEarlier.Id, Shortcuts.RollMoveLater.Id,
                 Shortcuts.RollTransposeUp.Id, Shortcuts.RollTransposeDown.Id, Shortcuts.RollAddNote.Id,
+                Shortcuts.RollCopy.Id, Shortcuts.RollCut.Id, Shortcuts.RollPaste.Id,
             ],
             shared);
         PianoRollKeys keys = new() { Handler = chord => RollKeyPolicy.Find(chord) is not null };
@@ -43,6 +44,9 @@ public sealed class RollInputTests
         };
 
         Assert.True(keys.Route(Chord(Shortcuts.SeekForward), transport));
+        Assert.True(keys.Route(Chord(Shortcuts.RangeCopy), transport));
+        Assert.True(keys.Route(Chord(Shortcuts.RangeCut), transport));
+        Assert.True(keys.Route(Chord(Shortcuts.RangePaste), transport));
         Assert.False(transportHeard);
         keys.Handler = _ => false;
         Assert.True(keys.Route(Chord(Shortcuts.SeekForward), transport));

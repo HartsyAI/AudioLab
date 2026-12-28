@@ -4,13 +4,15 @@ using AudioLab.Core.Rules;
 namespace AudioLab.Core.Commands;
 
 /// <summary>The range commands: a time range of some tracks removed or cut at its edges, as the old DAW's selection did.</summary>
-internal static class RangeCommands
+internal static partial class RangeCommands
 {
     private static readonly ClipId _counting = ClipId.From("clp_counting");
 
     public static void Register(CommandRegistryBuilder builder, ClipCommandJsonContext json)
     {
         builder
+            .Add("range_copy", "Copies a range for the project connection, optionally cutting it.", json.CopyRange, Copy)
+            .Add("range_paste", "Pastes onto matching tracks in document order on the same connection.", json.PasteRange, Paste)
             .Add(
                 "range_delete",
                 "Removes a time range from the clips of some tracks and cuts the notes of MIDI clips; shuffle edit mode closes the gap.",

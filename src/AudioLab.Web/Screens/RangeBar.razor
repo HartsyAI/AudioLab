@@ -14,6 +14,12 @@
     </Button>
     <Button Name="Crossfade" OnClick="CrossfadeAsync" Shortcut="@Shortcuts.RangeCrossfade.Display"
             Disabled="@(CrossfadeReason is not null)" DisabledReason="@CrossfadeReason">Crossfade</Button>
+    <Button Name="Copy range" OnClick="CopyAsync" Shortcut="@Shortcuts.RangeCopy.Display"
+            Disabled="@(Reason is not null)" DisabledReason="@Reason">Copy</Button>
+    <Button Name="Cut range" OnClick="CutAsync" Shortcut="@Shortcuts.RangeCut.Display"
+            Disabled="@(Reason is not null)" DisabledReason="@Reason">Cut</Button>
+    <Button Name="Paste range" OnClick="PasteAsync" Shortcut="@Shortcuts.RangePaste.Display"
+            Disabled="@(Reason is not null)" DisabledReason="@Reason">Paste</Button>
     <Button Name="Delete range" OnClick="DeleteAsync" Disabled="@(Reason is not null)" DisabledReason="@Reason">@DeleteText</Button>
     @if (Reason is null && Takes is { Count: > 0 } choices)
     {

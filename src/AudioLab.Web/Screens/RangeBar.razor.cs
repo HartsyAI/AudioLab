@@ -80,13 +80,17 @@ public sealed partial class RangeBar : IDisposable
 
     private bool Handle(Interop.KeyChord chord)
     {
-        if (_editing || !Shortcuts.RangeCrossfade.Matches(chord) || CrossfadeReason is not null)
+        Func<Task>? action = Shortcuts.RangeCopy.Matches(chord) ? CopyAsync
+            : Shortcuts.RangeCut.Matches(chord) ? CutAsync
+            : Shortcuts.RangePaste.Matches(chord) ? PasteAsync
+            : Shortcuts.RangeCrossfade.Matches(chord) && CrossfadeReason is null ? CrossfadeAsync : null;
+        if (_editing || Reason is not null || action is null)
         {
             return false;
         }
         if (!chord.Repeat)
         {
-            _ = InvokeAsync(CrossfadeAsync);
+            _ = InvokeAsync(action);
         }
         return true;
     }
@@ -164,9 +168,15 @@ public sealed partial class RangeBar : IDisposable
         ? ApplyAsync(Actions.CrossfadeRange, _crossfades.Separate > 0)
         : Task.CompletedTask;
 
+    private Task CopyAsync() => ApplyAsync(Actions.CopyRange, copied: true);
+
+    private Task CutAsync() => ApplyAsync(Actions.CutRange, copied: true);
+
+    private Task PasteAsync() => ApplyAsync(Actions.PasteRange);
+
     private Task DeleteAsync() => ApplyAsync(Actions.DeleteRange);
 
-    private async Task ApplyAsync(Func<ArrangementRange, Task<EditResult>> send, bool separate = false)
+    private async Task ApplyAsync(Func<ArrangementRange, Task<EditResult>> send, bool separate = false, bool copied = false)
     {
         if (Reason is not null || Interval is not { } range)
         {
@@ -178,6 +188,10 @@ public sealed partial class RangeBar : IDisposable
             EditResult result = await send(range);
             if (result.Succeeded && Interval == range)
             {
+                if (copied)
+                {
+                    Toasts.Show(ToastKind.Info, "Range copied. Select matching tracks and paste at the start of the new range.");
+                }
                 if (separate)
                 {
                     Toasts.Show(ToastKind.Info, "Applied separate fades where there was too little audio to overlap.");

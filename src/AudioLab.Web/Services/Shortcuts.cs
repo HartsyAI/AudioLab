@@ -415,6 +415,15 @@ public static class Shortcuts
     /// <summary>Move the focus to the section and group menu, where a track is moved into a group by choosing it.</summary>
     public static readonly Shortcut ArrangementMenu = new("arrangement.menu", "Tracks, clips, sections and groups", "m", Session);
 
+    /// <summary>Copies the selected interval.</summary>
+    public static readonly Shortcut RangeCopy = new("range.copy", "Copy range", "c", Session, Ctrl: true);
+
+    /// <summary>Copies and removes the selected interval.</summary>
+    public static readonly Shortcut RangeCut = new("range.cut", "Cut range", "x", Session, Ctrl: true);
+
+    /// <summary>Places the copied clips at the selection start.</summary>
+    public static readonly Shortcut RangePaste = new("range.paste", "Paste range", "v", Session, Ctrl: true);
+
     /// <summary>Crossfade the audio clips meeting in a selection.</summary>
     public static readonly Shortcut RangeCrossfade = new("range.crossfade", "Crossfade selected audio", "f", Session);
 
@@ -467,7 +476,8 @@ public static class Shortcuts
     public static readonly IReadOnlyList<Shortcut> All =
     [
         RenameProject, DeleteProject, Help, Undo, Redo, RedoAlternate, RenameTrack, NudgeLeft, NudgeRight, NudgeUp, NudgeDown,
-        OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle, RangeCrossfade, .. Arrangement,
+        OpenClip, AddMidiClip, MidiClipLonger, MidiClipShorter, OpenEffects, AutomationToggle, RangeCrossfade,
+        RangeCopy, RangeCut, RangePaste, .. Arrangement,
         PlayPause, Stop, ToStart, ToEnd, SeekBack, SeekForward, ToggleLoop, ToggleClick, AddMarker, MarkerRename, MarkerDelete,
         DeleteMedia, AddMedia, MediaNext, MediaPrevious, MediaFirst, MediaLast, .. Roll, .. EffectChain, .. DrumLane, .. DrumStep,
         ControlReset, FaderGrab,

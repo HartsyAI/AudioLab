@@ -6,6 +6,8 @@ namespace AudioLab.Server.Realtime;
 /// <summary>What the hub knows of one connection: its user, its client id, the projects it joined and its outbox.</summary>
 public sealed class ConnectionState
 {
+    private RangeContents? _clipboard;
+
     private readonly object _sync = new();
     private readonly HashSet<ProjectId> _joined = [];
 
@@ -61,7 +63,32 @@ public sealed class ConnectionState
     {
         lock (_sync)
         {
+            if (_clipboard?.Project == project)
+            {
+                _clipboard = null;
+            }
             return _joined.Remove(project);
+        }
+    }
+
+    /// <summary>Keeps one copied selection while its source project is joined.</summary>
+    internal void Remember(RangeContents contents)
+    {
+        lock (_sync)
+        {
+            if (_joined.Contains(contents.Project))
+            {
+                _clipboard = contents;
+            }
+        }
+    }
+
+    /// <summary>Reads only the current project's selection.</summary>
+    internal RangeContents? SelectionFor(ProjectId project)
+    {
+        lock (_sync)
+        {
+            return _clipboard?.Project == project ? _clipboard : null;
         }
     }
 

@@ -153,6 +153,15 @@ public sealed class SessionActions
     public Func<TrackId, ClipId, ArrangementRange, Task<EditResult>> UseTake { get; init; } =
         (_, _, _) => Task.FromResult(EditResult.Refused("Not available."));
 
+    /// <summary>Copies the selection.</summary>
+    public Func<ArrangementRange, Task<EditResult>> CopyRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Copies and removes the selection.</summary>
+    public Func<ArrangementRange, Task<EditResult>> CutRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
+    /// <summary>Pastes at the selection start.</summary>
+    public Func<ArrangementRange, Task<EditResult>> PasteRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
+
     /// <summary>Deletes the selected interval.</summary>
     public Func<ArrangementRange, Task<EditResult>> DeleteRange { get; init; } = _ => Task.FromResult(EditResult.Refused("Not available."));
 
