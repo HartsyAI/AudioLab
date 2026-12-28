@@ -3,7 +3,7 @@
 set -eu
 umask 077
 repository=https://github.com/HartsyAI/AudioLab.git
-revision=968cab7512ecd563e0765d9094c13d0cc806c90f
+revision=d568676be1355d67b6d07049f40f3b3e9a14ce92
 site=http://127.0.0.1:5280
 install_dir=${AUDIOLAB_INSTALL_DIR:-"$HOME/.local/share/HartsyAI/AudioLab-DAW"}
 src="$install_dir/source"
